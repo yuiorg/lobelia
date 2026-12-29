@@ -51,6 +51,9 @@ header a {
 
 #board {
   --gap: 2.4cqw;
+  /* 滑る時間と、そのあとで数字が現れる時間。変えるときは main.ts の MOTION_MS も見直す */
+  --slide: 120ms;
+  --pop: 140ms;
   --cell: calc((100cqw - var(--gap) * 5) / 4);
 
   position: relative;
@@ -68,7 +71,8 @@ header a {
   width: var(--cell);
   height: var(--cell);
   border-radius: 8px;
-  transform: translate(calc(var(--x) * (var(--cell) + var(--gap))), calc(var(--y) * (var(--cell) + var(--gap))));
+  /* transform で動かすと、scale で大きさを変えたときに場所もずれる */
+  translate: calc(var(--x) * (var(--cell) + var(--gap))) calc(var(--y) * (var(--cell) + var(--gap)));
 }
 
 .cell {
@@ -84,6 +88,41 @@ header a {
   line-height: 1;
   /* 2048より大きい数字の色 */
   background: #22304a;
+  transition: translate var(--slide) ease-out;
+}
+
+/* 数字が滑り終わるまで隠しておき、そのあとで見せる */
+.merged {
+  animation: merge var(--pop) ease-out var(--slide) backwards;
+}
+
+.added {
+  animation: appear var(--pop) ease-out var(--slide) backwards;
+}
+
+@keyframes merge {
+  from {
+    visibility: hidden;
+  }
+
+  40% {
+    scale: 1.12;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
+/* 動きを減らす設定の人には、動かさずに結果だけを見せる */
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    transition: none;
+    animation: none;
+  }
 }
 
 /* 桁が増えても、マスに収める */

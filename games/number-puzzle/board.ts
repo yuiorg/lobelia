@@ -9,9 +9,12 @@ const START_TILES = 2
 /** 新しく出る数字が4になる割合。残りは2になる。 */
 const FOUR_RATE = 0.1
 
-/** id は、動いても変わらない、数字ごとの番号。 */
+/** id は、動いても変わらない、数字ごとの番号。合わさってできた数字には、新しい番号を付ける。 */
 export type Tile = { id: number; value: number; x: number; y: number }
 export type Board = readonly Tile[]
+
+/** 動かした結果。absorbed は、合わさって消える数字を、合わさる場所まで動かしたもの。 */
+export type Slide = { board: Board; absorbed: readonly Tile[] }
 
 /** 0以上1未満の乱数を返す関数。テストでは決まった値を返すものに替える。 */
 export type Random = () => number
@@ -33,16 +36,19 @@ export function addTile(board: Board, random: Random): Board {
   if (empty.length === 0) return board
   const cell = empty[Math.floor(random() * empty.length)]
   const value = random() < FOUR_RATE ? 4 : 2
-  const id = Math.max(0, ...board.map((tile) => tile.id)) + 1
-  return [...board, { id, value, ...cell }]
+  return [...board, { id: nextId(board), value, ...cell }]
+}
+
+function nextId(board: Board): number {
+  return Math.max(0, ...board.map((tile) => tile.id)) + 1
 }
 
 /**
  * すべての数字を端まで寄せ、ぶつかった同じ数字を合わせる。
  * 1回の操作で合わさるのは1度だけ（2 2 4 は 4 4 になり、8 にはならない）。
- * 何も動かなければ、渡された盤面をそのまま返す。
+ * 何も動かなければ null を返す。
  */
-export function slide(board: Board, direction: Direction): Board {
+export function slide(board: Board, direction: Direction): Slide | null {
   const horizontal = direction === 'left' || direction === 'right'
   const toEnd = direction === 'right' || direction === 'down'
   /** 寄せる側の端から数えた位置。 */
@@ -52,6 +58,8 @@ export function slide(board: Board, direction: Direction): Board {
   }
 
   const next: Tile[] = []
+  const absorbed: Tile[] = []
+  let newId = nextId(board)
   for (let line = 0; line < SIZE; line++) {
     const tiles = board
       .filter((tile) => (horizontal ? tile.y : tile.x) === line)
@@ -59,22 +67,23 @@ export function slide(board: Board, direction: Direction): Board {
     let depth = 0
     for (let i = 0; i < tiles.length; i++) {
       const tile = tiles[i]
-      const merges = tiles[i + 1]?.value === tile.value
       const position = toEnd ? SIZE - 1 - depth : depth
-      next.push({
-        id: tile.id,
-        value: merges ? tile.value * 2 : tile.value,
-        x: horizontal ? position : line,
-        y: horizontal ? line : position,
-      })
-      // 合わさった相手は、もう使わない
-      if (merges) i++
+      const place = horizontal ? { x: position, y: line } : { x: line, y: position }
+      const partner = tiles[i + 1]
+      if (partner?.value === tile.value) {
+        absorbed.push({ ...tile, ...place }, { ...partner, ...place })
+        next.push({ id: newId++, value: tile.value * 2, ...place })
+        // 合わさった相手は、もう使わない
+        i++
+      } else {
+        next.push({ ...tile, ...place })
+      }
       depth++
     }
   }
 
-  const moved = next.length < board.length || next.some((tile) => !board.some((old) => isSamePlace(old, tile)))
-  return moved ? next : board
+  const moved = next.some((tile) => !board.some((old) => isSamePlace(old, tile)))
+  return moved ? { board: next, absorbed } : null
 }
 
 function isSamePlace(a: Tile, b: Tile): boolean {

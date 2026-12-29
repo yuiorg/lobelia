@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SIZE, addTile, createBoard, slide } from './board.ts'
 import type { Board, Random } from './board.ts'
+import type { Direction } from '../../src/swipe.ts'
 
 /** 数字を並べた表から盤面を作る。0 は空きマス。 */
 const boardOf = (rows: number[][]): Board =>
@@ -11,9 +12,12 @@ const rowsOf = (board: Board) =>
     Array.from({ length: SIZE }, (_, x) => board.find((tile) => tile.x === x && tile.y === y)?.value ?? 0),
   )
 
+/** 動く盤面を動かす。 */
+const slid = (board: Board, direction: Direction) => slide(board, direction)!.board
+
 const EMPTY = [0, 0, 0, 0]
 const slideRow = (row: number[], direction: 'left' | 'right') =>
-  rowsOf(slide(boardOf([row, EMPTY, EMPTY, EMPTY]), direction))[0]
+  rowsOf(slid(boardOf([row, EMPTY, EMPTY, EMPTY]), direction))[0]
 
 /** 決まった値を順に返す乱数。 */
 const sequence = (...values: number[]): Random => () => values.shift()!
@@ -29,7 +33,7 @@ describe('寄せて合わせる', () => {
   })
 
   it('間に別の数字があると合わさらない', () => {
-    expect(slideRow([2, 4, 2, 0], 'left')).toEqual([2, 4, 2, 0])
+    expect(slideRow([2, 4, 0, 2], 'left')).toEqual([2, 4, 2, 0])
   })
 
   it('1回の操作で合わさるのは1度だけ', () => {
@@ -49,14 +53,28 @@ describe('寄せて合わせる', () => {
       [0, 0, 0, 0],
       [8, 4, 0, 2],
     ])
-    expect(rowsOf(slide(board, 'up'))).toEqual([[4, 8, 0, 2], [8, 0, 0, 0], EMPTY, EMPTY])
-    expect(rowsOf(slide(board, 'down'))).toEqual([EMPTY, EMPTY, [4, 0, 0, 0], [8, 8, 0, 2]])
+    expect(rowsOf(slid(board, 'up'))).toEqual([[4, 8, 0, 2], [8, 0, 0, 0], EMPTY, EMPTY])
+    expect(rowsOf(slid(board, 'down'))).toEqual([EMPTY, EMPTY, [4, 0, 0, 0], [8, 8, 0, 2]])
   })
 
-  it('何も動かなければ、同じ盤面を返す', () => {
+  it('動いただけの数字の番号は変わらず、合わさった2つは、できた数字の場所まで動く', () => {
+    const board = boardOf([[0, 2, 2, 4], EMPTY, EMPTY, EMPTY])
+    const [first, second, other] = board
+    const result = slide(board, 'left')!
+    const [made] = result.board
+    expect(made).toMatchObject({ value: 4, x: 0, y: 0 })
+    expect(board.map((tile) => tile.id)).not.toContain(made.id)
+    expect(result.board[1]).toEqual({ ...other, x: 1 })
+    expect(result.absorbed).toEqual([
+      { ...first, x: 0 },
+      { ...second, x: 0 },
+    ])
+  })
+
+  it('何も動かなければ null を返す', () => {
     const board = boardOf([[2, 4, 0, 0], EMPTY, EMPTY, EMPTY])
-    expect(slide(board, 'left')).toBe(board)
-    expect(slide(board, 'up')).toBe(board)
+    expect(slide(board, 'left')).toBeNull()
+    expect(slide(board, 'up')).toBeNull()
   })
 })
 
@@ -69,7 +87,9 @@ describe('数字を足す', () => {
 
   it('番号は重ならない', () => {
     let board = createBoard(Math.random)
-    for (let i = 0; i < 20; i++) board = addTile(slide(board, i % 2 ? 'left' : 'up'), Math.random)
+    for (let i = 0; i < 20; i++) {
+      board = addTile(slide(board, i % 2 ? 'left' : 'up')?.board ?? board, Math.random)
+    }
     expect(new Set(board.map((tile) => tile.id)).size).toBe(board.length)
   })
 
