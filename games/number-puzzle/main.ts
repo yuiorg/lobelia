@@ -1,6 +1,6 @@
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
-import { SIZE, addTile, createBoard, slide } from './board.ts'
+import { GOAL, SIZE, addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
 import type { Board, Tile } from './board.ts'
 
 const KEYS: Partial<Record<string, Direction>> = {
@@ -12,6 +12,12 @@ const KEYS: Partial<Record<string, Direction>> = {
 
 const boardElement = document.querySelector<HTMLElement>('#board')!
 const restartButton = document.querySelector<HTMLButtonElement>('#restart')!
+const scoreText = document.querySelector<HTMLElement>('#score')!
+const panel = document.querySelector<HTMLElement>('#panel')!
+const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
+const panelScore = document.querySelector<HTMLElement>('#panel-score')!
+const continueButton = document.querySelector<HTMLButtonElement>('#continue')!
+const againButton = document.querySelector<HTMLButtonElement>('#again')!
 
 /** 動きがすべて終わるまでの時間（ミリ秒）。style.css の --slide と --pop の合計より長くする。 */
 const MOTION_MS = 300
@@ -29,6 +35,11 @@ function place(element: HTMLElement, x: number, y: number) {
 }
 
 let board: Board
+let score = 0
+/** reached: 2048を作って、続けるかを選んでいる、over: 動かせなくなって終わった */
+let state: 'playing' | 'reached' | 'over' = 'playing'
+/** 2048を作ったあとも続けているか。達成の知らせは1回だけ出す。 */
+let continued = false
 /** 数字の番号ごとの、画面の部品。同じ部品を動かし続けると、場所の変化が滑る動きになる。 */
 const elements = new Map<number, HTMLElement>()
 /** 合わさって消える途中の部品。 */
@@ -66,8 +77,34 @@ function describeBoard() {
   boardElement.setAttribute('aria-label', `盤面。${rows.join('、')}`)
 }
 
+/** 盤面に合わせて、遊べるか、達成したか、終わったかを決める。 */
+function updateState() {
+  if (!continued && hasReachedGoal(board)) state = 'reached'
+  else state = isStuck(board) ? 'over' : 'playing'
+}
+
+function showScore() {
+  scoreText.textContent = `得点 ${score}`
+}
+
+function updatePanel() {
+  panel.hidden = state === 'playing'
+  if (panel.hidden) return
+  panelTitle.textContent = state === 'reached' ? `${GOAL}を達成！` : 'もう動かせません'
+  panelScore.textContent = `得点 ${score}`
+  continueButton.hidden = state !== 'reached'
+  // キーボードだけでも、すぐ選べるようにする
+  const button = state === 'reached' ? continueButton : againButton
+  button.focus({ preventScroll: true })
+}
+
 function restart() {
   settle()
+  score = 0
+  continued = false
+  state = 'playing'
+  showScore()
+  updatePanel()
   elements.clear()
   board = createBoard(Math.random)
   boardElement.replaceChildren(
@@ -78,11 +115,15 @@ function restart() {
 }
 
 function move(direction: Direction) {
+  if (state !== 'playing') return
   const result = slide(board, direction)
   // 何も動かなかったら、新しい数字も出さない
   if (!result) return
   settle()
   board = addTile(result.board, Math.random)
+  score += result.gained
+  showScore()
+  updateState()
 
   for (const { id, x, y } of result.absorbed) {
     const element = elements.get(id)!
@@ -96,14 +137,36 @@ function move(direction: Direction) {
     else show(tile, result.board.includes(tile) ? 'merged' : 'added')
   }
   describeBoard()
-  motionTimer = window.setTimeout(settle, MOTION_MS)
+  motionTimer = window.setTimeout(() => {
+    settle()
+    // 最後の動きを見せてから知らせる
+    updatePanel()
+  }, MOTION_MS)
 }
 
-restartButton.addEventListener('click', (event) => {
-  restart()
-  // 指やマウスで押したあとに焦点が残ると、スペースキーでうっかりやり直してしまう
-  if (event.detail > 0) restartButton.blur()
-})
+function continueGame() {
+  continued = true
+  // 2048を作った操作で、同時に動かせなくなっていることもある
+  updateState()
+  updatePanel()
+}
+
+const actions = new Map<EventTarget, () => void>([
+  [restartButton, restart],
+  [againButton, restart],
+  [continueButton, continueGame],
+])
+/** 指で押した操作を、離したときに受け取り済みか。 */
+let tapped = false
+
+for (const [button, action] of actions) {
+  button.addEventListener('click', (event) => {
+    const byKeyboard = (event as MouseEvent).detail === 0
+    if (byKeyboard || !tapped) action()
+    // 指やマウスで押したあとに焦点が残ると、スペースキーでうっかりやり直してしまう
+    if (!byKeyboard) (button as HTMLElement).blur()
+  })
+}
 
 window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない
@@ -121,6 +184,7 @@ let swipeStart: { x: number; y: number } | null = null
 
 // 数字が指で隠れないように、盤面の外でもスワイプを受け付ける
 window.addEventListener('pointerdown', (event) => {
+  tapped = false
   if (event.pointerType === 'mouse') return
   // 2本目の指が触れたら拡大の操作なので、動かさない
   swipeStart = event.isPrimary ? { x: event.clientX, y: event.clientY } : null
@@ -133,8 +197,14 @@ window.addEventListener('pointermove', (event) => {
   swipeStart = null
   move(direction)
 })
-for (const type of ['pointerup', 'pointercancel'] as const) {
-  window.addEventListener(type, () => (swipeStart = null))
-}
+window.addEventListener('pointerup', (event) => {
+  // スワイプの直後のタップでは click が届かないことがあるので、指で押したボタンは離したときに受け取る
+  const action = swipeStart && event.target && actions.get(event.target)
+  swipeStart = null
+  if (!action) return
+  tapped = true
+  action()
+})
+window.addEventListener('pointercancel', () => (swipeStart = null))
 
 restart()

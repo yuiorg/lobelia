@@ -34,11 +34,21 @@ header a {
 
 .controls {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 8px;
 }
 
-#restart {
+#score {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  /* 桁が増えても、数字の幅をそろえる */
+  font-variant-numeric: tabular-nums;
+}
+
+button {
   padding: 6px 12px;
   border: 0;
   border-radius: 8px;
@@ -47,6 +57,10 @@ header a {
   font-weight: 600;
   background: var(--accent);
   cursor: pointer;
+}
+
+.stage {
+  position: relative;
 }
 
 #board {
@@ -191,6 +205,49 @@ header a {
   background: #f5bd3d;
 }
 
+#panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 12px;
+  text-align: center;
+  /* 最後の盤面が見えるように、薄く残す */
+  background: rgb(255 255 255 / 0.85);
+}
+
+#panel[hidden],
+#panel button[hidden] {
+  display: none;
+}
+
+#panel h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+#panel-score {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.125rem;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* 並んだときは、続けるほうを目立たせる */
+#continue:not([hidden]) + #again {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 p {
   margin: 8px 0 0;
   color: var(--text-muted);
@@ -222,7 +279,7 @@ p {
     width: min(100% - 32px, 100dvh + 340px);
   }
 
-  #board {
+  .stage {
     grid-area: 1 / 2 / 4 / 3;
     align-self: start;
   }

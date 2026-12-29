@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
-import { PHONE, centerOf, createFinger, expect, openGame, test } from './support.ts'
+import { addTile, createBoard, hasReachedGoal, isStuck, slide } from '../games/number-puzzle/board.ts'
+import type { Board } from '../games/number-puzzle/board.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, seededRandom, test } from './support.ts'
 
 /** 動きがすべて終わるまでの時間。 */
 const MOTION_MS = 300
@@ -28,6 +30,58 @@ async function moveUntilMerged(page: Page) {
   throw new Error('数字が合わさらなかった')
 }
 
+const KEYS = { left: 'ArrowLeft', down: 'ArrowDown', right: 'ArrowRight', up: 'ArrowUp' }
+const DIRECTIONS = ['left', 'down', 'right', 'up'] as const
+
+/** たくさんの操作を、1回ずつ待たずに続けて送る。 */
+async function pressAll(page: Page, keys: string[]) {
+  await page.evaluate((keys) => {
+    for (const key of keys) window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+  }, keys)
+  await page.clock.runFor(MOTION_MS)
+}
+
+type Play = { board: Board; score: number; keys: string[] }
+
+/**
+ * openGame と同じ順の乱数で遊び、done になるまでの操作と得点を返す。
+ * 1回動かすごとに、rate の高い盤面を width 個だけ残して、その先を試す。
+ */
+function simulate(done: (board: Board) => boolean, width: number, rate: (play: Play) => number): Play {
+  const random = seededRandom()
+  const numbers = Array.from({ length: 10_000 }, random)
+  /** 数字を1つ出すたびに乱数を2つ使うので、何番目の数字かで使う乱数が決まる。 */
+  const randomAt = (added: number) => {
+    let index = added * 2
+    return () => numbers[index++]
+  }
+  let plays: Play[] = [{ board: createBoard(randomAt(0)), score: 0, keys: [] }]
+  while (plays.length > 0) {
+    const next: Play[] = []
+    for (const { board, score, keys } of plays) {
+      for (const direction of DIRECTIONS) {
+        const result = slide(board, direction)
+        if (!result) continue
+        const play = {
+          board: addTile(result.board, randomAt(keys.length + 2)),
+          score: score + result.gained,
+          keys: [...keys, KEYS[direction]],
+        }
+        if (done(play.board)) return play
+        next.push(play)
+      }
+    }
+    plays = next.toSorted((a, b) => rate(b) - rate(a)).slice(0, width)
+  }
+  throw new Error('目的の盤面にならなかった')
+}
+
+/** 得点が高く、数字の数が少ないほど、高く評価する。長く続けられる。 */
+const skillful = (play: Play) => play.score - play.board.length * 100
+
+/** わざと数字を増やし、早く終わらせる。 */
+const clumsy = (play: Play) => play.board.length * 1000 - play.score
+
 test.beforeEach(({ page }) => openGame(page, 'number-puzzle'))
 
 test('矢印キーで端に寄り、新しい数字が1つ出る。はじめからやり直せる', async ({ page }) => {
@@ -39,7 +93,7 @@ test('矢印キーで端に寄り、新しい数字が1つ出る。はじめか�
   expect(next.filter(({ y }) => y === 3).length).toBeGreaterThan(0)
   expect([2, 4]).toContain(sum(next) - sum(start))
 
-  await page.getByRole('button', { name: 'はじめから' }).click()
+  await page.locator('#restart').click()
   expect(await tiles(page)).toHaveLength(2)
 })
 
@@ -67,6 +121,38 @@ test('同じ数字が合わさると、元の2つは消えて、2倍の数字が
   expect(offset).toBeLessThan(1)
   await page.clock.runFor(MOTION_MS)
   expect(await here()).toEqual([value])
+})
+
+test('2048を作ると達成を知らせ、そのまま続けられる', async ({ page }) => {
+  const { keys, score } = simulate(hasReachedGoal, 10, skillful)
+  const panel = page.getByRole('dialog', { name: '2048を達成！' })
+  await pressAll(page, keys.slice(0, -1))
+  await expect(panel).toBeHidden()
+  await pressAll(page, keys.slice(-1))
+  await expect(panel).toContainText(`得点 ${score}`)
+  await expect(page.locator('#score')).toHaveText(`得点 ${score}`)
+
+  const reached = await tiles(page)
+  await pressAll(page, Object.values(KEYS))
+  expect(await tiles(page), '選ぶまでは動かない').toEqual(reached)
+  await page.keyboard.press('Enter')
+  await expect(panel).toBeHidden()
+  await pressAll(page, Object.values(KEYS))
+  expect(await tiles(page)).not.toEqual(reached)
+  await expect(panel, '知らせるのは1回だけ').toBeHidden()
+})
+
+test('動かせなくなると終わりを知らせ、はじめからやり直せる', async ({ page }) => {
+  const { keys, score } = simulate(isStuck, 4, clumsy)
+  const panel = page.getByRole('dialog', { name: 'もう動かせません' })
+  await pressAll(page, keys)
+  await expect(panel).toContainText(`得点 ${score}`)
+  await expect(page.getByRole('button', { name: '続ける' })).toBeHidden()
+
+  await page.keyboard.press('Enter')
+  await expect(panel).toBeHidden()
+  await expect(page.locator('#score')).toHaveText('得点 0')
+  expect(await tiles(page)).toHaveLength(2)
 })
 
 test('数字は、元の場所から次の場所まで滑る', async ({ page }) => {
@@ -127,5 +213,16 @@ test.describe('スマホ', () => {
     const next = await tiles(page)
     expect(next.filter(({ y }) => y === 3).length).toBeGreaterThan(0)
     expect([2, 4]).toContain(sum(next) - sum(start))
+  })
+
+  test('終わったあと、指でやり直せる', async ({ page }) => {
+    const { keys } = simulate(isStuck, 4, clumsy)
+    await pressAll(page, keys)
+    const finger = await createFinger(page)
+    await finger.swipe(await centerOf(page, '#board'), 0, 150)
+    await finger.down(await centerOf(page, '#again'))
+    await finger.up()
+    await expect(page.locator('#panel')).toBeHidden()
+    expect(await tiles(page)).toHaveLength(2)
   })
 })

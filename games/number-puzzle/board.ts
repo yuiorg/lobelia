@@ -3,6 +3,9 @@ import type { Direction } from '../../src/swipe.ts'
 /** 盤面の1辺のマスの数。 */
 export const SIZE = 4
 
+/** この数字を作ることを目指す。 */
+export const GOAL = 2048
+
 /** 最初に置く数字の数。 */
 const START_TILES = 2
 
@@ -13,8 +16,8 @@ const FOUR_RATE = 0.1
 export type Tile = { id: number; value: number; x: number; y: number }
 export type Board = readonly Tile[]
 
-/** 動かした結果。absorbed は、合わさって消える数字を、合わさる場所まで動かしたもの。 */
-export type Slide = { board: Board; absorbed: readonly Tile[] }
+/** 動かした結果。absorbed は、合わさって消える数字を、合わさる場所まで動かしたもの。gained は増える得点。 */
+export type Slide = { board: Board; absorbed: readonly Tile[]; gained: number }
 
 /** 0以上1未満の乱数を返す関数。テストでは決まった値を返すものに替える。 */
 export type Random = () => number
@@ -83,7 +86,18 @@ export function slide(board: Board, direction: Direction): Slide | null {
   }
 
   const moved = next.some((tile) => !board.some((old) => isSamePlace(old, tile)))
-  return moved ? { board: next, absorbed } : null
+  // 合わさってできた数字が、そのまま得点になる
+  const gained = absorbed.reduce((total, tile) => total + tile.value, 0)
+  return moved ? { board: next, absorbed, gained } : null
+}
+
+export function hasReachedGoal(board: Board): boolean {
+  return board.some((tile) => tile.value >= GOAL)
+}
+
+/** どの向きにも動かせないか。 */
+export function isStuck(board: Board): boolean {
+  return (['up', 'down', 'left', 'right'] as const).every((direction) => slide(board, direction) === null)
 }
 
 function isSamePlace(a: Tile, b: Tile): boolean {

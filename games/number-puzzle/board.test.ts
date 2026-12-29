@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SIZE, addTile, createBoard, slide } from './board.ts'
+import { SIZE, addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
 import type { Board, Random } from './board.ts'
 import type { Direction } from '../../src/swipe.ts'
 
@@ -75,6 +75,46 @@ describe('寄せて合わせる', () => {
     const board = boardOf([[2, 4, 0, 0], EMPTY, EMPTY, EMPTY])
     expect(slide(board, 'left')).toBeNull()
     expect(slide(board, 'up')).toBeNull()
+  })
+})
+
+describe('得点', () => {
+  const gainedBy = (row: number[]) => slide(boardOf([row, EMPTY, EMPTY, EMPTY]), 'left')!.gained
+
+  it('合わさってできた数字の合計が入る', () => {
+    expect(gainedBy([0, 2, 0, 2])).toBe(4)
+    expect(gainedBy([8, 8, 2, 2])).toBe(20)
+  })
+
+  it('動いただけでは入らない', () => {
+    expect(gainedBy([0, 2, 0, 4])).toBe(0)
+  })
+})
+
+it('2048ができたら、達成とみなす', () => {
+  expect(hasReachedGoal(boardOf([[1024, 1024, 0, 0], EMPTY, EMPTY, EMPTY]))).toBe(false)
+  expect(hasReachedGoal(boardOf([[2, 2048, 0, 0], EMPTY, EMPTY, EMPTY]))).toBe(true)
+})
+
+describe('動かせなくなったか', () => {
+  const FULL = [
+    [2, 4, 2, 4],
+    [4, 2, 4, 2],
+    [2, 4, 2, 4],
+    [4, 2, 4, 2],
+  ]
+
+  it('空きがなく、隣に同じ数字もなければ、動かせない', () => {
+    expect(isStuck(boardOf(FULL))).toBe(true)
+  })
+
+  it('空きがなくても、縦か横に同じ数字が並んでいれば、動かせる', () => {
+    expect(isStuck(boardOf([[8, 8, 2, 4], ...FULL.slice(1)]))).toBe(false)
+    expect(isStuck(boardOf([[4, 8, 2, 4], ...FULL.slice(1)]))).toBe(false)
+  })
+
+  it('空きがあれば、動かせる', () => {
+    expect(isStuck(boardOf([[0, 4, 2, 4], ...FULL.slice(1)]))).toBe(false)
   })
 })
 
