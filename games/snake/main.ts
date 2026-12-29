@@ -10,7 +10,7 @@ import { playSound, unlockSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { hitsWall, wallCells } from './stages.ts'
 import type { Stage } from './stages.ts'
-import { swipeDirection } from './swipe.ts'
+import { swipeDirection } from '../../src/swipe.ts'
 
 /** 1マスの大きさ。表示の大きさが変わっても、この座標で描く。 */
 const CELL = 24

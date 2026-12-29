@@ -1,0 +1,190 @@
+@import '../../src/base.css';
+
+html {
+  /* スワイプでページが動かないようにする。2本指の拡大は残す */
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+main {
+  /* 画面の高さに収まる幅にする。盤面は正方形 */
+  width: min(100% - 32px, 440px, max(100dvh - 190px, 200px));
+  margin: 0 auto;
+  padding: 16px 0;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  white-space: nowrap;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+header a {
+  font-size: 0.875rem;
+}
+
+.controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+#restart {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+#board {
+  --gap: 2.4cqw;
+  --cell: calc((100cqw - var(--gap) * 5) / 4);
+
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: #b4c7e0;
+}
+
+.cell,
+.tile {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 8px;
+  transform: translate(calc(var(--x) * (var(--cell) + var(--gap))), calc(var(--y) * (var(--cell) + var(--gap))));
+}
+
+.cell {
+  background: #cbd9ec;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 10cqw;
+  font-weight: 700;
+  line-height: 1;
+  /* 2048より大きい数字の色 */
+  background: #22304a;
+}
+
+/* 桁が増えても、マスに収める */
+.tile[data-digits='3'] {
+  font-size: 9cqw;
+}
+
+.tile[data-digits='4'] {
+  font-size: 7.5cqw;
+}
+
+.tile[data-digits='5'],
+.tile[data-digits='6'] {
+  font-size: 5.5cqw;
+}
+
+.tile[data-value='2'],
+.tile[data-value='4'],
+.tile[data-value='8'],
+.tile[data-value='16'],
+.tile[data-value='2048'] {
+  color: var(--text);
+}
+
+.tile[data-value='2'] {
+  background: #ffffff;
+}
+
+.tile[data-value='4'] {
+  background: #e2f1d5;
+}
+
+.tile[data-value='8'] {
+  background: #a9dcb4;
+}
+
+.tile[data-value='16'] {
+  background: #6cc3b9;
+}
+
+.tile[data-value='32'] {
+  background: #2f6fc4;
+}
+
+.tile[data-value='64'] {
+  background: #25529a;
+}
+
+.tile[data-value='128'] {
+  background: #6a4fc0;
+}
+
+.tile[data-value='256'] {
+  background: #8f3fa6;
+}
+
+.tile[data-value='512'] {
+  background: #b03374;
+}
+
+.tile[data-value='1024'] {
+  background: #b8431f;
+}
+
+.tile[data-value='2048'] {
+  background: #f5bd3d;
+}
+
+p {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* 操作の説明は、使っている端末に合う方だけを出す */
+.touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mouse {
+    display: none;
+  }
+
+  .touch {
+    display: block;
+  }
+}
+
+/* 横向きのスマホでは、盤面が小さくなりすぎないように、ほかの部品を左に置く */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(100dvh - 32px, 100vw - 308px);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 16px;
+    width: min(100% - 32px, 100dvh + 340px);
+  }
+
+  #board {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: start;
+  }
+}

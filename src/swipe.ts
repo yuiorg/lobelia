@@ -1,4 +1,4 @@
-import type { Direction } from './snake.ts'
+export type Direction = 'up' | 'down' | 'left' | 'right'
 
 /** この距離（画面上のpx）だけ指が動いたら、1回のスワイプとみなす。 */
 export const SWIPE_DISTANCE = 24
