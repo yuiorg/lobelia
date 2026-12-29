@@ -1,0 +1,117 @@
+import { test as base, expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+export { expect }
+
+/** ページの中でエラーが出たら失敗にする、共通の test。ゲームのテストでは、必ずこれを使う。 */
+export const test = base.extend<{ noErrors: void }>({
+  noErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+      })
+      await use()
+      expect(errors, 'ページの中で出たエラー').toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+/** スマホの画面と指の操作。test.use(PHONE) で使う。 */
+export const PHONE = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }
+
+/** 毎回同じ順に数を返す乱数。ページの中にも文字列にして渡すので、外の値は使わない。 */
+export function seededRandom(): () => number {
+  let state = 1
+  return () => {
+    state = (state * 48271) % 2147483647
+    return state / 2147483647
+  }
+}
+
+/**
+ * ゲームを開く。乱数を固定し、時計を止める。
+ * 時間は page.clock.runFor(ミリ秒) で進める。実際には待たないので、すぐ終わり、結果も毎回同じになる。
+ */
+export async function openGame(page: Page, name: string) {
+  await page.addInitScript(`Math.random = (${seededRandom})()`)
+  await page.addInitScript(recordDrawing)
+  await page.clock.install({ time: 0 })
+  await page.goto(`games/${name}/index.html`)
+  await page.clock.pauseAt(60_000)
+  await page.clock.runFor(100)
+}
+
+/** 再読み込みして、最初の画面が出るまで進める。 */
+export async function reload(page: Page) {
+  await page.reload()
+  await page.clock.runFor(100)
+}
+
+type Call = { name: string; args: unknown[] }
+
+/** canvas に描いた内容を、最後の1画面ぶんだけ記録する。画面は clearRect から描き始める。 */
+function recordDrawing() {
+  const calls: Call[] = []
+  Object.assign(window, { drawing: calls })
+  const context = CanvasRenderingContext2D.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+  for (const name of ['clearRect', 'fillText', 'roundRect', 'arc', 'lineTo']) {
+    const original = context[name]
+    context[name] = function (...args) {
+      if (name === 'clearRect') calls.length = 0
+      calls.push({ name, args })
+      return original.apply(this, args)
+    }
+  }
+}
+
+/** 今の画面で、canvas の命令 name に渡された値の一覧。 */
+export function drawn(page: Page, name: 'roundRect' | 'arc' | 'lineTo'): Promise<number[][]> {
+  return page.evaluate(
+    (name) => (window as unknown as { drawing: Call[] }).drawing.filter((c) => c.name === name).map((c) => c.args as number[]),
+    name,
+  )
+}
+
+/** 今の画面で、canvas に書かれている文。 */
+export function drawnTexts(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    (window as unknown as { drawing: Call[] }).drawing.filter((c) => c.name === 'fillText').map((c) => String(c.args[0])),
+  )
+}
+
+type Point = { x: number; y: number }
+
+/** 要素の中央の、画面上の位置。 */
+export async function centerOf(page: Page, selector: string): Promise<Point> {
+  const box = (await page.locator(selector).boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** 本物の指と同じ順番でイベントが届くように、ブラウザに直接タッチを送る。 */
+export async function createFinger(page: Page) {
+  const browser = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: Point[]) =>
+    browser.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const finger = {
+    down: (point: Point) => send('touchStart', [point]),
+    move: (point: Point) => send('touchMove', [point]),
+    up: () => send('touchEnd', []),
+    async swipe(from: Point, dx: number, dy: number) {
+      await finger.down(from)
+      for (let i = 1; i <= 5; i++) await finger.move({ x: from.x + (dx * i) / 5, y: from.y + (dy * i) / 5 })
+      await finger.up()
+    },
+  }
+  return finger
+}
+
+/** 別のタブへ移ったことにする。 */
+export async function hidePage(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+}

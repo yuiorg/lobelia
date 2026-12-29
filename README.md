@@ -21,6 +21,7 @@ pnpm dev
 ```
 
 - `pnpm test`: テスト
+- `pnpm test:e2e`: ブラウザでの操作のテスト。入っているChromeで動く（別の場所のChromeを使うときは、環境変数`CHROME_PATH`で指定する）
 - `pnpm lint`: Lint
 - `pnpm build`: 公開用のファイルを`dist/`に作る
 
@@ -29,5 +30,6 @@ pnpm dev
 - `index.html`: ゲームの一覧
 - `games/<ゲーム名>/`: ゲーム1本ごとのページ、処理、テスト
 - `src/`: 全体で使う見た目と処理
+- `e2e/`: 主な操作を、ブラウザで確かめるテスト
 
 `main`に入った変更は、テストを通るとGitHub Pagesに公開される。

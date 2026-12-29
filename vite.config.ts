@@ -10,6 +10,8 @@ const games = Object.fromEntries(readdirSync(page('./games')).map((name) => [nam
 export default defineConfig({
   // どのパスに置いても動くように、相対パスで読み込む
   base: './',
+  // e2e/ は Playwright で動かす
+  test: { include: ['{src,games}/**/*.test.ts'] },
   build: {
     rolldownOptions: {
       input: { index: page('./index.html'), ...games },

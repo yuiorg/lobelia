@@ -1,0 +1,99 @@
+import type { Page } from '@playwright/test'
+import { BALL } from '../games/breakout/ball.ts'
+import { FIELD, PADDLE } from '../games/breakout/paddle.ts'
+import { PHONE, centerOf, createFinger, drawn, drawnTexts, expect, hidePage, openGame, reload, test } from './support.ts'
+
+/** バーの左端。 */
+async function paddleX(page: Page): Promise<number> {
+  return (await drawn(page, 'roundRect')).find(([, y]) => y === PADDLE.y)![0]
+}
+
+async function ballY(page: Page): Promise<number> {
+  return (await drawn(page, 'arc')).find(([, , radius]) => radius === BALL.radius)![1]
+}
+
+const START_X = (FIELD.width - PADDLE.width) / 2
+const READY_Y = PADDLE.y - BALL.radius
+
+test.beforeEach(({ page }) => openGame(page, 'breakout'))
+
+test('矢印キーとマウスでバーが動く', async ({ page }) => {
+  expect(await paddleX(page)).toBe(START_X)
+  await page.keyboard.down('ArrowLeft')
+  await page.clock.runFor(200)
+  await page.keyboard.up('ArrowLeft')
+  const left = await paddleX(page)
+  expect(left).toBeLessThan(START_X - 50)
+
+  await page.clock.runFor(200)
+  expect(await paddleX(page), 'キーを離したら止まる').toBe(left)
+
+  const { x, y } = await centerOf(page, '#game')
+  await page.mouse.move(x - 20, y)
+  await page.mouse.move(x, y)
+  await page.clock.runFor(50)
+  expect(await paddleX(page)).toBeCloseTo(START_X, 0)
+})
+
+test('スペースキーで発射し、ブロックを壊すと得点が入り、最高得点が残る', async ({ page }) => {
+  expect(await drawnTexts(page)).toContain('クリックかスペースキーで発射')
+  expect(await ballY(page)).toBe(READY_Y)
+  const blocks = (await drawn(page, 'roundRect')).length
+
+  await page.keyboard.press('Space')
+  await page.clock.runFor(1500)
+  expect((await drawn(page, 'roundRect')).length).toBeLessThan(blocks)
+  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 10', '最高 10']))
+
+  await reload(page)
+  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '最高 10']))
+})
+
+test('ボールを3回落とすとゲームオーバーになり、もう一度遊べる', async ({ page }) => {
+  // 端に寄せて、ボールを拾わないようにする
+  await page.keyboard.down('ArrowLeft')
+  for (const rest of ['残り 2', '残り 1', '残り 0']) {
+    await page.clock.runFor(1000)
+    await page.keyboard.press('Space')
+    await expect.poll(async () => (await page.clock.runFor(500), drawnTexts(page)), { intervals: [0] }).toContain(rest)
+  }
+  expect(await drawnTexts(page)).toContain('ゲームオーバー')
+
+  await page.keyboard.press('Space')
+  await page.clock.runFor(50)
+  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'クリックかスペースキーで発射']))
+})
+
+test('別のタブへ移ると止まり、クリックで再開する', async ({ page }) => {
+  await page.keyboard.press('Space')
+  await page.clock.runFor(300)
+  await hidePage(page)
+  await page.clock.runFor(50)
+  const stopped = await ballY(page)
+  await page.clock.runFor(1000)
+  expect(await ballY(page)).toBe(stopped)
+  expect(await drawnTexts(page)).toContain('一時停止中')
+
+  await page.locator('#game').click()
+  await page.clock.runFor(100)
+  expect(await drawnTexts(page)).not.toContain('一時停止中')
+  expect(await ballY(page)).not.toBe(stopped)
+})
+
+test.describe('スマホ', () => {
+  test.use(PHONE)
+
+  test('指をすべらせるとバーだけが動き、タップで発射する', async ({ page }) => {
+    const finger = await createFinger(page)
+    const center = await centerOf(page, '#game')
+    await finger.swipe(center, -60, 0)
+    await page.clock.runFor(50)
+    expect(await paddleX(page)).toBeLessThan(START_X - 50)
+    expect(await ballY(page), 'すべらせただけでは発射しない').toBe(READY_Y)
+
+    await finger.down(center)
+    await finger.up()
+    await page.clock.runFor(100)
+    expect(await ballY(page)).toBeLessThan(READY_Y)
+  })
+})
