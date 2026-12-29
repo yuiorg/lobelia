@@ -15,13 +15,20 @@
         <a href="../../index.html">ゲーム一覧</a>
       </header>
       <div class="controls">
-        <fieldset id="speeds">
+        <fieldset>
           <legend>速さ</legend>
           <label><input type="radio" name="speed" value="slow" />ゆっくり</label>
           <label><input type="radio" name="speed" value="normal" checked />ふつう</label>
           <label><input type="radio" name="speed" value="fast" />はやい</label>
         </fieldset>
         <button id="pause" type="button" disabled>一時停止</button>
+        <fieldset>
+          <legend>面</legend>
+          <label><input type="radio" name="stage" value="open" checked />広場</label>
+          <label><input type="radio" name="stage" value="pillars" />柱</label>
+          <label><input type="radio" name="stage" value="corners" />囲い</label>
+          <label><input type="radio" name="stage" value="passage" />通路</label>
+        </fieldset>
       </div>
       <canvas id="game" aria-label="スネークの画面"></canvas>
       <p class="mouse">矢印キーで動かします。スペースキーで一時停止できます。</p>

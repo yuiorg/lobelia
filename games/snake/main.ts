@@ -3,6 +3,8 @@ import { scoreOf, stepSecondsOf } from './score.ts'
 import type { Speed } from './score.ts'
 import { BOARD, createSnake, hitsBody, isEating, isOutside, stepSnake, turnSnake } from './snake.ts'
 import type { Cell, Direction } from './snake.ts'
+import { hitsWall, wallCells } from './stages.ts'
+import type { Stage } from './stages.ts'
 import { swipeDirection } from './swipe.ts'
 
 /** 1マスの大きさ。表示の大きさが変わっても、この座標で描く。 */
@@ -20,7 +22,9 @@ const KEYS: Partial<Record<string, Direction>> = {
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const context = canvas.getContext('2d')!
 const scoreText = document.querySelector<HTMLElement>('#score')!
-const speeds = document.querySelector<HTMLFieldSetElement>('#speeds')!
+const controls = document.querySelector<HTMLElement>('.controls')!
+/** 速さと面の選択。 */
+const choices = controls.querySelectorAll('fieldset')
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
 
 let snake = createSnake()
@@ -29,13 +33,14 @@ let food: Cell | null = FIRST_FOOD
 type State = 'ready' | 'playing' | 'paused' | 'over' | 'cleared'
 let state: State = 'ready'
 let speed: Speed = 'normal'
+let walls = wallCells('open')
 /** 前に1マス進んでからの時間（秒）。 */
 let elapsed = 0
 
 function setState(next: State) {
   state = next
   const inGame = state === 'playing' || state === 'paused'
-  speeds.disabled = inGame
+  for (const choice of choices) choice.disabled = inGame
   pauseButton.disabled = !inGame
   pauseButton.textContent = state === 'paused' ? '再開' : '一時停止'
   // 使えなくした部品に焦点が残ると、キー操作が届かないブラウザがある
@@ -79,7 +84,7 @@ window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない
   if (event.altKey || event.ctrlKey || event.metaKey) return
   const target = event.target
-  // キーボードで速さを選んでいる間は、矢印キーとスペースキーを選ぶ操作に使う
+  // キーボードで速さや面を選んでいる間は、矢印キーとスペースキーを選ぶ操作に使う
   if (target instanceof HTMLInputElement) return
   if (event.key === ' ') {
     // ボタンの上では、ボタンを押す操作に任せる
@@ -108,25 +113,33 @@ let tapTarget: EventTarget | null = null
 function tap(target: EventTarget | null) {
   if (target === canvas) pressSpace()
   else if (target === pauseButton) togglePause()
-  else if (target instanceof HTMLLabelElement && !speeds.disabled) selectSpeed(target.querySelector('input')!)
+  else if (target instanceof HTMLLabelElement) choose(target.querySelector('input')!)
 }
 
-function selectSpeed(input: HTMLInputElement) {
+function choose(input: HTMLInputElement) {
+  // 遊んでいる間は変えられない
+  if (input.matches(':disabled')) return
   input.checked = true
-  speed = input.value as Speed
+  if (input.name === 'speed') {
+    speed = input.value as Speed
+    return
+  }
+  walls = wallCells(input.value as Stage)
+  // 終わったあとに面を変えたら、その面をすぐに見せる
+  if (state !== 'ready') restart()
 }
 
-// キーボードで選んだとき。戻る操作などで、前に選んだ速さをブラウザが復元したときにも合わせる
-speeds.addEventListener('change', (event) => selectSpeed(event.target as HTMLInputElement))
-window.addEventListener('pageshow', () => selectSpeed(speeds.querySelector<HTMLInputElement>('input:checked')!))
+// キーボードで選んだとき。戻る操作などで、前に選んだものをブラウザが復元したときにも合わせる
+controls.addEventListener('change', (event) => choose(event.target as HTMLInputElement))
+window.addEventListener('pageshow', () => controls.querySelectorAll<HTMLInputElement>('input:checked').forEach(choose))
 
 pauseButton.addEventListener('click', (event) => {
   // detail が 0 なのはキーボードで押したとき。指とマウスは tap で受け取る
   if (event.detail === 0) togglePause()
 })
-document.querySelector('.controls')!.addEventListener('click', (event) => {
-  // 指やマウスで押した部品に焦点が残ると、次の矢印キーで速さが変わってしまう
-  if ((event as MouseEvent).detail > 0) (document.activeElement as HTMLElement | null)?.blur()
+controls.addEventListener('click', (event) => {
+  // 指やマウスで押した部品に焦点が残ると、次の矢印キーで選択が変わってしまう
+  if (event.detail > 0) (document.activeElement as HTMLElement | null)?.blur()
 })
 
 // ヘビが指で隠れないように、盤面の外でもスワイプを受け付ける
@@ -176,6 +189,14 @@ function drawBoard() {
   for (let y = 0; y < BOARD.rows; y++) {
     for (let x = y % 2; x < BOARD.columns; x += 2) context.fillRect(x * CELL, y * CELL, CELL, CELL)
   }
+}
+
+function drawWalls() {
+  context.fillStyle = '#7c8ca8'
+  // 1マスずつ塗ると境目に細い線が出るので、まとめて塗る
+  context.beginPath()
+  for (const { x, y } of walls) context.rect(x * CELL, y * CELL, CELL, CELL)
+  context.fill()
 }
 
 function drawFood() {
@@ -231,11 +252,12 @@ function draw() {
   context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0)
   context.clearRect(0, 0, WIDTH, HEIGHT)
   drawBoard()
+  drawWalls()
   drawFood()
   drawSnake()
 
   scoreText.textContent = `得点 ${scoreOf(snake)}`
-  if (state === 'ready') drawText(touch.matches ? 'スワイプでスタート' : '矢印キーでスタート', HEIGHT / 3, '18px', '#5b6b86')
+  if (state === 'ready') drawText(touch.matches ? 'スワイプでスタート' : '矢印キーでスタート', HEIGHT * 0.42, '18px', '#5b6b86')
   if (state === 'paused') drawPanel('一時停止中', '再開')
   if (state === 'over') drawPanel('ゲームオーバー', 'やり直す')
   if (state === 'cleared') drawPanel('クリア！', 'やり直す')
@@ -243,14 +265,14 @@ function draw() {
 
 function step() {
   const next = stepSnake(snake, food)
-  if (isOutside(next) || hitsBody(next)) {
+  if (isOutside(next) || hitsBody(next) || hitsWall(next.cells[0], walls)) {
     // 当たる直前の姿を残す
     setState('over')
     return
   }
   snake = next
   if (isEating(snake.cells[0], food)) {
-    food = placeFood(snake, Math.random())
+    food = placeFood(snake, walls, Math.random())
     if (!food) setState('cleared')
   }
 }

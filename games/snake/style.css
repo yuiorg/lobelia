@@ -9,7 +9,7 @@ html {
 
 main {
   /* 画面の高さに収まる幅にする。盤面は正方形 */
-  width: min(100% - 32px, 480px, 100dvh - 184px);
+  width: min(100% - 32px, 480px, 100dvh - 230px);
   margin: 0 auto;
   padding: 16px 0;
 }
@@ -43,10 +43,12 @@ header a {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 4px;
   margin-bottom: 8px;
 }
 
-#speeds {
+fieldset {
   display: flex;
   gap: 2px;
   margin: 0;
@@ -57,8 +59,8 @@ header a {
 }
 
 /* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
-#speeds legend,
-#speeds input {
+fieldset legend,
+fieldset input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -67,7 +69,7 @@ header a {
   clip-path: inset(50%);
 }
 
-#speeds label {
+fieldset label {
   position: relative;
   padding: 4px 12px;
   border-radius: 7px;
@@ -75,13 +77,13 @@ header a {
   cursor: pointer;
 }
 
-#speeds label:has(:checked) {
+fieldset label:has(:checked) {
   color: #fff;
   font-weight: 600;
   background: var(--accent);
 }
 
-#speeds label:has(:focus-visible) {
+fieldset label:has(:focus-visible) {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -101,19 +103,19 @@ header a {
 
 /* 幅の狭いスマホでも、1行に収める */
 @media (max-width: 380px) {
-  #speeds label,
+  fieldset label,
   #pause {
     padding-inline: 6px;
     font-size: 0.8125rem;
   }
 }
 
-#speeds:disabled,
+fieldset:disabled,
 #pause:disabled {
   opacity: 0.45;
 }
 
-#speeds:disabled label,
+fieldset:disabled label,
 #pause:disabled {
   cursor: default;
 }
