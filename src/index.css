@@ -36,10 +36,3 @@ li a {
 li a:hover {
   border-color: var(--accent);
 }
-
-li span {
-  display: block;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  font-weight: 400;
-}
