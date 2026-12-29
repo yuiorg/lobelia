@@ -6,10 +6,11 @@ import { FOOD_SCORE, eatenCount, scoreOf, stepSecondsOf } from './score.ts'
 import type { Speed } from './score.ts'
 import { BOARD, createSnake, flipSnake, hitsBody, isEating, isOpposite, isOutside, stepSnake, turnSnake } from './snake.ts'
 import type { Cell, Direction } from './snake.ts'
-import { playSound, unlockSound } from './sound.ts'
+import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { hitsWall, wallCells } from './stages.ts'
 import type { Stage } from './stages.ts'
+import { unlockSound } from '../../src/sound.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 
 /** 1マスの大きさ。表示の大きさが変わっても、この座標で描く。 */

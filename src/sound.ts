@@ -19,10 +19,15 @@ export function unlockSound() {
  */
 export function playNotes(notes: readonly Note[], startingUp = false) {
   if (!context || (context.state !== 'running' && !startingUp)) return
-  for (const note of notes) playNote(context, note)
+  scheduleNotes(context, notes)
 }
 
-function playNote(audio: AudioContext, { frequency, to, at = 0, seconds, type = 'triangle' }: Note) {
+/** テストでは、スピーカーにつながらない audio を渡し、鳴る音をデータとして取り出す。 */
+export function scheduleNotes(audio: BaseAudioContext, notes: readonly Note[]) {
+  for (const note of notes) playNote(audio, note)
+}
+
+function playNote(audio: BaseAudioContext, { frequency, to, at = 0, seconds, type = 'triangle' }: Note) {
   const start = audio.currentTime + at
   const end = start + seconds
   const oscillator = audio.createOscillator()

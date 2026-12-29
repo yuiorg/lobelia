@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { checkSounds } from '../../src/soundCheck.ts'
 import { createBlocks } from './blocks.ts'
 import { notesFor } from './sound.ts'
 import { STAGES } from './stages.ts'
@@ -12,3 +13,10 @@ it('どの面のブロックにも音があり、上の段ほど高い', () => {
     expect(pitches).toEqual([...new Set(pitches)].sort((a, b) => b - a))
   }
 })
+
+const breaks = createBlocks(STAGES[0].rows).map((block) => [`break ${block.score}`, notesFor({ type: 'break', block })])
+const others = (['launch', 'bounce', 'catch', 'lost', 'over', 'cleared', 'completed'] as const).map((type) => [
+  type,
+  notesFor({ type }),
+])
+checkSounds(Object.fromEntries([...breaks, ...others]))
