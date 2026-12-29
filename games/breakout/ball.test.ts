@@ -3,21 +3,22 @@ import { BALL, ballOnPaddle, isLost, launchBall, moveBall as moveAll } from './b
 import type { Ball } from './ball.ts'
 import { BLOCK, createBlocks } from './blocks.ts'
 import type { Block } from './blocks.ts'
-import { FIELD, PADDLE } from './paddle.ts'
+import { FIELD, PADDLE, centerPaddle, resizePaddle } from './paddle.ts'
+import type { Paddle } from './paddle.ts'
 import { STAGES } from './stages.ts'
 
 const SPEED = 400
 
 /** ブロックのない場所で動かす。 */
-const moveBall = (ball: Ball, paddleX: number, seconds: number) => moveAll(ball, paddleX, [], seconds).ball
+const moveBall = (ball: Ball, paddle: Paddle, seconds: number) => moveAll(ball, paddle, [], seconds).ball
 const speedOf = (ball: Ball) => Math.hypot(ball.vx, ball.vy)
-const paddleX = 192
-const center = paddleX + PADDLE.width / 2
+const paddle: Paddle = { x: 192, width: PADDLE.width }
+const center = paddle.x + PADDLE.width / 2
 const falling = (x: number): Ball => ({ x, y: PADDLE.y - 40, vx: 0, vy: SPEED })
 
 describe('発射', () => {
   it('バーの中央から、決まった速さで上へ飛ぶ', () => {
-    const ball = launchBall(ballOnPaddle(paddleX), 0.3, SPEED)
+    const ball = launchBall(ballOnPaddle(paddle), 0.3, SPEED)
     expect(ball.x).toBe(center)
     expect(ball.vy).toBeLessThan(0)
     expect(speedOf(ball)).toBeCloseTo(SPEED)
@@ -26,49 +27,56 @@ describe('発射', () => {
 
 describe('壁', () => {
   it('左右と上の壁で、内側へ跳ね返る', () => {
-    const left = moveBall({ x: 10, y: 300, vx: -SPEED, vy: 0 }, paddleX, 0.05)
+    const left = moveBall({ x: 10, y: 300, vx: -SPEED, vy: 0 }, paddle, 0.05)
     expect(left.vx).toBe(SPEED)
-    const right = moveBall({ x: FIELD.width - 10, y: 300, vx: SPEED, vy: 0 }, paddleX, 0.05)
+    const right = moveBall({ x: FIELD.width - 10, y: 300, vx: SPEED, vy: 0 }, paddle, 0.05)
     expect(right.vx).toBe(-SPEED)
-    const top = moveBall({ x: 200, y: 10, vx: 0, vy: -SPEED }, paddleX, 0.05)
+    const top = moveBall({ x: 200, y: 10, vx: 0, vy: -SPEED }, paddle, 0.05)
     expect(top.vy).toBe(SPEED)
   })
 })
 
 describe('バー', () => {
   it('中央に当たると真上へ、端に当たるとその側へ飛ぶ。速さは変わらない', () => {
-    const hit = (x: number) => moveBall(falling(x), paddleX, 0.12)
+    const hit = (x: number) => moveBall(falling(x), paddle, 0.12)
     expect(hit(center).vx).toBeCloseTo(0)
-    expect(hit(paddleX + 5).vx).toBeLessThan(0)
-    expect(hit(paddleX + PADDLE.width - 5).vx).toBeGreaterThan(0)
-    for (const x of [center, paddleX + 5, paddleX + PADDLE.width - 5]) {
+    expect(hit(paddle.x + 5).vx).toBeLessThan(0)
+    expect(hit(paddle.x + PADDLE.width - 5).vx).toBeGreaterThan(0)
+    for (const x of [center, paddle.x + 5, paddle.x + PADDLE.width - 5]) {
       expect(hit(x).vy).toBeLessThan(0)
       expect(speedOf(hit(x))).toBeCloseTo(SPEED)
     }
   })
 
+  it('伸びたバーは、伸びた端でも跳ね返す', () => {
+    const wide = resizePaddle(paddle, PADDLE.wideWidth)
+    const x = wide.x + 5
+    expect(moveBall(falling(x), paddle, 0.12).vy).toBeGreaterThan(0)
+    expect(moveBall(falling(x), wide, 0.12).vy).toBeLessThan(0)
+  })
+
   it('1回に進む時間が長くても、通り抜けない', () => {
-    expect(moveBall(falling(center), paddleX, 0.2).vy).toBeLessThan(0)
+    expect(moveBall(falling(center), paddle, 0.2).vy).toBeLessThan(0)
   })
 
   it('外れると下へ落ちる', () => {
-    const ball = moveBall(falling(paddleX - 40), paddleX, 0.5)
+    const ball = moveBall(falling(paddle.x - 40), paddle, 0.5)
     expect(ball.vy).toBeGreaterThan(0)
     expect(isLost(ball)).toBe(true)
   })
 
   it('バーより下へ落ちたボールは、あとからバーを重ねても戻らない', () => {
-    const ball = moveBall({ x: center, y: PADDLE.y + PADDLE.height, vx: 0, vy: SPEED }, paddleX, 0.01)
+    const ball = moveBall({ x: center, y: PADDLE.y + PADDLE.height, vx: 0, vy: SPEED }, paddle, 0.01)
     expect(ball.vy).toBeGreaterThan(0)
   })
 })
 
 it('長く動かしても、壁の外へ出ず、速さも変わらない', () => {
-  let ball = launchBall(ballOnPaddle(paddleX), 0.4, SPEED)
+  let ball = launchBall(ballOnPaddle(paddle), 0.4, SPEED)
   for (let i = 0; i < 60 * 120; i++) {
     // バーがボールを追いかけ、当たる場所を少しずつ変える
-    const x = ball.x - PADDLE.width / 2 + Math.sin(i / 50) * 40
-    ball = moveBall(ball, Math.min(Math.max(x, 0), FIELD.width - PADDLE.width), 1 / 60)
+    const x = ball.x + Math.sin(i / 50) * 40
+    ball = moveBall(ball, centerPaddle(paddle, x), 1 / 60)
     expect(ball.x).toBeGreaterThanOrEqual(BALL.radius)
     expect(ball.x).toBeLessThanOrEqual(FIELD.width - BALL.radius)
     expect(ball.y).toBeGreaterThanOrEqual(BALL.radius)
@@ -82,7 +90,7 @@ describe('ブロック', () => {
   const middleX = block.x + BLOCK.width / 2
   const middleY = block.y + BLOCK.height / 2
   const v = SPEED
-  const hit = (ball: Ball) => moveAll(ball, paddleX, [block], 0.1)
+  const hit = (ball: Ball) => moveAll(ball, paddle, [block], 0.1)
 
   it('上下の面では上下に、左右の面では左右に跳ね返り、ブロックが消える', () => {
     const cases: [Ball, Partial<Ball>][] = [
@@ -107,18 +115,18 @@ describe('ブロック', () => {
   it('隣り合う2つの境目に当たっても、1つだけ消えて下へ戻る', () => {
     const pair: Block[] = [block, { x: block.x + BLOCK.width + 8, y: block.y, row: 0, score: 10 }]
     const x = block.x + BLOCK.width + 3
-    const result = moveAll({ x, y: block.y + BLOCK.height + 15, vx: 0, vy: -v }, paddleX, pair, 0.04)
+    const result = moveAll({ x, y: block.y + BLOCK.height + 15, vx: 0, vy: -v }, paddle, pair, 0.04)
     expect(result.blocks).toEqual([pair[1]])
     expect(result.ball.vy).toBe(v)
   })
 
   it.each(STAGES.map((stage, i) => ({ ...stage, name: `${i + 1}面` })))('$name は、打ち続けると全部消える', ({ rows, speed }) => {
-    let ball = launchBall(ballOnPaddle(paddleX), 0.4, speed)
+    let ball = launchBall(ballOnPaddle(paddle), 0.4, speed)
     let blocks: readonly Block[] = createBlocks(rows)
     let frames = 0
     while (blocks.length > 0 && frames < 60 * 600) {
-      const x = ball.x - PADDLE.width / 2 + Math.sin(frames / 50) * 40
-      const next = moveAll(ball, Math.min(Math.max(x, 0), FIELD.width - PADDLE.width), blocks, 1 / 240)
+      const x = ball.x + Math.sin(frames / 50) * 40
+      const next = moveAll(ball, centerPaddle(paddle, x), blocks, 1 / 240)
       expect(blocks.length - next.blocks.length).toBeLessThanOrEqual(1)
       ;({ ball, blocks } = next)
       expect(speedOf(ball)).toBeCloseTo(speed)

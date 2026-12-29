@@ -2,7 +2,9 @@ import { BALL } from './ball.ts'
 import { BLOCK } from './blocks.ts'
 import { advance, createGame, placePaddle, press } from './game.ts'
 import type { Phase } from './game.ts'
-import { FIELD, PADDLE, directionFromKeys, dragPaddle, paddleXFromPointer } from './paddle.ts'
+import { ITEM } from './item.ts'
+import type { Item } from './item.ts'
+import { FIELD, PADDLE, centerPaddle, directionFromKeys, dragPaddle } from './paddle.ts'
 import { STAGES } from './stages.ts'
 
 const main = document.querySelector('main')!
@@ -11,6 +13,9 @@ const context = canvas.getContext('2d')!
 
 /** 上の段から順に使う色。 */
 const ROW_COLORS = ['#6a5acd', '#3d8fd6', '#1f9e96', '#6fa83a', '#d9a21b', '#c9557f']
+const PADDLE_COLOR = '#2f6fc4'
+/** アイテムと、伸びている間のバーの色。 */
+const WIDE = '#17804f'
 const TEXT = '#22304a'
 const TEXT_MUTED = '#5b6b86'
 const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif"
@@ -58,7 +63,7 @@ window.addEventListener('pointermove', (event) => {
   if (event.pointerType === 'touch') return
   if (event.pointerType === 'mouse' && event.movementX === 0 && event.movementY === 0) return
   const rect = canvas.getBoundingClientRect()
-  game = placePaddle(game, paddleXFromPointer(((event.clientX - rect.left) / rect.width) * FIELD.width))
+  game = placePaddle(game, centerPaddle(game.paddle, ((event.clientX - rect.left) / rect.width) * FIELD.width))
 })
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -84,7 +89,7 @@ main.addEventListener('pointermove', (event) => {
   if (finger?.id !== event.pointerId) return
   const { clientX: x, clientY: y } = event
   if (Math.hypot(x - finger.startX, y - finger.startY) > TAP_DISTANCE) finger.tap = false
-  game = placePaddle(game, dragPaddle(game.paddleX, ((x - finger.x) / canvas.clientWidth) * FIELD.width))
+  game = placePaddle(game, dragPaddle(game.paddle, ((x - finger.x) / canvas.clientWidth) * FIELD.width))
   finger.x = x
 })
 main.addEventListener('pointerup', (event) => {
@@ -117,6 +122,34 @@ function drawMessage(title: string | null, detail: string) {
   drawText(detail, x, 390, '18px', TEXT_MUTED, 'center')
 }
 
+/** 左右に伸びる矢印の付いたカプセル。 */
+function drawItem({ x, y }: Item) {
+  const middle = y + ITEM.height / 2
+  const [left, right] = [x + 9, x + ITEM.width - 9]
+  context.fillStyle = WIDE
+  context.beginPath()
+  context.roundRect(x, y, ITEM.width, ITEM.height, ITEM.height / 2)
+  context.fill()
+  context.strokeStyle = '#fff'
+  context.lineWidth = 2
+  context.beginPath()
+  context.moveTo(left + 4, middle - 4)
+  context.lineTo(left, middle)
+  context.lineTo(left + 4, middle + 4)
+  context.moveTo(left, middle)
+  context.lineTo(right, middle)
+  context.moveTo(right - 4, middle - 4)
+  context.lineTo(right, middle)
+  context.lineTo(right - 4, middle + 4)
+  context.stroke()
+}
+
+/** 伸びている間は色を変え、元に戻る前の3秒は、ゆっくり点滅して知らせる。 */
+function paddleColor(wideSeconds: number): string {
+  if (wideSeconds === 0) return PADDLE_COLOR
+  return wideSeconds < 3 && wideSeconds % 0.6 < 0.3 ? PADDLE_COLOR : WIDE
+}
+
 function draw() {
   context.setTransform(canvas.width / FIELD.width, 0, 0, canvas.height / FIELD.height, 0, 0)
   context.clearRect(0, 0, FIELD.width, FIELD.height)
@@ -132,10 +165,12 @@ function draw() {
     context.fill()
   }
 
-  context.fillStyle = '#2f6fc4'
+  context.fillStyle = paddleColor(game.wideSeconds)
   context.beginPath()
-  context.roundRect(game.paddleX, PADDLE.y, PADDLE.width, PADDLE.height, PADDLE.height / 2)
+  context.roundRect(game.paddle.x, PADDLE.y, game.paddle.width, PADDLE.height, PADDLE.height / 2)
   context.fill()
+
+  if (game.phase === 'playing') game.items.forEach(drawItem)
 
   if (game.phase === 'ready' || game.phase === 'playing') {
     context.fillStyle = '#e8743b'

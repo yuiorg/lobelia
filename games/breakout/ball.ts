@@ -1,6 +1,7 @@
 import { offsetFromBlock } from './blocks.ts'
 import type { Block } from './blocks.ts'
 import { FIELD, PADDLE } from './paddle.ts'
+import type { Paddle } from './paddle.ts'
 
 export const BALL = { radius: 8 } as const
 
@@ -13,8 +14,8 @@ const MAX_STEP = 1 / 240
 export type Ball = { x: number; y: number; vx: number; vy: number }
 
 /** 発射前のボール。バーの中央に載っている。 */
-export function ballOnPaddle(paddleX: number): Ball {
-  return { x: paddleX + PADDLE.width / 2, y: PADDLE.y - BALL.radius, vx: 0, vy: 0 }
+export function ballOnPaddle(paddle: Paddle): Ball {
+  return { x: paddle.x + paddle.width / 2, y: PADDLE.y - BALL.radius, vx: 0, vy: 0 }
 }
 
 /** 真上から angle だけ傾けた向きへ、速さ speed で飛ばす。 */
@@ -29,7 +30,7 @@ export function isLost(ball: Ball): boolean {
 /** ボールを進める。当たったブロックは、返す blocks から除く。 */
 export function moveBall(
   ball: Ball,
-  paddleX: number,
+  paddle: Paddle,
   blocks: readonly Block[],
   seconds: number,
 ): { ball: Ball; blocks: readonly Block[] } {
@@ -37,7 +38,7 @@ export function moveBall(
   let next = ball
   let rest = blocks
   for (let i = 0; i < steps; i++) {
-    next = step(next, paddleX, seconds / steps)
+    next = step(next, paddle, seconds / steps)
     const hit = nearestHit(next, rest)
     if (hit) {
       next = bounceOnBlock(next, hit)
@@ -69,7 +70,7 @@ function bounceOnBlock(ball: Ball, block: Block): Ball {
   return { ...ball, vy: Math.sign(dy) * Math.abs(ball.vy) }
 }
 
-function step(ball: Ball, paddleX: number, seconds: number): Ball {
+function step(ball: Ball, paddle: Paddle, seconds: number): Ball {
   let { vx, vy } = ball
   let x = ball.x + vx * seconds
   let y = ball.y + vy * seconds
@@ -88,21 +89,21 @@ function step(ball: Ball, paddleX: number, seconds: number): Ball {
   }
 
   const next = { x, y, vx, vy }
-  return hitsPaddle(next, paddleX) ? bounceOnPaddle(next, paddleX) : next
+  return hitsPaddle(next, paddle) ? bounceOnPaddle(next, paddle) : next
 }
 
-function hitsPaddle(ball: Ball, paddleX: number): boolean {
+function hitsPaddle(ball: Ball, paddle: Paddle): boolean {
   // 上から落ちてきたときだけ跳ね返す。バーより下へ落ちたボールは拾えない
   if (ball.vy <= 0 || ball.y > PADDLE.y + PADDLE.height / 2) return false
-  const dx = ball.x - Math.min(Math.max(ball.x, paddleX), paddleX + PADDLE.width)
+  const dx = ball.x - Math.min(Math.max(ball.x, paddle.x), paddle.x + paddle.width)
   const dy = Math.max(PADDLE.y - ball.y, 0)
   return dx * dx + dy * dy <= BALL.radius * BALL.radius
 }
 
 /** 当たった場所が中央なら真上へ、端に近いほど外側へ飛ばす。速さは変えない。 */
-function bounceOnPaddle(ball: Ball, paddleX: number): Ball {
-  const half = PADDLE.width / 2
-  const offset = Math.min(Math.max((ball.x - (paddleX + half)) / half, -1), 1)
+function bounceOnPaddle(ball: Ball, paddle: Paddle): Ball {
+  const half = paddle.width / 2
+  const offset = Math.min(Math.max((ball.x - (paddle.x + half)) / half, -1), 1)
   const speed = Math.hypot(ball.vx, ball.vy)
   return launchBall({ ...ball, y: PADDLE.y - BALL.radius }, offset * MAX_BOUNCE_ANGLE, speed)
 }

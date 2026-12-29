@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { ballOnPaddle } from './ball.ts'
 import { BLOCK } from './blocks.ts'
-import { LIVES, advance, createGame, placePaddle, press } from './game.ts'
+import { LIVES, WIDE_SECONDS, advance, createGame, placePaddle, press } from './game.ts'
 import type { Game } from './game.ts'
-import { FIELD } from './paddle.ts'
+import { BLOCKS_PER_ITEM, ITEM } from './item.ts'
+import { FIELD, PADDLE } from './paddle.ts'
 import { STAGES } from './stages.ts'
 
 const SPEED = 400
+const paddleAt50 = { x: 50, width: PADDLE.width }
 
 /** ボールを画面の下へ落とす。 */
 const drop = (game: Game) =>
@@ -21,8 +23,8 @@ const hitOnly = (game: Game, index: number) => {
 
 describe('発射', () => {
   it('発射するまでは、ボールがバーと一緒に動く', () => {
-    const game = placePaddle(createGame(), 50)
-    expect(game.ball).toEqual(ballOnPaddle(50))
+    const game = placePaddle(createGame(), paddleAt50)
+    expect(game.ball).toEqual(ballOnPaddle(paddleAt50))
     expect(advance(game, 1, 0.1).ball.x).toBeGreaterThan(game.ball.x)
   })
 
@@ -45,7 +47,7 @@ describe('残り数', () => {
   it('落とすと1つ減り、得点と残りのブロックはそのままで、発射待ちに戻る', () => {
     const start = { ...createGame(), score: 120, blocks: createGame().blocks.slice(0, 7) }
     const game = drop(start)
-    expect(game).toMatchObject({ phase: 'ready', lives: LIVES - 1, score: 120, ball: ballOnPaddle(start.paddleX) })
+    expect(game).toMatchObject({ phase: 'ready', lives: LIVES - 1, score: 120, ball: ballOnPaddle(start.paddle) })
     expect(game.blocks).toHaveLength(7)
   })
 
@@ -54,7 +56,7 @@ describe('残り数', () => {
     for (let i = 0; i < LIVES; i++) game = drop(game)
     expect(game).toMatchObject({ phase: 'over', lives: 0 })
     expect(advance(game, 0, 1).phase).toBe('over')
-    expect(press({ ...game, score: 300 }, 0)).toEqual(createGame(game.paddleX))
+    expect(press({ ...game, score: 300 }, 0)).toEqual(createGame(game.paddle))
   })
 })
 
@@ -81,7 +83,7 @@ describe('面', () => {
   it('最後の面を消すと全面クリアになり、押すと1面から始まる', () => {
     const game = hitOnly({ ...createGame(), stage: lastStage, score: 2000 }, 0)
     expect(game.phase).toBe('completed')
-    expect(press(game, 0)).toEqual(createGame(game.paddleX))
+    expect(press(game, 0)).toEqual(createGame(game.paddle))
   })
 
   it('途中の面でゲームオーバーになっても、押すと1面から始まる', () => {
@@ -89,5 +91,53 @@ describe('面', () => {
     game = drop(game)
     expect(game.phase).toBe('over')
     expect(press(game, 0).stage).toBe(0)
+  })
+})
+
+describe('アイテム', () => {
+  /** ボールが上で跳ねている間に、アイテムがバーの真上まで落ちてきたところ。 */
+  const aboutToCatch = (): Game => {
+    const game = createGame()
+    const items = [{ x: game.paddle.x, y: PADDLE.y - ITEM.height - 1 }]
+    return { ...game, phase: 'playing', ball: { x: 20, y: 400, vx: 0, vy: 0 }, items }
+  }
+  const run = (game: Game, seconds: number) => {
+    for (let i = 0; i < seconds * 20; i++) game = advance(game, 0, 1 / 20)
+    return game
+  }
+
+  it('決まった数を壊すごとに、最後に壊したブロックから落ちる', () => {
+    const hitWith = (broken: number) => {
+      const blocks = createGame().blocks.slice(0, 40 - broken)
+      const block = blocks[blocks.length - 1]
+      const ball = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -SPEED }
+      return { block, game: advance({ ...createGame(), phase: 'playing', blocks, ball }, 0, 0.05) }
+    }
+    expect(hitWith(BLOCKS_PER_ITEM - 2).game.items).toHaveLength(0)
+    const { block, game } = hitWith(BLOCKS_PER_ITEM - 1)
+    expect(game.items).toHaveLength(1)
+    expect(game.items[0].x + ITEM.width / 2).toBeCloseTo(block.x + BLOCK.width / 2)
+    expect(hitWith(BLOCKS_PER_ITEM).game.items).toHaveLength(0)
+  })
+
+  it('取ると、中央の位置を変えずにバーが伸び、時間がたつと元に戻る', () => {
+    const before = aboutToCatch()
+    const wide = advance(before, 0, 0.05)
+    expect(wide).toMatchObject({ items: [], wideSeconds: WIDE_SECONDS, paddle: { width: PADDLE.wideWidth } })
+    expect(wide.paddle.x + wide.paddle.width / 2).toBe(before.paddle.x + before.paddle.width / 2)
+    expect(run(wide, WIDE_SECONDS - 0.5).paddle.width).toBe(PADDLE.wideWidth)
+    expect(run(wide, WIDE_SECONDS + 0.5).paddle).toEqual(before.paddle)
+  })
+
+  it('伸びている間にもう1つ取ると、残り時間が最初に戻り、長さはそれ以上伸びない', () => {
+    const game = advance({ ...aboutToCatch(), wideSeconds: 1 }, 0, 0.05)
+    expect(game).toMatchObject({ wideSeconds: WIDE_SECONDS, paddle: { width: PADDLE.wideWidth } })
+  })
+
+  it('ボールを落とすか、次の面へ進むと、バーは元の長さに戻り、アイテムは消える', () => {
+    const wide = { ...advance(aboutToCatch(), 0, 0.05), items: [{ x: 0, y: 100 }] }
+    const reset = { phase: 'ready', items: [], wideSeconds: 0, paddle: { width: PADDLE.width } }
+    expect(drop(wide)).toMatchObject(reset)
+    expect(press({ ...wide, phase: 'cleared' }, 0)).toMatchObject(reset)
   })
 })
