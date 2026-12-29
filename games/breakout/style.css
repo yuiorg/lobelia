@@ -19,6 +19,12 @@ header {
   align-items: baseline;
   gap: 12px;
   white-space: nowrap;
+
+  /* 横向きのスマホなどで画面が細くなっても、見出しは1行のまま中央にそろえる */
+  position: relative;
+  left: 50%;
+  width: max(100%, 288px);
+  transform: translateX(-50%);
   margin-bottom: 8px;
 }
 

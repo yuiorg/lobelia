@@ -1,4 +1,5 @@
 import { BALL } from './ball.ts'
+import { createBest, isNewBest, updateBest } from './best.ts'
 import { BLOCK } from './blocks.ts'
 import { eventsBetween } from './events.ts'
 import { advance, createGame, placePaddle, press } from './game.ts'
@@ -10,6 +11,7 @@ import { PIECE, breakBlock, movePieces } from './pieces.ts'
 import type { Piece } from './pieces.ts'
 import { playSound, unlockSound } from './sound.ts'
 import { STAGES } from './stages.ts'
+import { load, save } from './storage.ts'
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
@@ -29,20 +31,16 @@ const keys = { left: false, right: false }
 let game = createGame()
 /** 飛び散っている途中のかけら。 */
 let pieces: Piece[] = []
+/** 別のタブやアプリへ移って、止めているところ。 */
+let paused = false
 /** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
 let usesTouch = window.matchMedia('(pointer: coarse)').matches
 
 const SOUND_KEY = 'breakout-sound'
-/** 保存が禁止されているブラウザでは、読み書きが失敗する。そのときは毎回オンから始める。 */
-function loadSoundOn(): boolean {
-  try {
-    return localStorage.getItem(SOUND_KEY) !== 'off'
-  } catch {
-    return true
-  }
-}
+const BEST_KEY = 'breakout-best'
 
-let soundOn = loadSoundOn()
+let soundOn = load(SOUND_KEY) !== 'off'
+let best = createBest(load(BEST_KEY))
 
 function showSound() {
   soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
@@ -56,11 +54,7 @@ soundButton.addEventListener('click', (event) => {
   if (soundOn) unlockSound()
   // マウスや指で押したあとは選択を外し、スペースキーをゲームの操作に戻す。キーで押したときは detail が 0 になる
   if (event.detail > 0) soundButton.blur()
-  try {
-    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
-  } catch {
-    // 保存できなくても、開いている間は切り替わる
-  }
+  save(SOUND_KEY, soundOn ? 'on' : 'off')
 })
 
 // 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
@@ -78,10 +72,25 @@ function update(next: Game) {
     if (soundOn) playSound(event)
     if (event.type === 'break' && !reducedMotion.matches) pieces.push(...breakBlock(event.block, Math.random))
   }
+  if (next.score !== game.score) {
+    const previousBest = best.best
+    best = updateBest(best, game.score, next.score)
+    // 途中で閉じても残るように、終わるのを待たずに保存する
+    if (best.best > previousBest) save(BEST_KEY, String(best.best))
+  }
   game = next
 }
 
+// 戻ってきたときに、いきなりボールが動き出さないようにする
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game.phase === 'playing') paused = true
+})
+
 function pressButton() {
+  if (paused) {
+    paused = false
+    return
+  }
   // 毎回同じ飛び方にならないように、左右どちらかへ 15〜35 度傾ける
   const degrees = (15 + Math.random() * 20) * (Math.random() < 0.5 ? -1 : 1)
   update(press(game, (degrees * Math.PI) / 180))
@@ -216,9 +225,10 @@ function draw() {
   context.setTransform(canvas.width / FIELD.width, 0, 0, canvas.height / FIELD.height, 0, 0)
   context.clearRect(0, 0, FIELD.width, FIELD.height)
 
-  drawText(`得点 ${game.score}`, 16, 42, '600 20px', TEXT, 'left')
-  drawText(`${game.stage + 1} / ${STAGES.length} 面`, FIELD.width / 2, 42, '600 20px', TEXT, 'center')
-  drawText(`残り ${game.lives}`, FIELD.width - 16, 42, '600 20px', TEXT, 'right')
+  drawText(`得点 ${game.score}`, 16, 34, '600 20px', TEXT, 'left')
+  drawText(`最高 ${best.best}`, 16, 56, '14px', TEXT_MUTED, 'left')
+  drawText(`${game.stage + 1} / ${STAGES.length} 面`, FIELD.width / 2, 34, '600 20px', TEXT, 'center')
+  drawText(`残り ${game.lives}`, FIELD.width - 16, 34, '600 20px', TEXT, 'right')
 
   for (const block of game.blocks) {
     context.fillStyle = rowColor(block.row)
@@ -254,6 +264,10 @@ function draw() {
   if (game.phase === 'cleared') drawMessage(`${game.stage + 1}面クリア！`, `${button}で次の面へ`)
   if (game.phase === 'completed') drawMessage('全面クリア！', `${button}でもう一度`)
   if (game.phase === 'over') drawMessage('ゲームオーバー', `${button}でもう一度`)
+  if ((game.phase === 'completed' || game.phase === 'over') && isNewBest(best)) {
+    drawText('最高得点を更新！', FIELD.width / 2, 300, '600 20px', WIDE, 'center')
+  }
+  if (paused) drawMessage('一時停止中', `${button}で再開`)
 }
 
 let previous = performance.now()
@@ -263,7 +277,7 @@ function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
   pieces = movePieces(pieces, seconds)
-  update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
+  if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
   draw()
   requestAnimationFrame(frame)
 }
