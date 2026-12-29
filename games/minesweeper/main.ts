@@ -1,4 +1,5 @@
-import { LEVELS, type BoardSize, type Level, createBoard, isCleared, isExploded, openCell, placeMines, remainingMines, toggleFlag } from './board.ts'
+import { LEVELS, type BoardSize, type Level, createBoard, isCleared, isExploded, openCell, remainingMines, toggleFlag } from './board.ts'
+import { placeSolvableMines } from './solver.ts'
 import { formatTime } from './time.ts'
 
 const main = document.querySelector<HTMLElement>('main')!
@@ -56,7 +57,7 @@ function setTabStop(index: number) {
 function open(index: number) {
   if (finalTime !== null || board.cells[index].flagged) return
   if (startedAt === null) {
-    board = placeMines(board, index)
+    board = placeSolvableMines(board, index)
     startedAt = performance.now()
   }
   board = openCell(board, index)
