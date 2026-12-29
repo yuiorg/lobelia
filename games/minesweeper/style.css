@@ -110,6 +110,10 @@ header a {
   background: #a9c6ea;
   cursor: pointer;
   touch-action: manipulation;
+  /* 長押しで、文字の選択やメニューが出ないようにする */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #board:not(.finished) button:not(.open):hover {
@@ -223,4 +227,19 @@ p {
   font-weight: 600;
   background: var(--accent);
   cursor: pointer;
+}
+
+/* 操作の説明は、使っている端末に合う方だけを出す */
+.touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mouse {
+    display: none;
+  }
+
+  .touch {
+    display: block;
+  }
 }

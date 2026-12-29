@@ -33,7 +33,11 @@ function changeLevel(level: Level) {
   buttons = Array.from({ length: size.columns * size.rows }, (_, index) => {
     const button = document.createElement('button')
     button.type = 'button'
-    button.addEventListener('click', () => open(index))
+    button.addEventListener('click', (event) => {
+      // 長押しの後に指を離すと届くクリックでは開かない。キー操作のクリックは detail が 0
+      if (longPressed && event.detail > 0) return
+      open(index)
+    })
     button.addEventListener('focus', () => setTabStop(index))
     return button
   })
@@ -136,9 +140,50 @@ boardElement.addEventListener('keydown', (event) => {
 
 boardElement.addEventListener('contextmenu', (event) => {
   event.preventDefault()
+  // Androidでは指の長押しでも届く。旗は下の長押しの処理で立てる
+  if (touch) return
   const index = buttons.indexOf(event.target as HTMLButtonElement)
   if (index >= 0) flag(index)
 })
+
+/** 旗を立てるまでの長押しの時間（ミリ秒） */
+const LONG_PRESS = 400
+/** 長押しの間に指がこれより動いたら、盤面を動かす操作とみなす（px） */
+const MOVE_LIMIT = 10
+
+/** 盤面に触れている指。timer は長押しを待つタイマー */
+let touch: { id: number; x: number; y: number; timer: number } | null = null
+/** 直前の操作が長押しだったか */
+let longPressed = false
+
+boardElement.addEventListener('pointerdown', (event) => {
+  longPressed = false
+  // 2本目の指が触れたら、拡大などの操作とみなす
+  if (touch) clearTimeout(touch.timer)
+  if (event.pointerType === 'mouse' || !event.isPrimary) return
+  const index = buttons.indexOf(event.target as HTMLButtonElement)
+  if (index < 0) return
+  const timer = window.setTimeout(() => {
+    longPressed = true
+    flag(index)
+    // 指で隠れて見えないので、対応する端末では振動でも知らせる
+    navigator.vibrate?.(20)
+  }, LONG_PRESS)
+  touch = { id: event.pointerId, x: event.clientX, y: event.clientY, timer }
+})
+
+window.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== touch?.id) return
+  if (Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > MOVE_LIMIT) clearTimeout(touch.timer)
+})
+
+for (const type of ['pointerup', 'pointercancel'] as const) {
+  window.addEventListener(type, (event) => {
+    if (event.pointerId !== touch?.id) return
+    clearTimeout(touch.timer)
+    touch = null
+  })
+}
 
 restart.addEventListener('click', start)
 
