@@ -1,0 +1,52 @@
+@import '../../src/base.css';
+
+html {
+  /* スワイプでページが動かないようにする。2本指の拡大は残す */
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+main {
+  /* 画面の高さに収まる幅にする。盤面は正方形 */
+  width: min(100% - 32px, 480px, 100dvh - 132px);
+  margin: 0 auto;
+  padding: 16px 0;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+header a {
+  font-size: 0.875rem;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+p {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* 狭い画面では、文の切れ目で折り返す */
+p span {
+  display: inline-block;
+}
