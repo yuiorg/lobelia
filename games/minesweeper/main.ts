@@ -1,4 +1,5 @@
 import { playNotes, unlockSound } from '../../src/sound.ts'
+import { isFaster, parseBest } from './best.ts'
 import {
   LEVELS,
   type Board,
@@ -62,26 +63,61 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 /** 動きを減らす設定の人には、演出を出さない。 */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-let size: BoardSize = LEVELS.beginner
+let level: Level = 'beginner'
+let size: BoardSize = LEVELS[level]
 let board = createBoard(size)
 let buttons: HTMLButtonElement[] = []
 /** 最初の1手を開いた時刻。まだなら null で、地雷も置いていない。 */
 let startedAt: number | null = null
 /** 終わるまでにかかったミリ秒。遊んでいる間は null */
 let finalTime: number | null = null
+/** 今の難しさの、今までの最短時間（ミリ秒）。まだクリアしていなければ null */
+let best: number | null = null
+/** 今クリアした盤面で、前の最短時間を縮めたか */
+let isRecord = false
+
+const bestKey = () => `minesweeper-best-${level}`
+
+/** 読み書きが禁止されているブラウザでも、開いている間は覚えておく。 */
+const bestInMemory: Partial<Record<Level, number>> = {}
+
+function loadBest(): number | null {
+  try {
+    return parseBest(localStorage.getItem(bestKey())) ?? bestInMemory[level] ?? null
+  } catch {
+    return bestInMemory[level] ?? null
+  }
+}
+
+function recordTime(milliseconds: number) {
+  // 別のタブで縮めた記録を上書きしないように、読み直してから比べる
+  best = loadBest()
+  if (!isFaster(milliseconds, best)) return
+  isRecord = best !== null
+  best = milliseconds
+  bestInMemory[level] = milliseconds
+  try {
+    localStorage.setItem(bestKey(), String(milliseconds))
+  } catch {
+    // 保存できなくても、開いている間は表示する
+  }
+}
 
 /** 今の難しさで、新しい盤面を始める。 */
 function start() {
   board = createBoard(size)
   startedAt = null
   finalTime = null
+  best = loadBest()
+  isRecord = false
   // 前の盤面の演出が残っていれば止める
   for (const animation of boardElement.getAnimations({ subtree: true })) animation.cancel()
   render()
 }
 
 /** 難しさを変え、マスのボタンを並べ直して始める。 */
-function changeLevel(level: Level) {
+function changeLevel(next: Level) {
+  level = next
   size = LEVELS[level]
   buttons = Array.from({ length: size.columns * size.rows }, (_, index) => {
     const button = document.createElement('button')
@@ -115,6 +151,7 @@ function open(index: number) {
   }
   board = board.cells[index].open ? openAround(board, index) : openCell(board, index)
   if (isExploded(board) || isCleared(board)) finalTime = performance.now() - startedAt
+  if (finalTime !== null && isCleared(board)) recordTime(finalTime)
   render()
   respond(before, index)
 }
@@ -192,7 +229,7 @@ function render() {
   })
   boardElement.classList.toggle('finished', exploded || cleared)
   message.classList.toggle('cleared', cleared)
-  if (cleared) message.textContent = 'クリアしました！'
+  if (cleared) message.textContent = isRecord ? '最短記録でクリア！' : 'クリアしました！'
   else if (exploded) message.textContent = '地雷を開いてしまいました。'
   else message.textContent = `残りの地雷: ${remainingMines(board)}`
   renderTime()
@@ -204,7 +241,7 @@ function renderTime() {
     finalTime !== null
       ? formatTime(finalTime, 1)
       : formatTime(startedAt === null ? 0 : performance.now() - startedAt)
-  time.textContent = `時間: ${text}`
+  time.textContent = `時間: ${text}` + (best === null ? '' : `（最短 ${formatTime(best, 1)}）`)
 }
 
 boardElement.addEventListener('keydown', (event) => {

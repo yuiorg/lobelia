@@ -36,17 +36,6 @@ header a {
   font-size: 0.875rem;
 }
 
-/* 幅320pxの画面でも、見出しとボタンを1行に収める */
-@media (max-width: 359px) {
-  header {
-    gap: 6px;
-  }
-
-  h1 {
-    font-size: 1rem;
-  }
-}
-
 #sound {
   padding: 4px 10px;
   border: 1px solid var(--border);
@@ -64,6 +53,8 @@ header a {
 
 .controls {
   display: flex;
+  gap: 8px;
+  white-space: nowrap;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
@@ -145,8 +136,11 @@ header a {
   -webkit-touch-callout: none;
 }
 
-#board:not(.finished) button:not(.open):hover {
-  background-color: #8fb4e2;
+/* 指で触れた後は :hover が残り、そのマスだけ色が濃いままになるので、マウスのときだけにする */
+@media (hover: hover) {
+  #board:not(.finished) button:not(.open):hover {
+    background-color: #8fb4e2;
+  }
 }
 
 #board button:focus-visible {
@@ -274,5 +268,24 @@ p {
 
   .touch {
     display: block;
+  }
+}
+
+/* 幅320pxの画面でも、見出しとボタンを1行に収める */
+@media (max-width: 359px) {
+  header {
+    gap: 6px;
+  }
+
+  h1 {
+    font-size: 1rem;
+  }
+
+  #levels label {
+    padding: 4px 8px;
+  }
+
+  #restart {
+    padding: 6px 12px;
   }
 }

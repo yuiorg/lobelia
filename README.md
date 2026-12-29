@@ -7,7 +7,7 @@
 | ゲーム | 状態 |
 |---|---|
 | [ブロック崩し](https://yuiorg.github.io/lobelia/games/breakout/) | 公開中 |
-| [マインスイーパー](https://yuiorg.github.io/lobelia/games/minesweeper/) | 開発中 |
+| [マインスイーパー](https://yuiorg.github.io/lobelia/games/minesweeper/) | 公開中 |
 | [スネーク](https://yuiorg.github.io/lobelia/games/snake/) | 開発中 |
 
 ## 手元で動かす
