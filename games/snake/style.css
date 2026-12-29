@@ -30,6 +30,15 @@ header a {
   font-size: 0.875rem;
 }
 
+#score {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  /* 桁が増えても、数字の幅をそろえる */
+  font-variant-numeric: tabular-nums;
+}
+
 canvas {
   display: block;
   width: 100%;

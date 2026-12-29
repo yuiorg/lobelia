@@ -1,5 +1,6 @@
 import { FIRST_FOOD, placeFood } from './food.ts'
-import { BOARD, STEP_SECONDS, createSnake, hitsBody, isEating, isOutside, stepSnake, turnSnake } from './snake.ts'
+import { scoreOf, stepSecondsOf } from './score.ts'
+import { BOARD, createSnake, hitsBody, isEating, isOutside, stepSnake, turnSnake } from './snake.ts'
 import type { Cell, Direction } from './snake.ts'
 import { swipeDirection } from './swipe.ts'
 
@@ -17,6 +18,7 @@ const KEYS: Partial<Record<string, Direction>> = {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const context = canvas.getContext('2d')!
+const scoreText = document.querySelector<HTMLElement>('#score')!
 
 let snake = createSnake()
 let food: Cell | null = FIRST_FOOD
@@ -153,7 +155,7 @@ function drawResult(title: string) {
   context.fillStyle = 'rgb(255 255 255 / 0.85)'
   context.fillRect(0, 0, WIDTH, HEIGHT)
   drawText(title, HEIGHT / 2 - 32, 'bold 32px', '#22304a')
-  drawText(`ヘビの長さ ${snake.cells.length}`, HEIGHT / 2 + 8, '20px', '#22304a')
+  drawText(`得点 ${scoreOf(snake)}（長さ ${snake.cells.length}）`, HEIGHT / 2 + 8, '20px', '#22304a')
   drawText(touch.matches ? 'タップでやり直す' : 'スペースキーかクリックでやり直す', HEIGHT / 2 + 48, '18px', '#5b6b86')
 }
 
@@ -164,6 +166,7 @@ function draw() {
   drawFood()
   drawSnake()
 
+  scoreText.textContent = `得点 ${scoreOf(snake)}`
   if (state === 'ready') drawText(touch.matches ? 'スワイプでスタート' : '矢印キーでスタート', HEIGHT / 3, '18px', '#5b6b86')
   if (state === 'over') drawResult('ゲームオーバー')
   if (state === 'cleared') drawResult('クリア！')
@@ -190,8 +193,9 @@ function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
   elapsed = state === 'playing' ? elapsed + seconds : 0
-  if (elapsed >= STEP_SECONDS) {
-    elapsed -= STEP_SECONDS
+  const stepSeconds = stepSecondsOf(snake)
+  if (elapsed >= stepSeconds) {
+    elapsed -= stepSeconds
     step()
   }
   draw()

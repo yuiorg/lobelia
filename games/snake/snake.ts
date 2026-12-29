@@ -1,8 +1,8 @@
 /** 盤面のマスの数。 */
 export const BOARD = { columns: 20, rows: 20 } as const
 
-/** ヘビが1マス進むのにかかる時間（秒）。 */
-export const STEP_SECONDS = 0.13
+/** 最初のヘビの長さ。 */
+export const START_LENGTH = 4
 
 /** 先に受け付けておける曲がる操作の数。 */
 const MAX_TURNS = 2
@@ -25,12 +25,12 @@ const MOVES: Record<Direction, Cell> = {
   right: { x: 1, y: 0 },
 }
 
-/** 盤面の中央で右を向いた、長さ4のヘビ。 */
+/** 盤面の中央で右を向いた、最初のヘビ。 */
 export function createSnake(): Snake {
   const y = BOARD.rows / 2
   const headX = BOARD.columns / 2
   return {
-    cells: [0, 1, 2, 3].map((back) => ({ x: headX - back, y })),
+    cells: Array.from({ length: START_LENGTH }, (_, back) => ({ x: headX - back, y })),
     direction: 'right',
     turns: [],
   }
