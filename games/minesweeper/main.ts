@@ -1,4 +1,18 @@
-import { LEVELS, type BoardSize, type Level, createBoard, isCleared, isExploded, openAround, openCell, remainingMines, toggleFlag } from './board.ts'
+import { playNotes, unlockSound } from '../../src/sound.ts'
+import {
+  LEVELS,
+  type Board,
+  type BoardSize,
+  type Level,
+  createBoard,
+  isCleared,
+  isExploded,
+  openAround,
+  openCell,
+  remainingMines,
+  toggleFlag,
+} from './board.ts'
+import { SOUNDS, eventBetween } from './events.ts'
 import { placeSolvableMines } from './solver.ts'
 import { formatTime } from './time.ts'
 
@@ -8,6 +22,45 @@ const boardElement = document.querySelector<HTMLDivElement>('#board')!
 const message = document.querySelector<HTMLParagraphElement>('#message')!
 const time = document.querySelector<HTMLParagraphElement>('#time')!
 const restart = document.querySelector<HTMLButtonElement>('#restart')!
+const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
+
+const SOUND_KEY = 'minesweeper-sound'
+/** 保存が禁止されているブラウザでは、読み書きが失敗する。そのときは毎回オンから始める。 */
+function loadSoundOn(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+let soundOn = loadSoundOn()
+
+function showSound() {
+  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
+  soundButton.setAttribute('aria-pressed', String(soundOn))
+}
+showSound()
+
+soundButton.addEventListener('click', () => {
+  soundOn = !soundOn
+  showSound()
+  if (soundOn) unlockSound()
+  try {
+    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
+  } catch {
+    // 保存できなくても、開いている間は切り替わる
+  }
+})
+
+// 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
+for (const type of ['keydown', 'pointerdown', 'pointerup']) {
+  // 音がオフの間は、スマホで流している音楽などを止めないように、何もしない
+  window.addEventListener(type, () => soundOn && unlockSound(), true)
+}
+
+/** 動きを減らす設定の人には、演出を出さない。 */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 let size: BoardSize = LEVELS.beginner
 let board = createBoard(size)
@@ -22,6 +75,8 @@ function start() {
   board = createBoard(size)
   startedAt = null
   finalTime = null
+  // 前の盤面の演出が残っていれば止める
+  for (const animation of boardElement.getAnimations({ subtree: true })) animation.cancel()
   render()
 }
 
@@ -53,6 +108,7 @@ function setTabStop(index: number) {
 
 function open(index: number) {
   if (finalTime !== null || board.cells[index].flagged) return
+  const before = board
   if (startedAt === null) {
     board = placeSolvableMines(board, index)
     startedAt = performance.now()
@@ -60,13 +116,50 @@ function open(index: number) {
   board = board.cells[index].open ? openAround(board, index) : openCell(board, index)
   if (isExploded(board) || isCleared(board)) finalTime = performance.now() - startedAt
   render()
+  respond(before, index)
 }
 
 function flag(index: number) {
   if (finalTime !== null) return
+  const before = board
   board = toggleFlag(board, index)
   render()
+  respond(before, index)
 }
+
+/** 1手で変わったマスに、音と演出を付ける。演出は、操作した index から外へ順に広げる。 */
+function respond(before: Board, index: number) {
+  const event = eventBetween(before, board)
+  if (!event) return
+  // 旗は、指を離す前の長押しでも立つ。そのときは音がすぐに動き出さないことがある
+  if (soundOn) playNotes(SOUNDS[event], event !== 'flag' && event !== 'unflag')
+  if (reducedMotion.matches) return
+
+  board.cells.forEach((cell, i) => {
+    const old = before.cells[i]
+    const flagAppears = cell.flagged ? !old.flagged : event === 'cleared' && cell.mine
+    const revealed = cell.open ? !old.open : event === 'exploded' && cell.mine && !cell.flagged
+    if (!flagAppears && !revealed) return
+    const distance = Math.hypot(
+      (i % size.columns) - (index % size.columns),
+      Math.floor(i / size.columns) - Math.floor(index / size.columns),
+    )
+    buttons[i].animate(flagAppears ? FLAG_FRAMES : REVEAL_FRAMES, {
+      delay: Math.min(distance * 25, 400),
+      duration: 180,
+      easing: 'ease-out',
+      // 順番が来るまでは、閉じたマスのままに見せる
+      fill: 'backwards',
+    })
+  })
+}
+
+const REVEAL_FRAMES = [
+  { backgroundColor: 'var(--closed)', color: 'transparent', transform: 'scale(1)' },
+  { transform: 'scale(0.8)', offset: 0.4 },
+  { transform: 'scale(1)' },
+]
+const FLAG_FRAMES = [{ backgroundSize: '0%' }, { backgroundSize: '90%', offset: 0.6 }, { backgroundSize: '72%' }]
 
 function render() {
   const exploded = isExploded(board)
