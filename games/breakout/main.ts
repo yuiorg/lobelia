@@ -1,14 +1,19 @@
 import { BALL } from './ball.ts'
 import { BLOCK } from './blocks.ts'
+import { eventsBetween } from './events.ts'
 import { advance, createGame, placePaddle, press } from './game.ts'
-import type { Phase } from './game.ts'
+import type { Game, Phase } from './game.ts'
 import { ITEM } from './item.ts'
 import type { Item } from './item.ts'
 import { FIELD, PADDLE, centerPaddle, directionFromKeys, dragPaddle } from './paddle.ts'
+import { PIECE, breakBlock, movePieces } from './pieces.ts'
+import type { Piece } from './pieces.ts'
+import { playSound, unlockSound } from './sound.ts'
 import { STAGES } from './stages.ts'
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
+const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const context = canvas.getContext('2d')!
 
 /** 上の段から順に使う色。 */
@@ -22,13 +27,64 @@ const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sa
 
 const keys = { left: false, right: false }
 let game = createGame()
+/** 飛び散っている途中のかけら。 */
+let pieces: Piece[] = []
 /** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
 let usesTouch = window.matchMedia('(pointer: coarse)').matches
+
+const SOUND_KEY = 'breakout-sound'
+/** 保存が禁止されているブラウザでは、読み書きが失敗する。そのときは毎回オンから始める。 */
+function loadSoundOn(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+let soundOn = loadSoundOn()
+
+function showSound() {
+  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
+  soundButton.setAttribute('aria-pressed', String(soundOn))
+}
+showSound()
+
+soundButton.addEventListener('click', (event) => {
+  soundOn = !soundOn
+  showSound()
+  if (soundOn) unlockSound()
+  // マウスや指で押したあとは選択を外し、スペースキーをゲームの操作に戻す。キーで押したときは detail が 0 になる
+  if (event.detail > 0) soundButton.blur()
+  try {
+    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
+  } catch {
+    // 保存できなくても、開いている間は切り替わる
+  }
+})
+
+// 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
+for (const type of ['keydown', 'pointerdown', 'pointerup']) {
+  // 音がオフの間は、スマホで流している音楽などを止めないように、何もしない
+  window.addEventListener(type, () => soundOn && unlockSound(), true)
+}
+
+/** 動きを減らす設定の人には、かけらを飛ばさない。 */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+/** 次の状態に変え、その間に起きたことに音と演出を付ける。 */
+function update(next: Game) {
+  for (const event of eventsBetween(game, next)) {
+    if (soundOn) playSound(event)
+    if (event.type === 'break' && !reducedMotion.matches) pieces.push(...breakBlock(event.block, Math.random))
+  }
+  game = next
+}
 
 function pressButton() {
   // 毎回同じ飛び方にならないように、左右どちらかへ 15〜35 度傾ける
   const degrees = (15 + Math.random() * 20) * (Math.random() < 0.5 ? -1 : 1)
-  game = press(game, (degrees * Math.PI) / 180)
+  update(press(game, (degrees * Math.PI) / 180))
 }
 
 function setKey(event: KeyboardEvent, pressed: boolean) {
@@ -42,6 +98,8 @@ window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === ' ') {
+    // 音のボタンをキーで選んでいるときは、ボタンの操作にする
+    if (event.target === soundButton) return
     // ページが下へ動かないようにする
     event.preventDefault()
     // 押しっぱなしで、終わった画面をすぐ飛ばさないようにする
@@ -80,7 +138,7 @@ let finger: { id: number; startX: number; startY: number; x: number; tap: boolea
 
 // ゲーム画面の下の余白でも操作できるように、main で受け取る
 main.addEventListener('pointerdown', (event) => {
-  if (event.pointerType !== 'touch' || finger || (event.target as Element).closest('a')) return
+  if (event.pointerType !== 'touch' || finger || (event.target as Element).closest('a, button')) return
   usesTouch = true
   const { pointerId: id, clientX: x, clientY: y } = event
   finger = { id, startX: x, startY: y, x, tap: true, phase: game.phase }
@@ -114,6 +172,10 @@ function drawText(text: string, x: number, y: number, font: string, color: strin
   context.fillStyle = color
   context.textAlign = align
   context.fillText(text, x, y)
+}
+
+function rowColor(row: number): string {
+  return ROW_COLORS[row % ROW_COLORS.length]
 }
 
 function drawMessage(title: string | null, detail: string) {
@@ -159,11 +221,19 @@ function draw() {
   drawText(`残り ${game.lives}`, FIELD.width - 16, 42, '600 20px', TEXT, 'right')
 
   for (const block of game.blocks) {
-    context.fillStyle = ROW_COLORS[block.row % ROW_COLORS.length]
+    context.fillStyle = rowColor(block.row)
     context.beginPath()
     context.roundRect(block.x, block.y, BLOCK.width, BLOCK.height, 4)
     context.fill()
   }
+
+  for (const piece of pieces) {
+    context.globalAlpha = piece.life
+    context.fillStyle = rowColor(piece.row)
+    const [width, height] = [PIECE.width * piece.life, PIECE.height * piece.life]
+    context.fillRect(piece.x - width / 2, piece.y - height / 2, width, height)
+  }
+  context.globalAlpha = 1
 
   context.fillStyle = paddleColor(game.wideSeconds)
   context.beginPath()
@@ -192,7 +262,8 @@ function frame(now: number) {
   // 別のタブから戻ったときに一気に動かないよう、1回に進める時間を抑える
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
-  game = advance(game, directionFromKeys(keys.left, keys.right), seconds)
+  pieces = movePieces(pieces, seconds)
+  update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
   draw()
   requestAnimationFrame(frame)
 }

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { BLOCK } from './blocks.ts'
+import { eventsBetween } from './events.ts'
+import { advance, createGame, press } from './game.ts'
+import type { Game } from './game.ts'
+import { ITEM } from './item.ts'
+import { FIELD, PADDLE } from './paddle.ts'
+import { STAGES } from './stages.ts'
+
+const playing = (changes: Partial<Game>): Game => ({ ...createGame(), phase: 'playing', ...changes })
+const eventsOf = (game: Game) => eventsBetween(game, advance(game, 0, 0.05))
+const typesOf = (game: Game) => eventsOf(game).map(({ type }) => type)
+
+const block = createGame().blocks[39]
+const hitting = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -400 }
+const falling = { x: 20, y: FIELD.height + 5, vx: 0, vy: 400 }
+const still = { x: 20, y: 400, vx: 0, vy: 0 }
+
+describe('eventsBetween', () => {
+  it('何も起きなければ空になる', () => {
+    expect(eventsOf(createGame())).toEqual([])
+    expect(eventsOf(playing({ ball: still }))).toEqual([])
+  })
+
+  it('発射', () => {
+    const game = createGame()
+    expect(eventsBetween(game, press(game, 0))).toEqual([{ type: 'launch' }])
+  })
+
+  it('壊したブロックが分かる', () => {
+    expect(eventsOf(playing({ ball: hitting }))).toEqual([{ type: 'break', block }])
+  })
+
+  it('ブロックの上に落ちて跳ね返ったときは、バーの音にしない', () => {
+    const above = { x: hitting.x, y: block.y - 15, vx: 0, vy: 400 }
+    expect(typesOf(playing({ blocks: [block, createGame().blocks[0]], ball: above }))).toEqual(['break'])
+  })
+
+  it('バーで跳ね返したとき', () => {
+    const ball = { x: FIELD.width / 2, y: PADDLE.y - 15, vx: 0, vy: 400 }
+    expect(typesOf(playing({ ball }))).toEqual(['bounce'])
+  })
+
+  it('上の壁で跳ね返っても、バーの音にしない', () => {
+    expect(typesOf(playing({ ball: { x: 240, y: 15, vx: 0, vy: -400 } }))).toEqual([])
+  })
+
+  it('アイテムを取ったとき。伸びている間に取っても分かる', () => {
+    const items = [{ x: createGame().paddle.x, y: PADDLE.y - ITEM.height - 1 }]
+    expect(typesOf(playing({ ball: still, items }))).toEqual(['catch'])
+    expect(typesOf(playing({ ball: still, items, wideSeconds: 5 }))).toEqual(['catch'])
+  })
+
+  it('ボールを落としたときと、最後の1つを落としたとき', () => {
+    expect(typesOf(playing({ ball: falling }))).toEqual(['lost'])
+    expect(typesOf(playing({ ball: falling, lives: 1 }))).toEqual(['over'])
+  })
+
+  it('面を消し終えたときと、全部の面を消し終えたとき', () => {
+    expect(typesOf(playing({ ball: hitting, blocks: [block] }))).toEqual(['break', 'cleared'])
+    const stage = STAGES.length - 1
+    expect(typesOf(playing({ ball: hitting, blocks: [block], stage }))).toEqual(['break', 'completed'])
+  })
+})
