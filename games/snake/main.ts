@@ -1,9 +1,10 @@
+import { bestKey, parseBest } from './best.ts'
 import { advanceBites, crumbsOf, progressOf } from './bites.ts'
 import type { Bite } from './bites.ts'
 import { FIRST_FOOD, placeFood } from './food.ts'
 import { FOOD_SCORE, eatenCount, scoreOf, stepSecondsOf } from './score.ts'
 import type { Speed } from './score.ts'
-import { BOARD, createSnake, hitsBody, isEating, isOutside, stepSnake, turnSnake } from './snake.ts'
+import { BOARD, createSnake, flipSnake, hitsBody, isEating, isOpposite, isOutside, stepSnake, turnSnake } from './snake.ts'
 import type { Cell, Direction } from './snake.ts'
 import { playSound, unlockSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
@@ -26,6 +27,7 @@ const KEYS: Partial<Record<string, Direction>> = {
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const context = canvas.getContext('2d')!
 const scoreText = document.querySelector<HTMLElement>('#score')!
+const bestText = document.querySelector<HTMLElement>('#best')!
 const controls = document.querySelector<HTMLElement>('.controls')!
 /** 速さと面の選択。 */
 const choices = controls.querySelectorAll('fieldset')
@@ -38,7 +40,8 @@ let food: Cell | null = FIRST_FOOD
 type State = 'ready' | 'playing' | 'paused' | 'over' | 'cleared'
 let state: State = 'ready'
 let speed: Speed = 'normal'
-let walls = wallCells('open')
+let stage: Stage = 'open'
+let walls = wallCells(stage)
 /** 前に1マス進んでからの時間（秒）。 */
 let elapsed = 0
 /** 表示している途中の、食べたときの演出。 */
@@ -46,16 +49,39 @@ let bites: Bite[] = []
 
 const SOUND_KEY = 'snake-sound'
 
-/** 保存が禁止されているブラウザでは、読み書きが失敗する。そのときは毎回オンから始める。 */
-function loadSoundOn(): boolean {
+/** 保存が禁止されているブラウザでは、読み書きが失敗する。そのときは保存なしで遊べるようにする。 */
+function load(key: string): string | null {
   try {
-    return localStorage.getItem(SOUND_KEY) !== 'off'
+    return localStorage.getItem(key)
   } catch {
-    return true
+    return null
   }
 }
 
-let soundOn = loadSoundOn()
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // 保存できなくても、開いている間は使える
+  }
+}
+
+/** 今の速さと面での最高得点。 */
+let best = parseBest(load(bestKey(speed, stage)))
+/** 今のゲームで最高得点を更新したか。 */
+let isNewBest = false
+
+function updateBest() {
+  const score = scoreOf(snake)
+  if (score <= best) return
+  best = score
+  isNewBest = true
+  // 途中で閉じても残るように、更新するたびに保存する。別のタブで出した、より高い得点は消さない
+  const key = bestKey(speed, stage)
+  if (score > parseBest(load(key))) save(key, String(score))
+}
+
+let soundOn = load(SOUND_KEY) !== 'off'
 
 function showSound() {
   soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
@@ -67,11 +93,7 @@ function toggleSound() {
   soundOn = !soundOn
   showSound()
   if (soundOn) unlockSound()
-  try {
-    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
-  } catch {
-    // 保存できなくても、開いている間は切り替わる
-  }
+  save(SOUND_KEY, soundOn ? 'on' : 'off')
 }
 
 function sound(event: SoundEvent) {
@@ -101,6 +123,9 @@ function restart() {
   snake = createSnake()
   food = FIRST_FOOD
   bites = []
+  // 保存できないブラウザでは、開いている間の最高得点を残す
+  best = Math.max(best, parseBest(load(bestKey(speed, stage))))
+  isNewBest = false
   setState('ready')
 }
 
@@ -127,7 +152,11 @@ document.addEventListener('visibilitychange', () => {
 
 function turn(direction: Direction) {
   // 終わったあとの曲がる操作ではやり直さない。曲がろうとした操作で結果が消えるのを防ぐ
-  if (state === 'ready') setState('playing')
+  if (state === 'ready') {
+    // 最初に後ろを選んだら、向きを変えてから進む
+    if (isOpposite(snake.direction, direction)) snake = flipSnake(snake)
+    setState('playing')
+  }
   if (state === 'playing') snake = turnSnake(snake, direction)
 }
 
@@ -172,12 +201,12 @@ function choose(input: HTMLInputElement) {
   // 遊んでいる間は変えられない
   if (input.matches(':disabled')) return
   input.checked = true
-  if (input.name === 'speed') {
-    speed = input.value as Speed
-    return
-  }
-  walls = wallCells(input.value as Stage)
-  // 終わったあとに面を変えたら、その面をすぐに見せる
+  if (input.value === speed || input.value === stage) return
+  if (input.name === 'speed') speed = input.value as Speed
+  else stage = input.value as Stage
+  walls = wallCells(stage)
+  best = parseBest(load(bestKey(speed, stage)))
+  // 終わったあとに変えたら、新しい組み合わせですぐに始められるようにする
   if (state !== 'ready') restart()
 }
 
@@ -319,6 +348,7 @@ function drawPanel(title: string, action: string) {
   context.fillRect(0, 0, WIDTH, HEIGHT)
   drawText(title, HEIGHT / 2 - 32, 'bold 32px', '#22304a')
   drawText(`得点 ${scoreOf(snake)}（長さ ${snake.cells.length}）`, HEIGHT / 2 + 8, '20px', '#22304a')
+  if (isNewBest && state !== 'paused') drawText('最高得点を更新！', HEIGHT / 2 - 80, 'bold 20px', '#b4511d')
   drawText(`${touch.matches ? 'タップ' : 'スペースキーかクリック'}で${action}`, HEIGHT / 2 + 48, '18px', '#5b6b86')
 }
 
@@ -332,6 +362,7 @@ function draw() {
   drawBites()
 
   scoreText.textContent = `得点 ${scoreOf(snake)}`
+  bestText.textContent = `最高 ${best}`
   if (state === 'ready') drawText(touch.matches ? 'スワイプでスタート' : '矢印キーでスタート', HEIGHT * 0.42, '18px', '#5b6b86')
   if (state === 'paused') drawPanel('一時停止中', '再開')
   if (state === 'over') drawPanel('ゲームオーバー', 'やり直す')
@@ -348,6 +379,7 @@ function step() {
   }
   snake = next
   if (isEating(snake.cells[0], food)) {
+    updateBest()
     if (!reducedMotion.matches) bites.push({ cell: snake.cells[0], age: 0 })
     food = placeFood(snake, walls, Math.random())
     if (food) {

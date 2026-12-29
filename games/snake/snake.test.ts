@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD, createSnake, hitsBody, isOutside, stepSnake, turnSnake } from './snake.ts'
+import { BOARD, createSnake, flipSnake, hitsBody, isOutside, stepSnake, turnSnake } from './snake.ts'
 import type { Direction, Snake } from './snake.ts'
 
 const turn = (snake: Snake, ...directions: Direction[]) => directions.reduce(turnSnake, snake)
@@ -33,6 +33,14 @@ describe('食べる', () => {
     const next = stepSnake(stepSnake(start, food), { x: 0, y: 0 })
     expect(next.cells).toHaveLength(start.cells.length + 1)
   })
+})
+
+it('逆を向かせると、しっぽだったマスから反対へ進む', () => {
+  const flipped = flipSnake(start)
+  expect(flipped.cells[0]).toEqual(start.cells.at(-1))
+  const next = stepSnake(flipped)
+  expect(next.cells[0]).toEqual({ x: x - start.cells.length, y })
+  expect(hitsBody(next)).toBe(false)
 })
 
 describe('曲がる', () => {

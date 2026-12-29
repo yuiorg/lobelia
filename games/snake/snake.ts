@@ -25,6 +25,13 @@ const MOVES: Record<Direction, Cell> = {
   right: { x: 1, y: 0 },
 }
 
+const OPPOSITES: Record<Direction, Direction> = { up: 'down', down: 'up', left: 'right', right: 'left' }
+
+/** 真後ろの向きか。 */
+export function isOpposite(a: Direction, b: Direction): boolean {
+  return OPPOSITES[a] === b
+}
+
 /** 盤面の中央で右を向いた、最初のヘビ。 */
 export function createSnake(): Snake {
   const y = BOARD.rows / 2
@@ -34,6 +41,11 @@ export function createSnake(): Snake {
     direction: 'right',
     turns: [],
   }
+}
+
+/** 頭としっぽを入れ替え、逆を向かせる。まっすぐなヘビにだけ使う。 */
+export function flipSnake(snake: Snake): Snake {
+  return { ...snake, cells: snake.cells.toReversed(), direction: OPPOSITES[snake.direction] }
 }
 
 /**
