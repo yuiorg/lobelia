@@ -13,8 +13,14 @@
         <h1>数字合わせパズル</h1>
         <a href="../../index.html">ゲーム一覧</a>
       </header>
+      <p id="score">得点 0</p>
       <div class="controls">
-        <p id="score">得点 0</p>
+        <fieldset id="size">
+          <legend>盤面の大きさ</legend>
+          <label><input type="radio" name="size" value="3" autocomplete="off" />3×3</label>
+          <label><input type="radio" name="size" value="4" autocomplete="off" checked />4×4</label>
+          <label><input type="radio" name="size" value="5" autocomplete="off" />5×5</label>
+        </fieldset>
         <button id="restart" type="button">はじめから</button>
       </div>
       <div class="stage">
@@ -30,6 +36,7 @@
       </div>
       <p class="mouse">矢印キーで、すべての数字をまとめて動かします。同じ数字がぶつかると、合わさって2倍になります。</p>
       <p class="touch">スワイプで、すべての数字をまとめて動かします。同じ数字がぶつかると、合わさって2倍になります。</p>
+      <p id="goal"></p>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

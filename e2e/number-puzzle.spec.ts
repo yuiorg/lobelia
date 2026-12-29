@@ -55,7 +55,7 @@ function simulate(done: (board: Board) => boolean, width: number, rate: (play: P
     let index = added * 2
     return () => numbers[index++]
   }
-  let plays: Play[] = [{ board: createBoard(randomAt(0)), score: 0, keys: [] }]
+  let plays: Play[] = [{ board: createBoard(4, randomAt(0)), score: 0, keys: [] }]
   while (plays.length > 0) {
     const next: Play[] = []
     for (const { board, score, keys } of plays) {
@@ -77,10 +77,10 @@ function simulate(done: (board: Board) => boolean, width: number, rate: (play: P
 }
 
 /** 得点が高く、数字の数が少ないほど、高く評価する。長く続けられる。 */
-const skillful = (play: Play) => play.score - play.board.length * 100
+const skillful = (play: Play) => play.score - play.board.tiles.length * 100
 
 /** わざと数字を増やし、早く終わらせる。 */
-const clumsy = (play: Play) => play.board.length * 1000 - play.score
+const clumsy = (play: Play) => play.board.tiles.length * 1000 - play.score
 
 test.beforeEach(({ page }) => openGame(page, 'number-puzzle'))
 
@@ -160,6 +160,35 @@ test('閉じて開き直しても、同じ盤面と得点の続きから遊べ�
   await reload(page)
   expect(await tiles(page), 'やり直したあとは、新しい盤面の続きになる').toEqual(restarted)
   await expect(page.locator('#score')).toHaveText('得点 0')
+})
+
+test('大きさを選べて、大きさごとに続きが残る', async ({ page }) => {
+  const cells = page.locator('.cell')
+  const goal = page.locator('#goal')
+  await pressAll(page, Object.values(KEYS))
+  const four = await tiles(page)
+  await expect(cells).toHaveCount(16)
+  await expect(goal).toContainText('2048')
+
+  await page.getByText('3×3').click()
+  await expect(cells).toHaveCount(9)
+  await expect(goal).toContainText('256')
+  expect(await tiles(page)).toHaveLength(2)
+  await pressAll(page, ['ArrowRight', 'ArrowDown'])
+  const three = await tiles(page)
+  expect(three.some(({ x, y }) => x === 2 && y === 2), '右下の端まで動く').toBe(true)
+  await expect(page.locator('[value="3"]'), '矢印キーで大きさは変わらない').toBeChecked()
+
+  await reload(page)
+  await expect(page.locator('[value="3"]')).toBeChecked()
+  expect(await tiles(page)).toEqual(three)
+
+  await page.getByText('4×4').click()
+  expect(await tiles(page)).toEqual(four)
+  await page.getByText('5×5').click()
+  await expect(cells).toHaveCount(25)
+  await page.locator('#restart').click()
+  await expect(cells, 'やり直しても大きさは変わらない').toHaveCount(25)
 })
 
 test('保存が禁止されていても遊べる', async ({ page }) => {
@@ -250,6 +279,15 @@ test.describe('スマホ', () => {
     const next = await tiles(page)
     expect(next.filter(({ y }) => y === 3).length).toBeGreaterThan(0)
     expect([2, 4]).toContain(sum(next) - sum(start))
+  })
+
+  test('スワイプの直後でも、指で大きさを選べる', async ({ page }) => {
+    const finger = await createFinger(page)
+    await finger.swipe(await centerOf(page, '#board'), 0, 150)
+    await finger.down(await centerOf(page, 'label:has([value="5"])'))
+    await finger.up()
+    await expect(page.locator('.cell')).toHaveCount(25)
+    await expect(page.locator('[value="5"]')).toBeChecked()
   })
 
   test('終わったあと、指でやり直せる', async ({ page }) => {

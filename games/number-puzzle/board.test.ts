@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { SIZE, addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
-import type { Board, Random } from './board.ts'
+import { addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
+import type { Board, Random, Size } from './board.ts'
 import type { Direction } from '../../src/swipe.ts'
 
 /** 数字を並べた表から盤面を作る。0 は空きマス。 */
-const boardOf = (rows: number[][]): Board =>
-  rows.flatMap((row, y) => row.map((value, x) => ({ id: y * SIZE + x + 1, value, x, y }))).filter((tile) => tile.value > 0)
+const boardOf = (rows: number[][]): Board => ({
+  size: rows.length as Size,
+  tiles: rows
+    .flatMap((row, y) => row.map((value, x) => ({ id: y * rows.length + x + 1, value, x, y })))
+    .filter((tile) => tile.value > 0),
+})
 
-const rowsOf = (board: Board) =>
-  Array.from({ length: SIZE }, (_, y) =>
-    Array.from({ length: SIZE }, (_, x) => board.find((tile) => tile.x === x && tile.y === y)?.value ?? 0),
+const rowsOf = ({ size, tiles }: Board) =>
+  Array.from({ length: size }, (_, y) =>
+    Array.from({ length: size }, (_, x) => tiles.find((tile) => tile.x === x && tile.y === y)?.value ?? 0),
   )
 
 /** 動く盤面を動かす。 */
@@ -59,12 +63,12 @@ describe('寄せて合わせる', () => {
 
   it('動いただけの数字の番号は変わらず、合わさった2つは、できた数字の場所まで動く', () => {
     const board = boardOf([[0, 2, 2, 4], EMPTY, EMPTY, EMPTY])
-    const [first, second, other] = board
+    const [first, second, other] = board.tiles
     const result = slide(board, 'left')!
-    const [made] = result.board
+    const [made] = result.board.tiles
     expect(made).toMatchObject({ value: 4, x: 0, y: 0 })
-    expect(board.map((tile) => tile.id)).not.toContain(made.id)
-    expect(result.board[1]).toEqual({ ...other, x: 1 })
+    expect(board.tiles.map((tile) => tile.id)).not.toContain(made.id)
+    expect(result.board.tiles[1]).toEqual({ ...other, x: 1 })
     expect(result.absorbed).toEqual([
       { ...first, x: 0 },
       { ...second, x: 0 },
@@ -76,6 +80,15 @@ describe('寄せて合わせる', () => {
     expect(slide(board, 'left')).toBeNull()
     expect(slide(board, 'up')).toBeNull()
   })
+})
+
+it('盤面の大きさが違っても、端まで寄せる', () => {
+  const small = boardOf([[2, 0, 0], [0, 4, 0], [0, 4, 0]])
+  expect(rowsOf(slid(small, 'right'))).toEqual([[0, 0, 2], [0, 0, 4], [0, 0, 4]])
+  expect(rowsOf(slid(small, 'down'))).toEqual([[0, 0, 0], [0, 0, 0], [2, 8, 0]])
+  const wide = [0, 0, 0, 0, 0]
+  const large = boardOf([[2, 2, 4, 0, 4], wide, wide, wide, wide])
+  expect(rowsOf(slid(large, 'right'))[0]).toEqual([0, 0, 0, 4, 8])
 })
 
 describe('得点', () => {
@@ -91,7 +104,9 @@ describe('得点', () => {
   })
 })
 
-it('2048ができたら、達成とみなす', () => {
+it('目指す数字ができたら、達成とみなす。3×3では256を目指す', () => {
+  expect(hasReachedGoal(boardOf([[128, 0, 0], [0, 0, 0], [0, 0, 0]]))).toBe(false)
+  expect(hasReachedGoal(boardOf([[256, 0, 0], [0, 0, 0], [0, 0, 0]]))).toBe(true)
   expect(hasReachedGoal(boardOf([[1024, 1024, 0, 0], EMPTY, EMPTY, EMPTY]))).toBe(false)
   expect(hasReachedGoal(boardOf([[2, 2048, 0, 0], EMPTY, EMPTY, EMPTY]))).toBe(true)
 })
@@ -126,20 +141,20 @@ describe('数字を足す', () => {
   })
 
   it('番号は重ならない', () => {
-    let board = createBoard(Math.random)
+    let board = createBoard(4, Math.random)
     for (let i = 0; i < 20; i++) {
       board = addTile(slide(board, i % 2 ? 'left' : 'up')?.board ?? board, Math.random)
     }
-    expect(new Set(board.map((tile) => tile.id)).size).toBe(board.length)
+    expect(new Set(board.tiles.map((tile) => tile.id)).size).toBe(board.tiles.length)
   })
 
   it('空きがなければそのまま返す', () => {
-    const board = boardOf(Array.from({ length: SIZE }, () => [2, 4, 8, 16]))
+    const board = boardOf(Array.from({ length: 4 }, () => [2, 4, 8, 16]))
     expect(addTile(board, Math.random)).toBe(board)
   })
 })
 
 it('最初は、別々のマスに数字が2つある', () => {
-  const board = createBoard(sequence(0, 0.5, 0, 0.5))
+  const board = createBoard(4, sequence(0, 0.5, 0, 0.5))
   expect(rowsOf(board)[0]).toEqual([2, 2, 0, 0])
 })

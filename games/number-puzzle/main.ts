@@ -1,8 +1,8 @@
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
-import { GOAL, SIZE, addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
-import type { Board, Tile } from './board.ts'
+import { GOALS, addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
+import type { Board, Size, Tile } from './board.ts'
 import { formatGame, parseGame } from './saved.ts'
 import type { Game } from './saved.ts'
 
@@ -15,6 +15,8 @@ const KEYS: Partial<Record<string, Direction>> = {
 
 const boardElement = document.querySelector<HTMLElement>('#board')!
 const restartButton = document.querySelector<HTMLButtonElement>('#restart')!
+const sizeChoice = document.querySelector<HTMLElement>('#size')!
+const goalText = document.querySelector<HTMLElement>('#goal')!
 const scoreText = document.querySelector<HTMLElement>('#score')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
@@ -39,9 +41,9 @@ function place(element: HTMLElement, x: number, y: number) {
 
 let board: Board
 let score = 0
-/** reached: 2048を作って、続けるかを選んでいる、over: 動かせなくなって終わった */
+/** reached: 目指す数字を作って、続けるかを選んでいる、over: 動かせなくなって終わった */
 let state: 'playing' | 'reached' | 'over' = 'playing'
-/** 2048を作ったあとも続けているか。達成の知らせは1回だけ出す。 */
+/** 目指す数字を作ったあとも続けているか。達成の知らせは1回だけ出す。 */
 let continued = false
 /** 数字の番号ごとの、画面の部品。同じ部品を動かし続けると、場所の変化が滑る動きになる。 */
 const elements = new Map<number, HTMLElement>()
@@ -73,8 +75,9 @@ function settle() {
 
 /** 読み上げでは、盤面を1つの図として、上の行から順に数字を伝える。 */
 function describeBoard() {
-  const rows = Array.from({ length: SIZE }, (_, y) => {
-    const values = Array.from({ length: SIZE }, (_, x) => board.find((tile) => tile.x === x && tile.y === y)?.value)
+  const { size, tiles } = board
+  const rows = Array.from({ length: size }, (_, y) => {
+    const values = Array.from({ length: size }, (_, x) => tiles.find((tile) => tile.x === x && tile.y === y)?.value)
     return `${y + 1}行目 ${values.map((value) => value ?? '空き').join(' ')}`
   })
   boardElement.setAttribute('aria-label', `盤面。${rows.join('、')}`)
@@ -93,7 +96,7 @@ function showScore() {
 function updatePanel() {
   panel.hidden = state === 'playing'
   if (panel.hidden) return
-  panelTitle.textContent = state === 'reached' ? `${GOAL}を達成！` : 'もう動かせません'
+  panelTitle.textContent = state === 'reached' ? `${GOALS[board.size]}を達成！` : 'もう動かせません'
   panelScore.textContent = `得点 ${score}`
   continueButton.hidden = state !== 'reached'
   // キーボードだけでも、すぐ選べるようにする
@@ -101,11 +104,14 @@ function updatePanel() {
   button.focus({ preventScroll: true })
 }
 
-const GAME_KEY = 'number-puzzle-game'
+const SIZE_KEY = 'number-puzzle-size'
+
+/** 大きさを変えても前の盤面が消えないように、大きさごとに分ける。4×4は、大きさを選べるようになる前からの名前を使う。 */
+const gameKey = (size: Size) => (size === 4 ? 'number-puzzle-game' : `number-puzzle-game-${size}`)
 
 /** いつ閉じても続きから遊べるように、盤面が変わるたびに保存する。 */
 function saveGame() {
-  save(GAME_KEY, formatGame({ board, score, continued }))
+  save(gameKey(board.size), formatGame({ board, score, continued }))
 }
 
 /** 新しいゲームか、保存してあったゲームを始める。 */
@@ -116,16 +122,36 @@ function start(game: Game) {
   updateState()
   showScore()
   updatePanel()
+  const { size, tiles } = board
+  goalText.textContent = `${GOALS[size]}を作ると達成です。`
+  boardElement.style.setProperty('--size', String(size))
   boardElement.replaceChildren(
-    ...Array.from({ length: SIZE * SIZE }, (_, i) => createSquare('cell', i % SIZE, Math.floor(i / SIZE))),
+    ...Array.from({ length: size * size }, (_, i) => createSquare('cell', i % size, Math.floor(i / size))),
   )
-  for (const tile of board) show(tile, 'added')
+  for (const tile of tiles) show(tile, 'added')
   describeBoard()
 }
 
-function restart() {
-  start({ board: createBoard(Math.random), score: 0, continued: false })
+function startNew(size: Size) {
+  start({ board: createBoard(size, Math.random), score: 0, continued: false })
   saveGame()
+}
+
+const restart = () => startNew(board.size)
+
+/** その大きさの続きがあれば続きから、なければ新しく始める。 */
+function open(size: Size) {
+  const saved = parseGame(load(gameKey(size)), size)
+  if (saved) start(saved)
+  else startNew(size)
+}
+
+function chooseSize(input: HTMLInputElement) {
+  input.checked = true
+  const size = Number(input.value) as Size
+  if (size === board.size) return
+  save(SIZE_KEY, input.value)
+  open(size)
 }
 
 function move(direction: Direction) {
@@ -146,10 +172,10 @@ function move(direction: Direction) {
     elements.delete(id)
     leaving.push(element)
   }
-  for (const tile of board) {
+  for (const tile of board.tiles) {
     const element = elements.get(tile.id)
     if (element) place(element, tile.x, tile.y)
-    else show(tile, result.board.includes(tile) ? 'merged' : 'added')
+    else show(tile, result.board.tiles.includes(tile) ? 'merged' : 'added')
   }
   describeBoard()
   motionTimer = window.setTimeout(() => {
@@ -162,7 +188,7 @@ function move(direction: Direction) {
 function continueGame() {
   continued = true
   saveGame()
-  // 2048を作った操作で、同時に動かせなくなっていることもある
+  // 目指す数字を作った操作で、同時に動かせなくなっていることもある
   updateState()
   updatePanel()
 }
@@ -184,9 +210,18 @@ for (const [button, action] of actions) {
   })
 }
 
+for (const label of sizeChoice.querySelectorAll('label')) actions.set(label, () => chooseSize(label.querySelector('input')!))
+sizeChoice.addEventListener('change', (event) => chooseSize(event.target as HTMLInputElement))
+sizeChoice.addEventListener('click', (event) => {
+  // 指やマウスで選んだあとに焦点が残ると、次の矢印キーで大きさが変わってしまう
+  if (event.detail > 0) (document.activeElement as HTMLElement | null)?.blur()
+})
+
 window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない
   if (event.altKey || event.ctrlKey || event.metaKey) return
+  // キーボードで大きさを選んでいる間は、矢印キーを選ぶ操作に使う
+  if (event.target instanceof HTMLInputElement) return
   const direction = KEYS[event.key]
   if (!direction) return
   // ページが動かないようにする
@@ -214,7 +249,7 @@ window.addEventListener('pointermove', (event) => {
   move(direction)
 })
 window.addEventListener('pointerup', (event) => {
-  // スワイプの直後のタップでは click が届かないことがあるので、指で押したボタンは離したときに受け取る
+  // スワイプの直後のタップでは click が届かないことがあるので、指で押した部品は離したときに受け取る
   const action = swipeStart && event.target && actions.get(event.target)
   swipeStart = null
   if (!action) return
@@ -223,6 +258,8 @@ window.addEventListener('pointerup', (event) => {
 })
 window.addEventListener('pointercancel', () => (swipeStart = null))
 
-const saved = parseGame(load(GAME_KEY))
-if (saved) start(saved)
-else restart()
+const inputs = [...sizeChoice.querySelectorAll('input')]
+const lastSize = load(SIZE_KEY)
+const firstInput = inputs.find((input) => input.value === lastSize) ?? inputs.find((input) => input.defaultChecked)!
+firstInput.checked = true
+open(Number(firstInput.value) as Size)
