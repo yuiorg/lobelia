@@ -1,7 +1,10 @@
+import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
 import { GOAL, SIZE, addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
 import type { Board, Tile } from './board.ts'
+import { formatGame, parseGame } from './saved.ts'
+import type { Game } from './saved.ts'
 
 const KEYS: Partial<Record<string, Direction>> = {
   ArrowUp: 'up',
@@ -98,20 +101,31 @@ function updatePanel() {
   button.focus({ preventScroll: true })
 }
 
-function restart() {
+const GAME_KEY = 'number-puzzle-game'
+
+/** いつ閉じても続きから遊べるように、盤面が変わるたびに保存する。 */
+function saveGame() {
+  save(GAME_KEY, formatGame({ board, score, continued }))
+}
+
+/** 新しいゲームか、保存してあったゲームを始める。 */
+function start(game: Game) {
   settle()
-  score = 0
-  continued = false
-  state = 'playing'
+  elements.clear()
+  ;({ board, score, continued } = game)
+  updateState()
   showScore()
   updatePanel()
-  elements.clear()
-  board = createBoard(Math.random)
   boardElement.replaceChildren(
     ...Array.from({ length: SIZE * SIZE }, (_, i) => createSquare('cell', i % SIZE, Math.floor(i / SIZE))),
   )
   for (const tile of board) show(tile, 'added')
   describeBoard()
+}
+
+function restart() {
+  start({ board: createBoard(Math.random), score: 0, continued: false })
+  saveGame()
 }
 
 function move(direction: Direction) {
@@ -124,6 +138,7 @@ function move(direction: Direction) {
   score += result.gained
   showScore()
   updateState()
+  saveGame()
 
   for (const { id, x, y } of result.absorbed) {
     const element = elements.get(id)!
@@ -146,6 +161,7 @@ function move(direction: Direction) {
 
 function continueGame() {
   continued = true
+  saveGame()
   // 2048を作った操作で、同時に動かせなくなっていることもある
   updateState()
   updatePanel()
@@ -207,4 +223,6 @@ window.addEventListener('pointerup', (event) => {
 })
 window.addEventListener('pointercancel', () => (swipeStart = null))
 
-restart()
+const saved = parseGame(load(GAME_KEY))
+if (saved) start(saved)
+else restart()

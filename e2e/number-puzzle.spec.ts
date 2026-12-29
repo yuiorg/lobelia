@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { addTile, createBoard, hasReachedGoal, isStuck, slide } from '../games/number-puzzle/board.ts'
 import type { Board } from '../games/number-puzzle/board.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, seededRandom, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, reload, seededRandom, test } from './support.ts'
 
 /** 動きがすべて終わるまでの時間。 */
 const MOTION_MS = 300
@@ -140,6 +140,41 @@ test('2048を作ると達成を知らせ、そのまま続けられる', async (
   await pressAll(page, Object.values(KEYS))
   expect(await tiles(page)).not.toEqual(reached)
   await expect(panel, '知らせるのは1回だけ').toBeHidden()
+  await reload(page)
+  await expect(panel, '開き直しても、もう知らせない').toBeHidden()
+})
+
+test('閉じて開き直しても、同じ盤面と得点の続きから遊べる', async ({ page }) => {
+  await pressAll(page, Array.from({ length: 30 }, (_, i) => DIRECTIONS[i % 3]).map((direction) => KEYS[direction]))
+  const before = await tiles(page)
+  const score = (await page.locator('#score').textContent())!
+  expect(score).not.toBe('得点 0')
+  await reload(page)
+  expect(await tiles(page)).toEqual(before)
+  await expect(page.locator('#score')).toHaveText(score)
+  await pressAll(page, Object.values(KEYS))
+  expect(await tiles(page)).not.toEqual(before)
+
+  await page.locator('#restart').click()
+  const restarted = await tiles(page)
+  await reload(page)
+  expect(await tiles(page), 'やり直したあとは、新しい盤面の続きになる').toEqual(restarted)
+  await expect(page.locator('#score')).toHaveText('得点 0')
+})
+
+test('保存が禁止されていても遊べる', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('denied', 'SecurityError')
+      },
+    })
+  })
+  await reload(page)
+  const start = await tiles(page)
+  expect(start).toHaveLength(2)
+  await pressAll(page, Object.values(KEYS))
+  expect(await tiles(page)).not.toEqual(start)
 })
 
 test('動かせなくなると終わりを知らせ、はじめからやり直せる', async ({ page }) => {
@@ -149,6 +184,8 @@ test('動かせなくなると終わりを知らせ、はじめからやり直�
   await expect(panel).toContainText(`得点 ${score}`)
   await expect(page.getByRole('button', { name: '続ける' })).toBeHidden()
 
+  await reload(page)
+  await expect(panel, '開き直しても、終わった結果が見える').toContainText(`得点 ${score}`)
   await page.keyboard.press('Enter')
   await expect(panel).toBeHidden()
   await expect(page.locator('#score')).toHaveText('得点 0')

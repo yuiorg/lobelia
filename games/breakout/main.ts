@@ -11,7 +11,7 @@ import { PIECE, breakBlock, movePieces } from './pieces.ts'
 import type { Piece } from './pieces.ts'
 import { playSound } from './sound.ts'
 import { STAGES } from './stages.ts'
-import { load, save } from './storage.ts'
+import { load, save } from '../../src/storage.ts'
 import { unlockSound } from '../../src/sound.ts'
 
 const main = document.querySelector('main')!
