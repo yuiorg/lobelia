@@ -6,6 +6,7 @@ import {
   isCleared,
   isExploded,
   neighbors,
+  openAround,
   openCell,
   placeMines,
   remainingMines,
@@ -96,6 +97,29 @@ describe('openCell', () => {
     const flagged = toggleFlag(wall, 5)
     expect(openCell(flagged, 5)).toBe(flagged)
     expect(openIndexes(openCell(flagged, 0))).toEqual([0, 1, 6])
+  })
+})
+
+describe('openAround', () => {
+  // 1行目の左端だけが地雷。2行目の左から2番目の数字 1 を開いてある
+  const opened = openCell(boardWith(4, 2, [0]), 5)
+
+  it('旗の数が数字と同じなら、残りのマスを空白の先までまとめて開く', () => {
+    expect(openIndexes(openAround(toggleFlag(opened, 0), 5))).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+
+  it('旗の数が数字と違えば、何も開かない', () => {
+    expect(openAround(opened, 5)).toBe(opened)
+    const tooMany = [0, 1].reduce(toggleFlag, opened)
+    expect(openAround(tooMany, 5)).toBe(tooMany)
+  })
+
+  it('旗の場所が間違っていれば、地雷も開く', () => {
+    expect(isExploded(openAround(toggleFlag(opened, 1), 5))).toBe(true)
+  })
+
+  it('閉じたマスでは、何も開かない', () => {
+    expect(openAround(opened, 1)).toBe(opened)
   })
 })
 

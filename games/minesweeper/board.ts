@@ -83,6 +83,18 @@ export function openCell(board: Board, index: number): Board {
   return { ...board, cells }
 }
 
+/**
+ * 開いた数字の周りに、数字と同じ数の旗があれば、旗のない残りのマスをまとめて開く。
+ * 旗の場所が間違っていれば、地雷も開く。
+ */
+export function openAround(board: Board, index: number): Board {
+  const cell = board.cells[index]
+  if (!cell.open || cell.count === 0) return board
+  const around = neighbors(board.size, index)
+  if (around.filter((i) => board.cells[i].flagged).length !== cell.count) return board
+  return around.reduce(openCell, board)
+}
+
 /** 閉じたマスに旗を立てる。もう一度呼ぶと外す。 */
 export function toggleFlag(board: Board, index: number): Board {
   if (board.cells[index].open) return board

@@ -7,7 +7,7 @@ main {
     26px,
     min(
       (100vw - 50px) / var(--columns) - var(--gap),
-      (100dvh - 236px) / var(--rows) - var(--gap)
+      (100dvh - 258px) / var(--rows) - var(--gap)
     ),
     49px
   );
@@ -132,6 +132,10 @@ header a {
 
 #board .open {
   background: var(--bg);
+}
+
+#board:not(.finished) .open[data-count] {
+  cursor: pointer;
 }
 
 #board .flag {

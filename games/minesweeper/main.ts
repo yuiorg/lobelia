@@ -1,4 +1,4 @@
-import { LEVELS, type BoardSize, type Level, createBoard, isCleared, isExploded, openCell, remainingMines, toggleFlag } from './board.ts'
+import { LEVELS, type BoardSize, type Level, createBoard, isCleared, isExploded, openAround, openCell, remainingMines, toggleFlag } from './board.ts'
 import { placeSolvableMines } from './solver.ts'
 import { formatTime } from './time.ts'
 
@@ -16,15 +16,12 @@ let buttons: HTMLButtonElement[] = []
 let startedAt: number | null = null
 /** 終わるまでにかかったミリ秒。遊んでいる間は null */
 let finalTime: number | null = null
-/** 最後に開いたマス。踏んだ地雷を目立たせるために使う。 */
-let lastOpened = -1
 
 /** 今の難しさで、新しい盤面を始める。 */
 function start() {
   board = createBoard(size)
   startedAt = null
   finalTime = null
-  lastOpened = -1
   render()
 }
 
@@ -60,9 +57,8 @@ function open(index: number) {
     board = placeSolvableMines(board, index)
     startedAt = performance.now()
   }
-  board = openCell(board, index)
+  board = board.cells[index].open ? openAround(board, index) : openCell(board, index)
   if (isExploded(board) || isCleared(board)) finalTime = performance.now() - startedAt
-  lastOpened = index
   render()
 }
 
@@ -88,7 +84,7 @@ function render() {
       button.className = wrong ? 'flag wrong' : 'flag'
       button.ariaLabel = `${place} ${wrong ? '間違った旗' : '旗'}`
     } else if (cell.mine && exploded) {
-      button.className = index === lastOpened ? 'mine exploded' : 'mine'
+      button.className = cell.open ? 'mine exploded' : 'mine'
       button.ariaLabel = `${place} 地雷`
     } else if (cell.open) {
       button.className = 'open'
