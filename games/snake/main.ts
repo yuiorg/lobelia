@@ -1,8 +1,12 @@
+import { advanceBites, crumbsOf, progressOf } from './bites.ts'
+import type { Bite } from './bites.ts'
 import { FIRST_FOOD, placeFood } from './food.ts'
-import { scoreOf, stepSecondsOf } from './score.ts'
+import { FOOD_SCORE, eatenCount, scoreOf, stepSecondsOf } from './score.ts'
 import type { Speed } from './score.ts'
 import { BOARD, createSnake, hitsBody, isEating, isOutside, stepSnake, turnSnake } from './snake.ts'
 import type { Cell, Direction } from './snake.ts'
+import { playSound, unlockSound } from './sound.ts'
+import type { SoundEvent } from './sound.ts'
 import { hitsWall, wallCells } from './stages.ts'
 import type { Stage } from './stages.ts'
 import { swipeDirection } from './swipe.ts'
@@ -26,6 +30,7 @@ const controls = document.querySelector<HTMLElement>('.controls')!
 /** 速さと面の選択。 */
 const choices = controls.querySelectorAll('fieldset')
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
+const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 
 let snake = createSnake()
 let food: Cell | null = FIRST_FOOD
@@ -36,6 +41,51 @@ let speed: Speed = 'normal'
 let walls = wallCells('open')
 /** 前に1マス進んでからの時間（秒）。 */
 let elapsed = 0
+/** 表示している途中の、食べたときの演出。 */
+let bites: Bite[] = []
+
+const SOUND_KEY = 'snake-sound'
+
+/** 保存が禁止されているブラウザでは、読み書きが失敗する。そのときは毎回オンから始める。 */
+function loadSoundOn(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+let soundOn = loadSoundOn()
+
+function showSound() {
+  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
+  soundButton.setAttribute('aria-pressed', String(soundOn))
+}
+showSound()
+
+function toggleSound() {
+  soundOn = !soundOn
+  showSound()
+  if (soundOn) unlockSound()
+  try {
+    localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
+  } catch {
+    // 保存できなくても、開いている間は切り替わる
+  }
+}
+
+function sound(event: SoundEvent) {
+  if (soundOn) playSound(event)
+}
+
+// 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
+for (const type of ['keydown', 'pointerdown', 'pointerup']) {
+  // 音がオフの間は、スマホで流している音楽などを止めないように、何もしない
+  window.addEventListener(type, () => soundOn && unlockSound(), true)
+}
+
+/** 動きを減らす設定の人には、食べたときの演出を出さない。 */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 function setState(next: State) {
   state = next
@@ -50,6 +100,7 @@ function setState(next: State) {
 function restart() {
   snake = createSnake()
   food = FIRST_FOOD
+  bites = []
   setState('ready')
 }
 
@@ -88,7 +139,7 @@ window.addEventListener('keydown', (event) => {
   if (target instanceof HTMLInputElement) return
   if (event.key === ' ') {
     // ボタンの上では、ボタンを押す操作に任せる
-    if (target === pauseButton) return
+    if (target instanceof HTMLButtonElement) return
     event.preventDefault()
     if (!event.repeat) pressSpace()
     return
@@ -113,6 +164,7 @@ let tapTarget: EventTarget | null = null
 function tap(target: EventTarget | null) {
   if (target === canvas) pressSpace()
   else if (target === pauseButton) togglePause()
+  else if (target === soundButton) toggleSound()
   else if (target instanceof HTMLLabelElement) choose(target.querySelector('input')!)
 }
 
@@ -136,6 +188,9 @@ window.addEventListener('pageshow', () => controls.querySelectorAll<HTMLInputEle
 pauseButton.addEventListener('click', (event) => {
   // detail が 0 なのはキーボードで押したとき。指とマウスは tap で受け取る
   if (event.detail === 0) togglePause()
+})
+soundButton.addEventListener('click', (event) => {
+  if (event.detail === 0) toggleSound()
 })
 controls.addEventListener('click', (event) => {
   // 指やマウスで押した部品に焦点が残ると、次の矢印キーで選択が変わってしまう
@@ -232,11 +287,30 @@ function drawSnake() {
   }
 }
 
-function drawText(text: string, y: number, font: string, color: string) {
+function drawBites() {
+  for (const bite of bites) {
+    const { x, y } = centerOf(bite.cell)
+    const progress = progressOf(bite)
+    context.globalAlpha = 1 - progress ** 2
+    context.fillStyle = '#e8743b'
+    for (const { dx, dy, size } of crumbsOf(bite)) {
+      context.beginPath()
+      context.arc(x + dx * CELL, y + dy * CELL, size * 4, 0, Math.PI * 2)
+      context.fill()
+    }
+    // 盤面の端で食べても、得点が切れないようにする
+    const textX = Math.min(Math.max(x, 24), WIDTH - 24)
+    const textY = Math.max(y - CELL * (0.8 + progress), 20)
+    drawText(`+${FOOD_SCORE}`, textY, 'bold 18px', '#b4511d', textX)
+  }
+  context.globalAlpha = 1
+}
+
+function drawText(text: string, y: number, font: string, color: string, x = WIDTH / 2) {
   context.fillStyle = color
   context.font = `${font} -apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif`
   context.textAlign = 'center'
-  context.fillText(text, WIDTH / 2, y)
+  context.fillText(text, x, y)
 }
 
 function drawPanel(title: string, action: string) {
@@ -255,6 +329,7 @@ function draw() {
   drawWalls()
   drawFood()
   drawSnake()
+  drawBites()
 
   scoreText.textContent = `得点 ${scoreOf(snake)}`
   if (state === 'ready') drawText(touch.matches ? 'スワイプでスタート' : '矢印キーでスタート', HEIGHT * 0.42, '18px', '#5b6b86')
@@ -268,12 +343,19 @@ function step() {
   if (isOutside(next) || hitsBody(next) || hitsWall(next.cells[0], walls)) {
     // 当たる直前の姿を残す
     setState('over')
+    sound({ type: 'over' })
     return
   }
   snake = next
   if (isEating(snake.cells[0], food)) {
+    if (!reducedMotion.matches) bites.push({ cell: snake.cells[0], age: 0 })
     food = placeFood(snake, walls, Math.random())
-    if (!food) setState('cleared')
+    if (food) {
+      sound({ type: 'eat', count: eatenCount(snake) })
+    } else {
+      setState('cleared')
+      sound({ type: 'cleared' })
+    }
   }
 }
 
@@ -283,6 +365,7 @@ function frame(now: number) {
   // 別のタブから戻ったときに一気に動かないよう、1回に進める時間を抑える
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
+  if (state !== 'paused') bites = advanceBites(bites, seconds)
   elapsed = state === 'playing' ? elapsed + seconds : 0
   const stepSeconds = stepSecondsOf(snake, speed)
   if (elapsed >= stepSeconds) {

@@ -2,7 +2,7 @@ import { START_LENGTH } from './snake.ts'
 import type { Snake } from './snake.ts'
 
 /** エサ1つの得点。 */
-const FOOD_SCORE = 10
+export const FOOD_SCORE = 10
 
 /** 選べる速さごとの、1マス進むのにかかる時間（秒）。start は最初、fastest はいちばん速いとき。 */
 export const SPEEDS = {
@@ -17,7 +17,9 @@ export type Speed = keyof typeof SPEEDS
 const SPEED_UP = 0.97
 
 /** 食べたエサの数。伸びるのはエサを食べたときだけなので、長さから分かる。 */
-const eatenCount = (snake: Snake) => snake.cells.length - START_LENGTH
+export function eatenCount(snake: Snake): number {
+  return snake.cells.length - START_LENGTH
+}
 
 export function scoreOf(snake: Snake): number {
   return eatenCount(snake) * FOOD_SCORE
