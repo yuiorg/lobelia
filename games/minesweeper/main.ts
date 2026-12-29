@@ -156,9 +156,9 @@ let touch: { id: number; x: number; y: number; timer: number } | null = null
 /** 直前の操作が長押しだったか */
 let longPressed = false
 
-boardElement.addEventListener('pointerdown', (event) => {
+window.addEventListener('pointerdown', (event) => {
   longPressed = false
-  // 2本目の指が触れたら、拡大などの操作とみなす
+  // 2本目の指が触れたら、盤面の外でも、拡大などの操作とみなす
   if (touch) clearTimeout(touch.timer)
   if (event.pointerType === 'mouse' || !event.isPrimary) return
   const index = buttons.indexOf(event.target as HTMLButtonElement)
