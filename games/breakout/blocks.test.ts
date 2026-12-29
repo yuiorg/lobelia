@@ -1,18 +1,35 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { BLOCK, createBlocks } from './blocks.ts'
-import { FIELD } from './paddle.ts'
+import { FIELD, PADDLE } from './paddle.ts'
+import { STAGES } from './stages.ts'
 
-it('5段8列を、左右の余白をそろえて重ならないように並べる', () => {
-  const blocks = createBlocks()
-  expect(blocks).toHaveLength(40)
-  const left = Math.min(...blocks.map((b) => b.x))
-  const right = Math.max(...blocks.map((b) => b.x + BLOCK.width))
-  expect(left).toBeCloseTo(FIELD.width - right)
-  for (const a of blocks) {
-    for (const b of blocks) {
-      if (a === b) continue
-      const apart = Math.abs(a.x - b.x) >= BLOCK.width || Math.abs(a.y - b.y) >= BLOCK.height
-      expect(apart).toBe(true)
+it('# の場所にだけ並べ、下の段から 10 点ずつ増やす', () => {
+  const blocks = createBlocks(['#.......', '.#......'])
+  expect(blocks).toHaveLength(2)
+  expect(blocks[1].x).toBeGreaterThan(blocks[0].x)
+  expect(blocks[1].y).toBeGreaterThan(blocks[0].y)
+  expect(blocks.map((block) => block.score)).toEqual([20, 10])
+})
+
+describe.each(STAGES.map((stage, i) => ({ ...stage, name: `${i + 1}面` })))('$name', ({ rows }) => {
+  it('どの段も8列で、左右対称になっている', () => {
+    for (const row of rows) {
+      expect(row).toMatch(/^[#.]{8}$/)
+      expect([...row].reverse().join('')).toBe(row)
     }
-  }
+  })
+
+  it('左右の余白がそろい、重ならず、バーから離れている', () => {
+    const blocks = createBlocks(rows)
+    const left = Math.min(...blocks.map((b) => b.x))
+    const right = Math.max(...blocks.map((b) => b.x + BLOCK.width))
+    expect(left).toBeCloseTo(FIELD.width - right)
+    expect(Math.max(...blocks.map((b) => b.y + BLOCK.height))).toBeLessThan(PADDLE.y - 200)
+    for (const a of blocks) {
+      for (const b of blocks) {
+        if (a === b) continue
+        expect(Math.abs(a.x - b.x) >= BLOCK.width || Math.abs(a.y - b.y) >= BLOCK.height).toBe(true)
+      }
+    }
+  })
 })

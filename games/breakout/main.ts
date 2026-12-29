@@ -3,13 +3,14 @@ import { BLOCK } from './blocks.ts'
 import { advance, createGame, placePaddle, press } from './game.ts'
 import type { Phase } from './game.ts'
 import { FIELD, PADDLE, directionFromKeys, dragPaddle, paddleXFromPointer } from './paddle.ts'
+import { STAGES } from './stages.ts'
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const context = canvas.getContext('2d')!
 
 /** 上の段から順に使う色。 */
-const ROW_COLORS = ['#6a5acd', '#3d8fd6', '#1f9e96', '#6fa83a', '#d9a21b']
+const ROW_COLORS = ['#6a5acd', '#3d8fd6', '#1f9e96', '#6fa83a', '#d9a21b', '#c9557f']
 const TEXT = '#22304a'
 const TEXT_MUTED = '#5b6b86'
 const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif"
@@ -121,6 +122,7 @@ function draw() {
   context.clearRect(0, 0, FIELD.width, FIELD.height)
 
   drawText(`得点 ${game.score}`, 16, 42, '600 20px', TEXT, 'left')
+  drawText(`${game.stage + 1} / ${STAGES.length} 面`, FIELD.width / 2, 42, '600 20px', TEXT, 'center')
   drawText(`残り ${game.lives}`, FIELD.width - 16, 42, '600 20px', TEXT, 'right')
 
   for (const block of game.blocks) {
@@ -144,7 +146,8 @@ function draw() {
 
   const button = usesTouch ? 'タップ' : 'クリックかスペースキー'
   if (game.phase === 'ready') drawMessage(null, `${button}で発射`)
-  if (game.phase === 'cleared') drawMessage('クリア！', `${button}でもう一度`)
+  if (game.phase === 'cleared') drawMessage(`${game.stage + 1}面クリア！`, `${button}で次の面へ`)
+  if (game.phase === 'completed') drawMessage('全面クリア！', `${button}でもう一度`)
   if (game.phase === 'over') drawMessage('ゲームオーバー', `${button}でもう一度`)
 }
 

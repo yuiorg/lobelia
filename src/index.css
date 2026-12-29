@@ -11,6 +11,10 @@ h1 {
   font-size: 1.75rem;
 }
 
+li + li {
+  margin-top: 12px;
+}
+
 p {
   margin: 0;
   color: var(--text-muted);

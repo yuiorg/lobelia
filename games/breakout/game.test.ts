@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { BALL, ballOnPaddle } from './ball.ts'
+import { ballOnPaddle } from './ball.ts'
 import { BLOCK } from './blocks.ts'
 import { LIVES, advance, createGame, placePaddle, press } from './game.ts'
 import type { Game } from './game.ts'
 import { FIELD } from './paddle.ts'
+import { STAGES } from './stages.ts'
+
+const SPEED = 400
 
 /** ボールを画面の下へ落とす。 */
 const drop = (game: Game) =>
-  advance({ ...press(game, 0), ball: { x: 20, y: FIELD.height + 5, vx: 0, vy: BALL.speed } }, 0, 0.05)
+  advance({ ...press(game, 0), ball: { x: 20, y: FIELD.height + 5, vx: 0, vy: SPEED } }, 0, 0.05)
 
 /** 残りのブロックを1つにし、その真下からボールを当てる。 */
 const hitOnly = (game: Game, index: number) => {
   const block = game.blocks[index]
-  const ball = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -BALL.speed }
+  const ball = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -SPEED }
   return advance({ ...game, phase: 'playing', blocks: [block], ball }, 0, 0.05)
 }
 
@@ -55,10 +58,36 @@ describe('残り数', () => {
   })
 })
 
-describe('クリア', () => {
-  it('最後の1つを消すとクリアになり、押すと最初から始まる', () => {
-    const game = hitOnly({ ...createGame(), score: 1150 }, 0)
-    expect(game).toMatchObject({ phase: 'cleared', score: 1200, lives: LIVES })
+describe('面', () => {
+  const lastStage = STAGES.length - 1
+
+  it('全部消すとクリアになり、押すと得点と残り数を引き継いで次の面へ進む', () => {
+    const cleared = hitOnly({ ...createGame(), score: 1150, lives: 2 }, 0)
+    expect(cleared).toMatchObject({ phase: 'cleared', stage: 0, score: 1200 })
+    const next = press(cleared, 0)
+    expect(next).toMatchObject({ phase: 'ready', stage: 1, score: 1200, lives: 2 })
+    expect(next.blocks.length).toBeGreaterThan(0)
+  })
+
+  it('面が進むほど、ボールが速くなる', () => {
+    const speeds = STAGES.map((_, stage) => {
+      const { ball } = press({ ...createGame(), stage }, 0.3)
+      return Math.hypot(ball.vx, ball.vy)
+    })
+    expect(speeds).toEqual([...speeds].sort((a, b) => a - b))
+    expect(speeds[0]).toBeLessThan(speeds[lastStage])
+  })
+
+  it('最後の面を消すと全面クリアになり、押すと1面から始まる', () => {
+    const game = hitOnly({ ...createGame(), stage: lastStage, score: 2000 }, 0)
+    expect(game.phase).toBe('completed')
     expect(press(game, 0)).toEqual(createGame(game.paddleX))
+  })
+
+  it('途中の面でゲームオーバーになっても、押すと1面から始まる', () => {
+    let game: Game = { ...createGame(), stage: 1, lives: 1 }
+    game = drop(game)
+    expect(game.phase).toBe('over')
+    expect(press(game, 0).stage).toBe(0)
   })
 })

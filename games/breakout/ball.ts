@@ -2,7 +2,7 @@ import { offsetFromBlock } from './blocks.ts'
 import type { Block } from './blocks.ts'
 import { FIELD, PADDLE } from './paddle.ts'
 
-export const BALL = { radius: 8, speed: 380 } as const
+export const BALL = { radius: 8 } as const
 
 /** バーの端に当たったときの跳ね返る角度。真上を 0 とする（ラジアン）。 */
 export const MAX_BOUNCE_ANGLE = Math.PI / 3
@@ -17,9 +17,9 @@ export function ballOnPaddle(paddleX: number): Ball {
   return { x: paddleX + PADDLE.width / 2, y: PADDLE.y - BALL.radius, vx: 0, vy: 0 }
 }
 
-/** 真上から angle だけ傾けた向きへ飛ばす。速さは常に同じ。 */
-export function launchBall(ball: Ball, angle: number): Ball {
-  return { ...ball, vx: BALL.speed * Math.sin(angle), vy: -BALL.speed * Math.cos(angle) }
+/** 真上から angle だけ傾けた向きへ、速さ speed で飛ばす。 */
+export function launchBall(ball: Ball, angle: number, speed: number): Ball {
+  return { ...ball, vx: speed * Math.sin(angle), vy: -speed * Math.cos(angle) }
 }
 
 export function isLost(ball: Ball): boolean {
@@ -99,9 +99,10 @@ function hitsPaddle(ball: Ball, paddleX: number): boolean {
   return dx * dx + dy * dy <= BALL.radius * BALL.radius
 }
 
-/** 当たった場所が中央なら真上へ、端に近いほど外側へ飛ばす。 */
+/** 当たった場所が中央なら真上へ、端に近いほど外側へ飛ばす。速さは変えない。 */
 function bounceOnPaddle(ball: Ball, paddleX: number): Ball {
   const half = PADDLE.width / 2
   const offset = Math.min(Math.max((ball.x - (paddleX + half)) / half, -1), 1)
-  return launchBall({ ...ball, y: PADDLE.y - BALL.radius }, offset * MAX_BOUNCE_ANGLE)
+  const speed = Math.hypot(ball.vx, ball.vy)
+  return launchBall({ ...ball, y: PADDLE.y - BALL.radius }, offset * MAX_BOUNCE_ANGLE, speed)
 }
