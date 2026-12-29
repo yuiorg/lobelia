@@ -41,8 +41,41 @@ header a {
   margin-bottom: 8px;
 }
 
+.scores {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+/* 増えた得点。少し見せてから、浮かびながら消える */
+.gain {
+  color: #b4511d;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: gain 900ms ease-in both;
+}
+
+@keyframes gain {
+  0% {
+    translate: 0 6px;
+    opacity: 0;
+  }
+
+  12%,
+  50% {
+    translate: 0;
+    opacity: 1;
+  }
+
+  100% {
+    translate: 0 -12px;
+    opacity: 0;
+  }
+}
+
 #score {
-  margin: 0 0 4px;
+  margin: 0;
   color: var(--text);
   font-size: 1rem;
   font-weight: 600;
@@ -179,6 +212,10 @@ button {
   .tile {
     transition: none;
     animation: none;
+  }
+
+  .gain {
+    display: none;
   }
 }
 

@@ -123,6 +123,23 @@ test('同じ数字が合わさると、元の2つは消えて、2倍の数字が
   expect(await here()).toEqual([value])
 })
 
+test('合わさると、増えた得点が浮かんで消える', async ({ page }) => {
+  // 浮かぶ動きは実際の時間で進むので、消える前に、押した直後の表示をまとめて調べる
+  const moves = await page.evaluate(() => {
+    const score = () => Number(document.querySelector('#score')!.textContent!.replace('得点 ', ''))
+    return Array.from({ length: 20 }, (_, i) => {
+      const before = score()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: i % 2 ? 'ArrowDown' : 'ArrowLeft' }))
+      const shown = [...document.querySelectorAll('.gain')].map((element) => element.textContent)
+      return { gained: score() - before, shown }
+    })
+  })
+  const gains = moves.filter(({ gained }) => gained > 0)
+  expect(gains.length).toBeGreaterThan(0)
+  for (const { gained, shown } of gains) expect(shown).toEqual([`+${gained}`])
+  await expect(page.locator('.gain')).toHaveCount(0)
+})
+
 test('2048を作ると達成を知らせ、そのまま続けられる', async ({ page }) => {
   const { keys, score } = simulate(hasReachedGoal, 10, skillful)
   const panel = page.getByRole('dialog', { name: '2048を達成！' })

@@ -93,6 +93,19 @@ function showScore() {
   scoreText.textContent = `得点 ${score}`
 }
 
+/** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */
+function showGain(gained: number) {
+  document.querySelector('.gain')?.remove()
+  if (gained === 0) return
+  const element = document.createElement('span')
+  element.className = 'gain'
+  element.textContent = `+${gained}`
+  // 得点は隣に出ているので、読み上げでは省く
+  element.setAttribute('aria-hidden', 'true')
+  element.addEventListener('animationend', () => element.remove())
+  scoreText.after(element)
+}
+
 function updatePanel() {
   panel.hidden = state === 'playing'
   if (panel.hidden) return
@@ -121,6 +134,7 @@ function start(game: Game) {
   ;({ board, score, continued } = game)
   updateState()
   showScore()
+  showGain(0)
   updatePanel()
   const { size, tiles } = board
   goalText.textContent = `${GOALS[size]}を作ると達成です。`
@@ -163,6 +177,7 @@ function move(direction: Direction) {
   board = addTile(result.board, Math.random)
   score += result.gained
   showScore()
+  showGain(result.gained)
   updateState()
   saveGame()
 
