@@ -2,16 +2,17 @@ import { BALL } from './ball.ts'
 import { createBest, isNewBest, updateBest } from './best.ts'
 import { BLOCK } from './blocks.ts'
 import { eventsBetween } from './events.ts'
-import { advance, createGame, placePaddle, press } from './game.ts'
+import { BONUS_PER_LIFE, advance, createGame, placePaddle, press } from './game.ts'
 import type { Game, Phase } from './game.ts'
 import { ITEM } from './item.ts'
 import type { Item } from './item.ts'
 import { FIELD, PADDLE, centerPaddle, directionFromKeys, dragPaddle } from './paddle.ts'
 import { PIECE, breakBlock, movePieces } from './pieces.ts'
 import type { Piece } from './pieces.ts'
-import { playSound, unlockSound } from './sound.ts'
+import { playSound } from './sound.ts'
 import { STAGES } from './stages.ts'
 import { load, save } from './storage.ts'
+import { unlockSound } from '../../src/sound.ts'
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
@@ -262,7 +263,11 @@ function draw() {
   const button = usesTouch ? 'タップ' : 'クリックかスペースキー'
   if (game.phase === 'ready') drawMessage(null, `${button}で発射`)
   if (game.phase === 'cleared') drawMessage(`${game.stage + 1}面クリア！`, `${button}で次の面へ`)
-  if (game.phase === 'completed') drawMessage('全面クリア！', `${button}でもう一度`)
+  if (game.phase === 'completed') {
+    drawMessage('全面クリア！', `${button}でもう一度`)
+    const bonus = `ボーナス ${BONUS_PER_LIFE} × 残り ${game.lives} = ${BONUS_PER_LIFE * game.lives}`
+    drawText(bonus, FIELD.width / 2, 430, '600 18px', TEXT, 'center')
+  }
   if (game.phase === 'over') drawMessage('ゲームオーバー', `${button}でもう一度`)
   if ((game.phase === 'completed' || game.phase === 'over') && isNewBest(best)) {
     drawText('最高得点を更新！', FIELD.width / 2, 300, '600 20px', WIDE, 'center')

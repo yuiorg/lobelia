@@ -10,6 +10,9 @@ import { STAGES } from './stages.ts'
 
 export const LIVES = 3
 
+/** 全面クリアしたとき、残ったボール1つにつき足す得点。 */
+export const BONUS_PER_LIFE = 500
+
 /** アイテムを取ってから、バーが伸びている秒数。 */
 export const WIDE_SECONDS = 12
 
@@ -78,7 +81,10 @@ export function advance(current: Game, direction: Direction, seconds: number): G
   const dropped = removed.filter((_, i) => (broken + i + 1) % BLOCKS_PER_ITEM === 0).map(itemFrom)
   const next = { ...game, paddle, wideSeconds, ball, blocks, items: [...items, ...dropped], score }
 
-  if (blocks.length === 0) return { ...next, phase: game.stage === STAGES.length - 1 ? 'completed' : 'cleared' }
+  if (blocks.length === 0) {
+    if (game.stage < STAGES.length - 1) return { ...next, phase: 'cleared' }
+    return { ...next, phase: 'completed', score: score + game.lives * BONUS_PER_LIFE }
+  }
   if (!isLost(ball)) return next
   const lives = game.lives - 1
   if (lives === 0) return { ...next, lives, phase: 'over' }

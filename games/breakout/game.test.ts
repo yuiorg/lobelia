@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ballOnPaddle } from './ball.ts'
 import { BLOCK } from './blocks.ts'
-import { LIVES, WIDE_SECONDS, advance, createGame, placePaddle, press } from './game.ts'
+import { BONUS_PER_LIFE, LIVES, WIDE_SECONDS, advance, createGame, placePaddle, press } from './game.ts'
 import type { Game } from './game.ts'
 import { BLOCKS_PER_ITEM, ITEM } from './item.ts'
 import { FIELD, PADDLE } from './paddle.ts'
@@ -84,6 +84,12 @@ describe('面', () => {
     const game = hitOnly({ ...createGame(), stage: lastStage, score: 2000 }, 0)
     expect(game.phase).toBe('completed')
     expect(press(game, 0)).toEqual(createGame(game.paddle))
+  })
+
+  it('全面クリアすると、残ったボールの数だけボーナスが付く。途中の面では付かない', () => {
+    const scoreAt = (stage: number, lives: number) => hitOnly({ ...createGame(), stage, lives }, 0).score
+    expect(scoreAt(lastStage, 3) - scoreAt(lastStage, 1)).toBe(BONUS_PER_LIFE * 2)
+    expect(scoreAt(0, 3)).toBe(scoreAt(0, 1))
   })
 
   it('途中の面でゲームオーバーになっても、押すと1面から始まる', () => {
