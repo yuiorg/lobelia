@@ -1,0 +1,164 @@
+import { BALL } from './ball.ts'
+import { BLOCK } from './blocks.ts'
+import { advance, createGame, placePaddle, press } from './game.ts'
+import type { Phase } from './game.ts'
+import { FIELD, PADDLE, directionFromKeys, dragPaddle, paddleXFromPointer } from './paddle.ts'
+
+const main = document.querySelector('main')!
+const canvas = document.querySelector<HTMLCanvasElement>('#game')!
+const context = canvas.getContext('2d')!
+
+/** 上の段から順に使う色。 */
+const ROW_COLORS = ['#6a5acd', '#3d8fd6', '#1f9e96', '#6fa83a', '#d9a21b']
+const TEXT = '#22304a'
+const TEXT_MUTED = '#5b6b86'
+const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif"
+
+const keys = { left: false, right: false }
+let game = createGame()
+/** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
+let usesTouch = window.matchMedia('(pointer: coarse)').matches
+
+function pressButton() {
+  // 毎回同じ飛び方にならないように、左右どちらかへ 15〜35 度傾ける
+  const degrees = (15 + Math.random() * 20) * (Math.random() < 0.5 ? -1 : 1)
+  game = press(game, (degrees * Math.PI) / 180)
+}
+
+function setKey(event: KeyboardEvent, pressed: boolean) {
+  if (event.key === 'ArrowLeft') keys.left = pressed
+  else if (event.key === 'ArrowRight') keys.right = pressed
+  else return
+  event.preventDefault()
+}
+
+window.addEventListener('keydown', (event) => {
+  // Alt+← の「戻る」など、ブラウザの操作は妨げない
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === ' ') {
+    // ページが下へ動かないようにする
+    event.preventDefault()
+    // 押しっぱなしで、終わった画面をすぐ飛ばさないようにする
+    if (!event.repeat) pressButton()
+    return
+  }
+  setKey(event, true)
+})
+window.addEventListener('keyup', (event) => setKey(event, false))
+// キーを押したまま別の画面へ移ると keyup が届かないので、離したことにする
+window.addEventListener('blur', () => {
+  keys.left = false
+  keys.right = false
+})
+
+// 画面の外へ少しはみ出しても操作が続くように、window で受け取る
+window.addEventListener('pointermove', (event) => {
+  // マウスを動かしていなくても、ページを開いた直後などに届くことがある
+  if (event.pointerType === 'touch') return
+  if (event.pointerType === 'mouse' && event.movementX === 0 && event.movementY === 0) return
+  const rect = canvas.getBoundingClientRect()
+  game = placePaddle(game, paddleXFromPointer(((event.clientX - rect.left) / rect.width) * FIELD.width))
+})
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'touch') return
+  usesTouch = false
+  pressButton()
+})
+
+/** 指がこの距離（画面の px）より動いたら、タップではなくバーの操作とみなす。 */
+const TAP_DISTANCE = 10
+
+/** 操作に使っている指。2本目以降の指は無視する。 */
+let finger: { id: number; startX: number; startY: number; x: number; tap: boolean; phase: Phase } | null = null
+
+// ゲーム画面の下の余白でも操作できるように、main で受け取る
+main.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'touch' || finger || (event.target as Element).closest('a')) return
+  usesTouch = true
+  const { pointerId: id, clientX: x, clientY: y } = event
+  finger = { id, startX: x, startY: y, x, tap: true, phase: game.phase }
+})
+main.addEventListener('pointermove', (event) => {
+  if (finger?.id !== event.pointerId) return
+  const { clientX: x, clientY: y } = event
+  if (Math.hypot(x - finger.startX, y - finger.startY) > TAP_DISTANCE) finger.tap = false
+  game = placePaddle(game, dragPaddle(game.paddleX, ((x - finger.x) / canvas.clientWidth) * FIELD.width))
+  finger.x = x
+})
+main.addEventListener('pointerup', (event) => {
+  if (finger?.id !== event.pointerId) return
+  // 指を置いている間にゲームが終わったときは、離しただけでやり直しにしない
+  if (finger.tap && finger.phase === game.phase) pressButton()
+  finger = null
+})
+main.addEventListener('pointercancel', (event) => {
+  if (finger?.id === event.pointerId) finger = null
+})
+
+/** 高解像度の画面でもぼやけないように、表示の大きさに合わせて描く。 */
+function resize() {
+  const scale = window.devicePixelRatio || 1
+  canvas.width = Math.round(canvas.clientWidth * scale)
+  canvas.height = Math.round(canvas.clientHeight * scale)
+}
+
+function drawText(text: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign) {
+  context.font = `${font} ${FONT}`
+  context.fillStyle = color
+  context.textAlign = align
+  context.fillText(text, x, y)
+}
+
+function drawMessage(title: string | null, detail: string) {
+  const x = FIELD.width / 2
+  if (title) drawText(title, x, 350, '700 36px', TEXT, 'center')
+  drawText(detail, x, 390, '18px', TEXT_MUTED, 'center')
+}
+
+function draw() {
+  context.setTransform(canvas.width / FIELD.width, 0, 0, canvas.height / FIELD.height, 0, 0)
+  context.clearRect(0, 0, FIELD.width, FIELD.height)
+
+  drawText(`得点 ${game.score}`, 16, 42, '600 20px', TEXT, 'left')
+  drawText(`残り ${game.lives}`, FIELD.width - 16, 42, '600 20px', TEXT, 'right')
+
+  for (const block of game.blocks) {
+    context.fillStyle = ROW_COLORS[block.row % ROW_COLORS.length]
+    context.beginPath()
+    context.roundRect(block.x, block.y, BLOCK.width, BLOCK.height, 4)
+    context.fill()
+  }
+
+  context.fillStyle = '#2f6fc4'
+  context.beginPath()
+  context.roundRect(game.paddleX, PADDLE.y, PADDLE.width, PADDLE.height, PADDLE.height / 2)
+  context.fill()
+
+  if (game.phase === 'ready' || game.phase === 'playing') {
+    context.fillStyle = '#e8743b'
+    context.beginPath()
+    context.arc(game.ball.x, game.ball.y, BALL.radius, 0, Math.PI * 2)
+    context.fill()
+  }
+
+  const button = usesTouch ? 'タップ' : 'クリックかスペースキー'
+  if (game.phase === 'ready') drawMessage(null, `${button}で発射`)
+  if (game.phase === 'cleared') drawMessage('クリア！', `${button}でもう一度`)
+  if (game.phase === 'over') drawMessage('ゲームオーバー', `${button}でもう一度`)
+}
+
+let previous = performance.now()
+
+function frame(now: number) {
+  // 別のタブから戻ったときに一気に動かないよう、1回に進める時間を抑える
+  const seconds = Math.min((now - previous) / 1000, 0.05)
+  previous = now
+  game = advance(game, directionFromKeys(keys.left, keys.right), seconds)
+  draw()
+  requestAnimationFrame(frame)
+}
+
+new ResizeObserver(resize).observe(canvas)
+resize()
+requestAnimationFrame(frame)

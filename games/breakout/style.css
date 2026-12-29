@@ -1,0 +1,61 @@
+@import '../../src/base.css';
+
+main {
+  /* 画面の高さに収まる幅にする。画面の縦横比は 3:4 */
+  width: min(100% - 32px, 480px, (100dvh - 132px) * 0.75);
+  margin: 0 auto;
+  padding: 16px 0;
+
+  /* 指でバーを動かす間に、ページが動いたり文字が選ばれたりしないようにする。拡大はできる */
+  min-height: 100dvh;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+header a {
+  font-size: 0.875rem;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+p {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.for-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .for-mouse {
+    display: none;
+  }
+
+  .for-touch {
+    display: block;
+  }
+}

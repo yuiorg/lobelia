@@ -1,0 +1,29 @@
+:root {
+  --bg: #eef4fb;
+  --text: #22304a;
+  --text-muted: #5b6b86;
+  --surface: #ffffff;
+  --border: #c9d8ec;
+  --accent: #2f6fc4;
+
+  font: 16px/1.6 -apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}

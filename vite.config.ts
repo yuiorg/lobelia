@@ -1,0 +1,18 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitest/config'
+
+const page = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+
+/** games/ に置いたフォルダを、すべてゲームのページとして読み込む。 */
+const games = Object.fromEntries(readdirSync(page('./games')).map((name) => [name, page(`./games/${name}/index.html`)]))
+
+export default defineConfig({
+  // どのパスに置いても動くように、相対パスで読み込む
+  base: './',
+  build: {
+    rolldownOptions: {
+      input: { index: page('./index.html'), ...games },
+    },
+  },
+})

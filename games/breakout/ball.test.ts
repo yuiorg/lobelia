@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { BALL, ballOnPaddle, isLost, launchBall, moveBall as moveAll } from './ball.ts'
+import type { Ball } from './ball.ts'
+import { BLOCK, createBlocks } from './blocks.ts'
+import type { Block } from './blocks.ts'
+import { FIELD, PADDLE } from './paddle.ts'
+
+/** ブロックのない場所で動かす。 */
+const moveBall = (ball: Ball, paddleX: number, seconds: number) => moveAll(ball, paddleX, [], seconds).ball
+const speedOf = (ball: Ball) => Math.hypot(ball.vx, ball.vy)
+const paddleX = 192
+const center = paddleX + PADDLE.width / 2
+const falling = (x: number): Ball => ({ x, y: PADDLE.y - 40, vx: 0, vy: BALL.speed })
+
+describe('発射', () => {
+  it('バーの中央から、決まった速さで上へ飛ぶ', () => {
+    const ball = launchBall(ballOnPaddle(paddleX), 0.3)
+    expect(ball.x).toBe(center)
+    expect(ball.vy).toBeLessThan(0)
+    expect(speedOf(ball)).toBeCloseTo(BALL.speed)
+  })
+})
+
+describe('壁', () => {
+  it('左右と上の壁で、内側へ跳ね返る', () => {
+    const left = moveBall({ x: 10, y: 300, vx: -BALL.speed, vy: 0 }, paddleX, 0.05)
+    expect(left.vx).toBe(BALL.speed)
+    const right = moveBall({ x: FIELD.width - 10, y: 300, vx: BALL.speed, vy: 0 }, paddleX, 0.05)
+    expect(right.vx).toBe(-BALL.speed)
+    const top = moveBall({ x: 200, y: 10, vx: 0, vy: -BALL.speed }, paddleX, 0.05)
+    expect(top.vy).toBe(BALL.speed)
+  })
+})
+
+describe('バー', () => {
+  it('中央に当たると真上へ、端に当たるとその側へ飛ぶ。速さは変わらない', () => {
+    const hit = (x: number) => moveBall(falling(x), paddleX, 0.12)
+    expect(hit(center).vx).toBeCloseTo(0)
+    expect(hit(paddleX + 5).vx).toBeLessThan(0)
+    expect(hit(paddleX + PADDLE.width - 5).vx).toBeGreaterThan(0)
+    for (const x of [center, paddleX + 5, paddleX + PADDLE.width - 5]) {
+      expect(hit(x).vy).toBeLessThan(0)
+      expect(speedOf(hit(x))).toBeCloseTo(BALL.speed)
+    }
+  })
+
+  it('1回に進む時間が長くても、通り抜けない', () => {
+    expect(moveBall(falling(center), paddleX, 0.2).vy).toBeLessThan(0)
+  })
+
+  it('外れると下へ落ちる', () => {
+    const ball = moveBall(falling(paddleX - 40), paddleX, 0.5)
+    expect(ball.vy).toBeGreaterThan(0)
+    expect(isLost(ball)).toBe(true)
+  })
+
+  it('バーより下へ落ちたボールは、あとからバーを重ねても戻らない', () => {
+    const ball = moveBall({ x: center, y: PADDLE.y + PADDLE.height, vx: 0, vy: BALL.speed }, paddleX, 0.01)
+    expect(ball.vy).toBeGreaterThan(0)
+  })
+})
+
+it('長く動かしても、壁の外へ出ず、速さも変わらない', () => {
+  let ball = launchBall(ballOnPaddle(paddleX), 0.4)
+  for (let i = 0; i < 60 * 120; i++) {
+    // バーがボールを追いかけ、当たる場所を少しずつ変える
+    const x = ball.x - PADDLE.width / 2 + Math.sin(i / 50) * 40
+    ball = moveBall(ball, Math.min(Math.max(x, 0), FIELD.width - PADDLE.width), 1 / 60)
+    expect(ball.x).toBeGreaterThanOrEqual(BALL.radius)
+    expect(ball.x).toBeLessThanOrEqual(FIELD.width - BALL.radius)
+    expect(ball.y).toBeGreaterThanOrEqual(BALL.radius)
+    expect(ball.y).toBeLessThanOrEqual(PADDLE.y)
+    expect(speedOf(ball)).toBeCloseTo(BALL.speed)
+  }
+})
+
+describe('ブロック', () => {
+  const block: Block = { x: 200, y: 200, row: 0 }
+  const middleX = block.x + BLOCK.width / 2
+  const middleY = block.y + BLOCK.height / 2
+  const v = BALL.speed
+  const hit = (ball: Ball) => moveAll(ball, paddleX, [block], 0.1)
+
+  it('上下の面では上下に、左右の面では左右に跳ね返り、ブロックが消える', () => {
+    const cases: [Ball, Partial<Ball>][] = [
+      [{ x: middleX, y: block.y + BLOCK.height + 20, vx: 0, vy: -v }, { vy: v }],
+      [{ x: middleX, y: block.y - 20, vx: 0, vy: v }, { vy: -v }],
+      [{ x: block.x - 20, y: middleY, vx: v, vy: 0 }, { vx: -v }],
+      [{ x: block.x + BLOCK.width + 20, y: middleY, vx: -v, vy: 0 }, { vx: v }],
+    ]
+    for (const [ball, expected] of cases) {
+      const result = hit(ball)
+      expect(result.ball).toMatchObject(expected)
+      expect(result.blocks).toEqual([])
+    }
+  })
+
+  it('当たらなければ残る', () => {
+    const result = hit({ x: 100, y: 230, vx: 0, vy: -v })
+    expect(result.blocks).toEqual([block])
+    expect(result.ball.vy).toBe(-v)
+  })
+
+  it('隣り合う2つの境目に当たっても、1つだけ消えて下へ戻る', () => {
+    const pair: Block[] = [block, { x: block.x + BLOCK.width + 8, y: block.y, row: 0 }]
+    const x = block.x + BLOCK.width + 3
+    const result = moveAll({ x, y: block.y + BLOCK.height + 15, vx: 0, vy: -v }, paddleX, pair, 0.04)
+    expect(result.blocks).toEqual([pair[1]])
+    expect(result.ball.vy).toBe(v)
+  })
+
+  it('打ち続けると全部消える。途中で速さは変わらず、1回に1つより多く消えない', () => {
+    let ball = launchBall(ballOnPaddle(paddleX), 0.4)
+    let blocks: readonly Block[] = createBlocks()
+    let frames = 0
+    while (blocks.length > 0 && frames < 60 * 600) {
+      const x = ball.x - PADDLE.width / 2 + Math.sin(frames / 50) * 40
+      const next = moveAll(ball, Math.min(Math.max(x, 0), FIELD.width - PADDLE.width), blocks, 1 / 240)
+      expect(blocks.length - next.blocks.length).toBeLessThanOrEqual(1)
+      ;({ ball, blocks } = next)
+      expect(speedOf(ball)).toBeCloseTo(BALL.speed)
+      frames++
+    }
+    expect(blocks).toHaveLength(0)
+  })
+})
