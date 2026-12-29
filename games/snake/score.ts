@@ -4,9 +4,14 @@ import type { Snake } from './snake.ts'
 /** エサ1つの得点。 */
 const FOOD_SCORE = 10
 
-/** 1マス進むのにかかる時間（秒）。最初と、いちばん速いとき。 */
-export const SLOWEST_STEP = 0.15
-export const FASTEST_STEP = 0.07
+/** 選べる速さごとの、1マス進むのにかかる時間（秒）。start は最初、fastest はいちばん速いとき。 */
+export const SPEEDS = {
+  slow: { start: 0.2, fastest: 0.1 },
+  normal: { start: 0.15, fastest: 0.07 },
+  fast: { start: 0.11, fastest: 0.055 },
+} as const
+
+export type Speed = keyof typeof SPEEDS
 
 /** エサを1つ食べるごとに、1マス進む時間をこの割合に縮める。 */
 const SPEED_UP = 0.97
@@ -19,6 +24,7 @@ export function scoreOf(snake: Snake): number {
 }
 
 /** 1マス進むのにかかる時間（秒）。伸びるほど短くなり、操作が追いつく速さで止まる。 */
-export function stepSecondsOf(snake: Snake): number {
-  return Math.max(SLOWEST_STEP * SPEED_UP ** eatenCount(snake), FASTEST_STEP)
+export function stepSecondsOf(snake: Snake, speed: Speed): number {
+  const { start, fastest } = SPEEDS[speed]
+  return Math.max(start * SPEED_UP ** eatenCount(snake), fastest)
 }

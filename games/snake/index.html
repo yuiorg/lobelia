@@ -14,8 +14,18 @@
         <p id="score">得点 0</p>
         <a href="../../index.html">ゲーム一覧</a>
       </header>
+      <div class="controls">
+        <fieldset id="speeds">
+          <legend>速さ</legend>
+          <label><input type="radio" name="speed" value="slow" />ゆっくり</label>
+          <label><input type="radio" name="speed" value="normal" checked />ふつう</label>
+          <label><input type="radio" name="speed" value="fast" />はやい</label>
+        </fieldset>
+        <button id="pause" type="button" disabled>一時停止</button>
+      </div>
       <canvas id="game" aria-label="スネークの画面"></canvas>
-      <p><span>矢印キーかスワイプで動かします。</span><span>壁か体に当たると終わりです。</span></p>
+      <p class="mouse">矢印キーで動かします。スペースキーで一時停止できます。</p>
+      <p class="touch">スワイプで動かします。</p>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

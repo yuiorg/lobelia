@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FASTEST_STEP, SLOWEST_STEP, scoreOf, stepSecondsOf } from './score.ts'
+import { SPEEDS, scoreOf, stepSecondsOf } from './score.ts'
+import type { Speed } from './score.ts'
 import { createSnake, stepSnake } from './snake.ts'
 import type { Snake } from './snake.ts'
 
@@ -25,15 +26,23 @@ describe('得点', () => {
   })
 })
 
-describe('速さ', () => {
+describe.each(Object.keys(SPEEDS) as Speed[])('速さ: %s', (speed) => {
   it('食べるたびに、1マス進む時間が短くなる', () => {
-    expect(stepSecondsOf(fed(0))).toBe(SLOWEST_STEP)
+    expect(stepSecondsOf(fed(0), speed)).toBe(SPEEDS[speed].start)
     for (let count = 1; count <= 20; count++) {
-      expect(stepSecondsOf(fed(count))).toBeLessThan(stepSecondsOf(fed(count - 1)))
+      expect(stepSecondsOf(fed(count), speed)).toBeLessThan(stepSecondsOf(fed(count - 1), speed))
     }
   })
 
   it('いちばん速いときの時間より短くはならない', () => {
-    expect(stepSecondsOf(fed(100))).toBe(FASTEST_STEP)
+    expect(stepSecondsOf(fed(100), speed)).toBe(SPEEDS[speed].fastest)
   })
+})
+
+it('同じ長さなら、選んだ速さの順に速い', () => {
+  for (const count of [0, 10, 100]) {
+    const [slow, normal, fast] = (['slow', 'normal', 'fast'] as const).map((speed) => stepSecondsOf(fed(count), speed))
+    expect(slow).toBeGreaterThan(normal)
+    expect(normal).toBeGreaterThan(fast)
+  }
 })
