@@ -43,9 +43,24 @@ header a {
 
 .scores {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   margin-bottom: 4px;
+}
+
+#sound {
+  margin-left: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 400;
+  background: var(--surface);
+}
+
+#sound[aria-pressed='false'] {
+  color: var(--text-muted);
 }
 
 /* 増えた得点。少し見せてから、浮かびながら消える */

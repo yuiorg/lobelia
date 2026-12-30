@@ -1,3 +1,4 @@
+import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
@@ -5,6 +6,8 @@ import { GOALS, addTile, createBoard, hasReachedGoal, isStuck, slide } from './b
 import type { Board, Size, Tile } from './board.ts'
 import { formatGame, parseGame } from './saved.ts'
 import type { Game } from './saved.ts'
+import { playSound } from './sound.ts'
+import type { SoundEvent } from './sound.ts'
 
 const KEYS: Partial<Record<string, Direction>> = {
   ArrowUp: 'up',
@@ -18,6 +21,7 @@ const restartButton = document.querySelector<HTMLButtonElement>('#restart')!
 const sizeChoice = document.querySelector<HTMLElement>('#size')!
 const goalText = document.querySelector<HTMLElement>('#goal')!
 const scoreText = document.querySelector<HTMLElement>('#score')!
+const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
 const panelScore = document.querySelector<HTMLElement>('#panel-score')!
@@ -37,6 +41,28 @@ function createSquare(className: string, x: number, y: number): HTMLElement {
 function place(element: HTMLElement, x: number, y: number) {
   element.style.setProperty('--x', String(x))
   element.style.setProperty('--y', String(y))
+}
+
+const SOUND_KEY = 'number-puzzle-sound'
+let soundOn = load(SOUND_KEY) !== 'off'
+
+function showSound() {
+  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
+  soundButton.setAttribute('aria-pressed', String(soundOn))
+}
+showSound()
+
+function toggleSound() {
+  soundOn = !soundOn
+  showSound()
+  if (soundOn) unlockSound()
+  save(SOUND_KEY, soundOn ? 'on' : 'off')
+}
+
+// 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
+for (const type of ['keydown', 'pointerdown', 'pointerup']) {
+  // 音がオフの間は、スマホで流している音楽などを止めないように、何もしない
+  window.addEventListener(type, () => soundOn && unlockSound(), true)
 }
 
 let board: Board
@@ -168,6 +194,13 @@ function chooseSize(input: HTMLInputElement) {
   open(size)
 }
 
+/** 動かした結果に合う音を1つ選ぶ。 */
+function soundOf(absorbed: readonly Tile[]): SoundEvent {
+  if (state !== 'playing') return { type: state }
+  if (absorbed.length === 0) return { type: 'move' }
+  return { type: 'merge', value: Math.max(...absorbed.map((tile) => tile.value)) * 2 }
+}
+
 function move(direction: Direction) {
   if (state !== 'playing') return
   const result = slide(board, direction)
@@ -180,6 +213,7 @@ function move(direction: Direction) {
   showGain(result.gained)
   updateState()
   saveGame()
+  if (soundOn) playSound(soundOf(result.absorbed))
 
   for (const { id, x, y } of result.absorbed) {
     const element = elements.get(id)!
@@ -212,6 +246,7 @@ const actions = new Map<EventTarget, () => void>([
   [restartButton, restart],
   [againButton, restart],
   [continueButton, continueGame],
+  [soundButton, toggleSound],
 ])
 /** 指で押した操作を、離したときに受け取り済みか。 */
 let tapped = false
