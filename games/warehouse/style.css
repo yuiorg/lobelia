@@ -1,0 +1,378 @@
+@import '../../src/base.css';
+
+html {
+  /* スワイプでページが動かないようにする。2本指の拡大は残す */
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 24px, 600px);
+  /* 画面の残りの高さを、すべて盤面に使う */
+  height: 100dvh;
+  min-height: 460px;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+
+header,
+.status,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+
+header {
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+header a {
+  font-size: 0.875rem;
+}
+
+p {
+  margin: 0;
+}
+
+.status {
+  gap: 14px;
+  font-weight: 600;
+  /* 数が変わっても、数字の幅をそろえる */
+  font-variant-numeric: tabular-nums;
+}
+
+#fewest {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+.controls button {
+  flex: 1;
+  min-height: 42px;
+}
+
+#sound {
+  margin-left: auto;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 400;
+  background: var(--surface);
+}
+
+#sound[aria-pressed='false'] {
+  color: var(--text-muted);
+}
+
+#restart,
+#choose,
+#again,
+#close {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+details {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+details p {
+  margin-top: 4px;
+}
+
+/* 操作の説明は、使っている端末に合う方だけを出す */
+.touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mouse {
+    display: none;
+  }
+
+  .touch {
+    display: block;
+  }
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  /* 盤面の大きさを、ここの幅と高さから決める */
+  container-type: size;
+}
+
+#board {
+  /* 動く時間。変えるときは main.ts の STEP_MS も見直す */
+  --motion: 90ms;
+  /* --width と --height は、面のマスの数。main.ts で決める */
+  --cell: min(100cqw / var(--width), 100cqh / var(--height), 68px);
+
+  position: relative;
+  width: calc(var(--cell) * var(--width));
+  height: calc(var(--cell) * var(--height));
+}
+
+.cell,
+.box,
+.player {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--cell);
+  height: var(--cell);
+  translate: calc(var(--x) * var(--cell)) calc(var(--y) * var(--cell));
+}
+
+.floor {
+  background: #fbf6ea;
+  box-shadow: inset 0 0 0 0.5px #e6dcc4;
+}
+
+.wall {
+  border-radius: calc(var(--cell) * 0.12);
+  background: #5d7396;
+  box-shadow:
+    inset 0 calc(var(--cell) * -0.12) 0 #465a7a,
+    inset 0 0 0 1px #465a7a;
+}
+
+.goal::after {
+  position: absolute;
+  inset: 27%;
+  border: calc(var(--cell) * 0.08) solid #d9534f;
+  border-radius: 50%;
+  content: '';
+}
+
+.box,
+.player {
+  transition: translate var(--motion) linear;
+}
+
+.box svg,
+.player svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.box {
+  --wood: #d79a4b;
+  --edge: #8f5a1e;
+}
+
+/* 置き場に入った荷物は、色と印の両方で見分けられるようにする */
+.box.placed {
+  --wood: #57b380;
+  --edge: #1f6b42;
+}
+
+.box .check,
+.box.placed .planks {
+  display: none;
+}
+
+.box.placed .check {
+  display: block;
+}
+
+.player .eyes {
+  transition: translate var(--motion);
+}
+
+.player[data-facing='left'] .eyes {
+  translate: -3px 0;
+}
+
+.player[data-facing='right'] .eyes {
+  translate: 3px 0;
+}
+
+.player[data-facing='up'] .eyes {
+  translate: 0 -3px;
+}
+
+.player[data-facing='down'] .eyes {
+  translate: 0 3px;
+}
+
+/* 動きを減らす設定の人には、動かさずに結果だけを見せる */
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .player,
+  .player .eyes {
+    transition: none;
+  }
+}
+
+#panel,
+#chooser {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgb(255 255 255 / 0.88);
+}
+
+#chooser {
+  background: var(--surface);
+}
+
+/* 角の丸いところから、後ろの盤面が見えないようにする */
+.stage:has(#chooser:not([hidden])) #board {
+  visibility: hidden;
+}
+
+#panel[hidden],
+#chooser[hidden],
+#panel-best:empty {
+  display: none;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+#panel-best {
+  color: #b4511d;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+#chooser p {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+#levels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 60px));
+  gap: 8px;
+  justify-content: center;
+  width: 100%;
+}
+
+#levels button {
+  display: grid;
+  align-content: center;
+  height: 52px;
+  padding: 0;
+  border: 1px solid var(--border);
+  color: var(--text);
+  line-height: 1.2;
+  background: var(--bg);
+}
+
+#levels button[aria-current='true'] {
+  border: 3px solid var(--accent);
+}
+
+#levels span {
+  height: 1.2em;
+  color: #1f6b42;
+  font-size: 0.8125rem;
+}
+
+/* 横向きのスマホでは、盤面が小さくなりすぎないように、ほかの部品を左に置く */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: repeat(3, auto) minmax(0, 1fr);
+    column-gap: 16px;
+    width: min(100% - 24px, 900px);
+    min-height: 0;
+    padding: 8px 0;
+  }
+
+  .stage {
+    grid-area: 1 / 2 / -1 / 3;
+    /* container-type があると中身から大きさが決まらないので、広げておく */
+    align-self: stretch;
+  }
+
+  .status {
+    gap: 8px;
+  }
+
+  .controls {
+    flex-wrap: wrap;
+  }
+
+  details {
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  #panel,
+  #chooser {
+    gap: 4px;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+
+  #levels {
+    grid-template-columns: repeat(7, minmax(0, 60px));
+  }
+
+  #levels button {
+    height: 44px;
+  }
+}
