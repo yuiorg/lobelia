@@ -10,6 +10,7 @@
 | [マインスイーパー](https://yuiorg.github.io/lobelia/games/minesweeper/) | 公開中 |
 | [スネーク](https://yuiorg.github.io/lobelia/games/snake/) | 公開中 |
 | [数字合わせパズル](https://yuiorg.github.io/lobelia/games/number-puzzle/) | 公開中 |
+| [ソリティア](https://yuiorg.github.io/lobelia/games/solitaire/) | 制作中（遊べます） |
 
 ## 手元で動かす
 

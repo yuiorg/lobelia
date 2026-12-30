@@ -15,7 +15,7 @@ import {
 } from './board.ts'
 import { SOUNDS, eventBetween } from './events.ts'
 import { placeSolvableMines } from './solver.ts'
-import { formatTime } from './time.ts'
+import { formatTime } from '../../src/time.ts'
 
 const main = document.querySelector<HTMLElement>('main')!
 const levels = document.querySelector<HTMLFieldSetElement>('#levels')!

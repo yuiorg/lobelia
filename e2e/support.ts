@@ -1,7 +1,8 @@
 import { test as base, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { seededRandom } from '../src/random.ts'
 
-export { expect }
+export { expect, seededRandom }
 
 /** ページの中でエラーが出たら失敗にする、共通の test。ゲームのテストでは、必ずこれを使う。 */
 export const test = base.extend<{ noErrors: void }>({
@@ -21,15 +22,6 @@ export const test = base.extend<{ noErrors: void }>({
 
 /** スマホの画面と指の操作。test.use(PHONE) で使う。 */
 export const PHONE = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }
-
-/** 毎回同じ順に数を返す乱数。ページの中にも文字列にして渡すので、外の値は使わない。 */
-export function seededRandom(): () => number {
-  let state = 1
-  return () => {
-    state = (state * 48271) % 2147483647
-    return state / 2147483647
-  }
-}
 
 /**
  * ゲームを開く。乱数を固定し、時計を止める。
