@@ -8,8 +8,7 @@ html {
 }
 
 main {
-  /* 画面の高さに収まる幅にする。盤面は正方形 */
-  width: min(100% - 32px, 440px, max(100dvh - 236px, 200px));
+  width: min(100% - 32px, 440px);
   margin: 0 auto;
   padding: 16px 0;
 }
@@ -157,6 +156,9 @@ button {
 
 .stage {
   position: relative;
+  /* 説明の文まで画面の高さに収まる幅にする。盤面は正方形 */
+  width: min(100%, max(100dvh - 264px, 200px));
+  margin: 0 auto;
 }
 
 #board {
@@ -394,6 +396,7 @@ p {
 
   .stage {
     grid-area: 1 / 2 / -1 / 3;
+    width: 100%;
     align-self: start;
   }
 }

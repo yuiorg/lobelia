@@ -172,7 +172,17 @@ test('閉じて開き直しても、同じ盤面と得点の続きから遊べ�
   await pressAll(page, Object.values(KEYS))
   expect(await tiles(page)).not.toEqual(before)
 
+  const played = await tiles(page)
   await page.locator('#restart').click()
+  const asking = page.getByRole('dialog', { name: 'はじめからにしますか？' })
+  await expect(asking).toBeVisible()
+  await pressAll(page, Object.values(KEYS))
+  await asking.getByRole('button', { name: '続ける' }).click()
+  await expect(asking).toBeHidden()
+  expect(await tiles(page), '続けるを選べば、盤面は変わらない').toEqual(played)
+
+  await page.locator('#restart').click()
+  await asking.getByRole('button', { name: 'はじめから' }).click()
   const restarted = await tiles(page)
   await reload(page)
   expect(await tiles(page), 'やり直したあとは、新しい盤面の続きになる').toEqual(restarted)

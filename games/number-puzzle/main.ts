@@ -70,8 +70,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 
 let board: Board
 let score = 0
-/** reached: 目指す数字を作って、続けるかを選んでいる、over: 動かせなくなって終わった */
-let state: 'playing' | 'reached' | 'over' = 'playing'
+/** reached: 目指す数字を作って、続けるかを選んでいる、over: 動かせなくなって終わった、asking: やり直してよいか聞いている */
+let state: 'playing' | 'reached' | 'over' | 'asking' = 'playing'
 /** 目指す数字を作ったあとも続けているか。達成の知らせは1回だけ出す。 */
 let continued = false
 /** 数字の番号ごとの、画面の部品。同じ部品を動かし続けると、場所の変化が滑る動きになる。 */
@@ -151,13 +151,19 @@ function showGain(gained: number) {
 
 function updatePanel() {
   panel.hidden = state === 'playing'
-  if (panel.hidden) return
-  panelTitle.textContent = state === 'reached' ? `${GOALS[board.size]}を達成！` : 'もう動かせません'
+  if (state === 'playing') return
+  panelTitle.textContent = {
+    reached: `${GOALS[board.size]}を達成！`,
+    over: 'もう動かせません',
+    asking: 'はじめからにしますか？',
+  }[state]
   panelScore.textContent = `得点 ${score}`
-  panelBest.hidden = score === 0 || score < bests[board.size]
-  continueButton.hidden = state !== 'reached'
+  panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
+  continueButton.hidden = state === 'over'
   // キーボードだけでも、すぐ選べるようにする
-  const button = state === 'reached' ? continueButton : againButton
+  // 矢印キーで大きさを選んでいる途中なら、続けて選べるように焦点を動かさない
+  if (document.activeElement instanceof HTMLInputElement) return
+  const button = state === 'over' ? againButton : continueButton
   button.focus({ preventScroll: true })
 }
 
@@ -197,6 +203,16 @@ function startNew(size: Size) {
 
 const restart = () => startNew(board.size)
 
+/** 長く遊んだ盤面を押しまちがいで消さないように、途中なら聞いてからやり直す。 */
+function askRestart() {
+  if (state !== 'playing' || score === 0) {
+    restart()
+    return
+  }
+  state = 'asking'
+  updatePanel()
+}
+
 /** その大きさの続きがあれば続きから、なければ新しく始める。 */
 function open(size: Size) {
   const saved = parseGame(load(gameKey(size)), size)
@@ -214,7 +230,7 @@ function chooseSize(input: HTMLInputElement) {
 
 /** 動かした結果に合う音を1つ選ぶ。 */
 function soundOf(absorbed: readonly Tile[]): SoundEvent {
-  if (state !== 'playing') return { type: state }
+  if (state === 'reached' || state === 'over') return { type: state }
   if (absorbed.length === 0) return { type: 'move' }
   return { type: 'merge', value: Math.max(...absorbed.map((tile) => tile.value)) * 2 }
 }
@@ -253,7 +269,7 @@ function move(direction: Direction) {
 }
 
 function continueGame() {
-  continued = true
+  if (state === 'reached') continued = true
   saveGame()
   // 目指す数字を作った操作で、同時に動かせなくなっていることもある
   updateState()
@@ -261,7 +277,7 @@ function continueGame() {
 }
 
 const actions = new Map<EventTarget, () => void>([
-  [restartButton, restart],
+  [restartButton, askRestart],
   [againButton, restart],
   [continueButton, continueGame],
   [soundButton, toggleSound],
