@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>タイピング</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>タイピング</h1>
+        <a href="../../index.html">ゲーム一覧</a>
+      </header>
+      <div class="status">
+        <p>得点 <b id="score">0</b></p>
+        <button id="new" type="button">やり直す</button>
+        <button id="guide" type="button" aria-pressed="true">案内 オン</button>
+        <button id="sound" type="button" aria-pressed="true">音 オン</button>
+      </div>
+      <details>
+        <summary>遊び方</summary>
+        <p>出てきた言葉を、ローマ字で打ちます。60秒で何点取れるかを競います。</p>
+        <p>かな1文字で10点です。1回もまちがえずに打ち切ると、その言葉の点が2倍になります。</p>
+        <p>「shi」と「si」のように打ち方がいくつかある字は、どれでも打てます。「案内」をオフにすると、次のキーの色が消えます。</p>
+      </details>
+      <div class="stage">
+        <div id="play">
+          <div class="clock">
+            <div id="bar"><i></i></div>
+            <p id="time"></p>
+          </div>
+          <div id="word">
+            <p id="text"></p>
+            <p id="kana"><span class="done"></span><span class="rest"></span></p>
+            <p id="romaji"><span class="done"></span><b class="next"></b><span class="rest"></span></p>
+            <p id="gain" aria-hidden="true"></p>
+          </div>
+          <p id="message" role="status"></p>
+          <div id="keyboard" role="group" aria-label="キーボード"></div>
+        </div>
+        <div id="result" class="cover" role="dialog" aria-labelledby="result-title" hidden>
+          <h2 id="result-title"></h2>
+          <p id="result-score"></p>
+          <p id="result-best"></p>
+          <dl>
+            <div><dt>打った言葉</dt><dd id="result-words"></dd></div>
+            <div><dt>速さ</dt><dd id="result-speed"></dd></div>
+            <div><dt>正確さ</dt><dd id="result-accuracy"></dd></div>
+          </dl>
+          <p id="result-weak"></p>
+          <div class="actions">
+            <button id="again" type="button">もう一度</button>
+            <button id="change" type="button" class="sub">難しさを変える</button>
+          </div>
+        </div>
+        <div id="chooser" class="cover" role="dialog" aria-labelledby="chooser-title" hidden>
+          <h2 id="chooser-title">60秒タイピング</h2>
+          <fieldset>
+            <legend>難しさ</legend>
+            <label><input type="radio" name="level" value="easy" autocomplete="off" />やさしい<small>短い言葉</small><small class="best"></small></label>
+            <label><input type="radio" name="level" value="normal" autocomplete="off" />ふつう<small>長めの言葉</small><small class="best"></small></label>
+            <label><input type="radio" name="level" value="hard" autocomplete="off" />むずかしい<small>短い文</small><small class="best"></small></label>
+          </fieldset>
+          <div class="actions">
+            <button id="start" type="button">始める</button>
+            <button id="close" type="button" class="sub">続きに戻る</button>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

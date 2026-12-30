@@ -1,0 +1,334 @@
+import { parseBest } from '../../src/best.ts'
+import { unlockSound } from '../../src/sound.ts'
+import { load, save } from '../../src/storage.ts'
+import { LIMIT_MS, createGame, isOver, nextKey, press, summarize, tick, wordOf } from './game.ts'
+import type { Game } from './game.ts'
+import { restKeys } from './romaji.ts'
+import { playSound } from './sound.ts'
+import type { Sound } from './sound.ts'
+import { LEVELS, WORDS } from './words.ts'
+import type { Level } from './words.ts'
+
+const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
+const scoreText = element('score')
+const newButton = element<HTMLButtonElement>('new')
+const guideButton = element<HTMLButtonElement>('guide')
+const soundButton = element<HTMLButtonElement>('sound')
+const play = element('play')
+const bar = play.querySelector<HTMLElement>('#bar i')!
+const timeText = element('time')
+const wordBox = element('word')
+const textText = element('text')
+const kanaText = element('kana')
+const romajiText = element('romaji')
+const gainText = element('gain')
+const messageText = element('message')
+const keyboard = element('keyboard')
+const result = element('result')
+const chooser = element('chooser')
+const closeButton = element<HTMLButtonElement>('close')
+
+const LEVEL_NAMES: Record<Level, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' }
+/** 残りの時間を描き直す間隔（ミリ秒）。 */
+const TICK_MS = 100
+/** 残りがこれより少なくなったら、色を変えて知らせる。 */
+const HURRY_MS = 10_000
+/** 打っている勢いで結果の画面のボタンを押さないように、少し待ってから出す。 */
+const RESULT_MS = 1200
+const FLASH_MS = 120
+
+const keyLabel = (key: string) => (key === '-' ? 'ー' : key.toUpperCase())
+
+// ---- 音と案内の設定 ----
+
+const SOUND_KEY = 'typing-sound'
+const GUIDE_KEY = 'typing-guide'
+let soundOn = load(SOUND_KEY) !== 'off'
+let guideOn = load(GUIDE_KEY) !== 'off'
+
+function showSettings() {
+  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
+  soundButton.setAttribute('aria-pressed', String(soundOn))
+  guideButton.textContent = guideOn ? '案内 オン' : '案内 オフ'
+  guideButton.setAttribute('aria-pressed', String(guideOn))
+}
+showSettings()
+
+soundButton.addEventListener('click', () => {
+  soundOn = !soundOn
+  showSettings()
+  if (soundOn) unlockSound()
+  save(SOUND_KEY, soundOn ? 'on' : 'off')
+})
+guideButton.addEventListener('click', () => {
+  guideOn = !guideOn
+  showSettings()
+  showNextKey()
+  save(GUIDE_KEY, guideOn ? 'on' : 'off')
+})
+
+// 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
+for (const type of ['keydown', 'pointerdown', 'pointerup']) {
+  // 音がオフの間は、スマホで流している音楽などを止めないように、何もしない
+  window.addEventListener(type, () => soundOn && unlockSound(), true)
+}
+
+const sound = (name: Sound) => soundOn && playSound(name)
+
+// ---- 記録 ----
+
+const LEVEL_KEY = 'typing-level'
+const bestKey = (level: Level) => `typing-best-${level}`
+/** 保存が禁止されているブラウザでも、開いている間は記録を残す。 */
+const bests = new Map<Level, number>()
+const bestOf = (level: Level) => Math.max(parseBest(load(bestKey(level))), bests.get(level) ?? 0)
+
+// ---- ゲーム ----
+
+let level: Level = LEVELS.find((level) => level === load(LEVEL_KEY)) ?? 'easy'
+let game: Game = createGame(WORDS[level], Math.random)
+/** 難しさを選んで始めたか。結果が出たら false に戻る。 */
+let playing = false
+/** 時間を数え始めた、または最後に数えた時刻。止まっている間は null。 */
+let countedAt: number | null = null
+let ticker = 0
+let resultTimer = 0
+
+const covered = () => !chooser.hidden || !result.hidden
+
+function count() {
+  if (countedAt === null) return
+  const now = performance.now()
+  game = tick(game, now - countedAt)
+  countedAt = now
+  showTime()
+  if (isOver(game)) finish()
+}
+
+function run() {
+  countedAt = performance.now()
+  ticker = window.setInterval(count, TICK_MS)
+  messageText.textContent = ''
+}
+
+function stop() {
+  clearInterval(ticker)
+  countedAt = null
+}
+
+/** 時間を止める。次に打ったときに、また動き出す。 */
+function pause() {
+  count()
+  if (countedAt === null) return
+  stop()
+  messageText.textContent = '止めています。続きを打つと動き出します'
+}
+
+/** 最初の1打で時間が動き出すので、落ち着いて始められる。 */
+function type(key: string) {
+  if (!playing || covered()) return
+  if (countedAt === null) run()
+  // 前に数えてから今までの間に時間が切れていたら、この1打は入れない
+  count()
+  if (!playing) return
+  const pressed = press(game, key)
+  game = pressed.game
+  flash(key, pressed.result === 'miss')
+  wordBox.classList.remove('missed')
+  if (pressed.result === 'miss') {
+    restartAnimation(wordBox, 'missed')
+    sound('miss')
+  } else if (pressed.result === 'clear') {
+    gainText.textContent = pressed.clean ? `ノーミス ＋${pressed.gained}` : `＋${pressed.gained}`
+    restartAnimation(gainText, 'pop')
+    sound(pressed.clean ? 'perfect' : 'clear')
+  } else sound('hit')
+  render()
+}
+
+function restartAnimation(target: HTMLElement, name: string) {
+  target.classList.remove(name)
+  void target.offsetWidth
+  target.classList.add(name)
+}
+
+function finish() {
+  stop()
+  playing = false
+  showNextKey()
+  const best = bestOf(level)
+  const isBest = game.score > best
+  if (isBest) {
+    bests.set(level, game.score)
+    save(bestKey(level), String(game.score))
+  }
+  messageText.textContent = 'そこまで！'
+  sound('finish')
+  resultTimer = window.setTimeout(() => showResult(best, isBest), RESULT_MS)
+}
+
+function showResult(best: number, isBest: boolean) {
+  const { perSecond, accuracy, weak } = summarize(game)
+  element('result-title').textContent = `${LEVEL_NAMES[level]}の結果`
+  element('result-score').textContent = `${game.score}点`
+  const bestText = element('result-best')
+  bestText.textContent = isBest ? '最高得点です！' : `最高得点 ${best}点`
+  bestText.classList.toggle('new', isBest)
+  element('result-words').textContent = `${game.cleared}個`
+  element('result-speed').textContent = `${perSecond}打/秒`
+  element('result-accuracy').textContent = `${accuracy}%`
+  element('result-weak').textContent =
+    weak.length > 0 ? `まちがえやすかったキー: ${weak.map(keyLabel).join('、')}` : ''
+  result.hidden = false
+  play.inert = true
+  if (isBest) sound('best')
+  if (chooser.hidden) element('again').focus({ preventScroll: true })
+  else result.inert = true
+}
+
+function begin(next: Level) {
+  stop()
+  clearTimeout(resultTimer)
+  level = next
+  save(LEVEL_KEY, level)
+  game = createGame(WORDS[level], Math.random)
+  playing = true
+  chooser.hidden = result.hidden = true
+  play.inert = result.inert = false
+  gainText.textContent = ''
+  wordBox.classList.remove('missed')
+  messageText.textContent = '打ち始めると、60秒を数えます'
+  render()
+  showTime()
+}
+
+// ---- 画面 ----
+
+function showTime() {
+  bar.style.transform = `scaleX(${game.remaining / LIMIT_MS})`
+  timeText.textContent = `${Math.ceil(game.remaining / 1000)}秒`
+  play.classList.toggle('hurry', game.remaining <= HURRY_MS)
+}
+
+function setPart(parent: HTMLElement, name: string, text: string) {
+  parent.querySelector(`.${name}`)!.textContent = text
+}
+
+function render() {
+  const { typing } = game
+  const rest = restKeys(typing)
+  scoreText.textContent = String(game.score)
+  textText.textContent = wordOf(game).text
+  setPart(kanaText, 'done', typing.kana.slice(0, typing.position))
+  setPart(kanaText, 'rest', typing.kana.slice(typing.position))
+  setPart(romajiText, 'done', typing.typed)
+  setPart(romajiText, 'next', rest[0])
+  setPart(romajiText, 'rest', rest.slice(1))
+  showNextKey()
+}
+
+const ROWS = ['qwertyuiop', 'asdfghjkl-', 'zxcvbnm']
+const keys = new Map<string, HTMLButtonElement>()
+for (const letters of ROWS) {
+  const row = document.createElement('div')
+  row.className = 'row'
+  for (const key of letters) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    // 本物のキーボードで遊ぶときに、Tabキーで1つずつ止まらないようにする
+    button.tabIndex = -1
+    button.innerHTML = `<span>${keyLabel(key)}</span>`
+    // 離すのを待たずに、触れたらすぐ打つ
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      type(key)
+    })
+    // 読み上げの機能などから押されたとき
+    button.addEventListener('click', (event) => event.detail === 0 && type(key))
+    keys.set(key, button)
+    row.append(button)
+  }
+  keyboard.append(row)
+}
+
+function showNextKey() {
+  const next = guideOn && playing ? nextKey(game) : null
+  for (const [key, button] of keys) button.classList.toggle('next', key === next)
+}
+
+/** 打ったキーを、少しの間だけ光らせる。 */
+function flash(key: string, wrong: boolean) {
+  const button = keys.get(key)
+  if (!button) return
+  const name = wrong ? 'wrong' : 'down'
+  button.classList.add(name)
+  setTimeout(() => button.classList.remove(name), FLASH_MS)
+}
+
+// ---- 難しさを選ぶ ----
+
+const option = (level: Level) => chooser.querySelector<HTMLInputElement>(`input[value="${level}"]`)!
+
+function showChooser() {
+  if (!chooser.hidden) return
+  pause()
+  for (const level of LEVELS) {
+    const best = bestOf(level)
+    option(level).parentElement!.querySelector('.best')!.textContent = best > 0 ? `最高 ${best}点` : ''
+  }
+  option(level).checked = true
+  // 途中のゲームがあるときだけ、戻れるようにする
+  closeButton.hidden = !playing
+  chooser.hidden = false
+  play.inert = result.inert = true
+  option(level).focus({ preventScroll: true })
+}
+
+function closeChooser() {
+  if (chooser.hidden || closeButton.hidden) return
+  chooser.hidden = true
+  play.inert = false
+  newButton.focus({ preventScroll: true })
+}
+
+const start = () => begin(LEVELS.find((level) => option(level).checked)!)
+
+newButton.addEventListener('click', showChooser)
+element('change').addEventListener('click', showChooser)
+element('start').addEventListener('click', start)
+closeButton.addEventListener('click', closeChooser)
+element('again').addEventListener('click', () => begin(level))
+chooser.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+  event.preventDefault()
+  start()
+})
+
+/** 日本語入力がオンのときは、文字の代わりに Process などが届くので、キーの位置から読む。 */
+function letterOf({ key, code }: KeyboardEvent): string | null {
+  if (/^[a-z-]$/i.test(key)) return key.toLowerCase()
+  if (key !== 'Process' && key !== 'Unidentified') return null
+  if (code === 'Minus') return '-'
+  return /^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : null
+}
+
+window.addEventListener('keydown', (event) => {
+  // Ctrl+R など、ブラウザの操作は妨げない
+  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
+  if (event.key === 'Escape') {
+    if (chooser.hidden) showChooser()
+    else closeChooser()
+    return
+  }
+  const letter = letterOf(event)
+  if (!letter || !playing || covered()) return
+  event.preventDefault()
+  type(letter)
+})
+
+document.addEventListener('visibilitychange', () => document.hidden && pause())
+
+render()
+showTime()
+showChooser()

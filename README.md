@@ -15,6 +15,7 @@
 | [リバーシ](https://yuiorg.github.io/lobelia/games/reversi/) | 公開中 |
 | [シューティング](https://yuiorg.github.io/lobelia/games/shooting/) | 公開中 |
 | [デッキ構築カードゲーム](https://yuiorg.github.io/lobelia/games/deck-building/) | 公開中 |
+| [タイピング](https://yuiorg.github.io/lobelia/games/typing/) | 公開中 |
 
 ## 手元で動かす
 
