@@ -1,0 +1,220 @@
+@import '../../src/base.css';
+
+html {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* 続けて押しても拡大しないようにする。2本指の拡大は残す */
+  touch-action: pinch-zoom;
+}
+
+/* 指で動かしながら別の指でボムを押すと、拡大の操作とみなされるので、遊んでいる間だけ拡大も止める */
+html.playing,
+.playing main,
+.playing main * {
+  touch-action: none;
+}
+
+main {
+  /* 画面の高さに収まる幅にする。画面の縦横比は 2:3 */
+  width: min(100% - 32px, 480px, max((100dvh - 200px) * 2 / 3, 200px));
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+
+header,
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+
+  /* 画面が細くなっても、部品は1行のまま中央にそろえる */
+  position: relative;
+  left: 50%;
+  width: max(100%, 288px);
+  transform: translateX(-50%);
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0 auto 0 0;
+  font-size: 1.25rem;
+}
+
+header a {
+  font-size: 0.875rem;
+}
+
+fieldset {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+/* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
+fieldset legend,
+fieldset input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+fieldset label {
+  position: relative;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+fieldset label:has(:checked) {
+  color: #fff;
+  font-weight: 600;
+  background: var(--accent);
+}
+
+fieldset label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+#pause {
+  /* 文字が「再開」に変わっても、幅が変わらないようにする */
+  min-width: 6em;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+#sound {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 400;
+  background: var(--surface);
+}
+
+#sound[aria-pressed='false'] {
+  color: var(--text-muted);
+}
+
+fieldset:disabled,
+button:disabled {
+  opacity: 0.45;
+}
+
+fieldset:disabled label,
+button:disabled {
+  cursor: default;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  background: #16244a;
+}
+
+/* 機体が隠れないように、遊んでいる間は矢印を消す */
+.playing canvas {
+  cursor: none;
+}
+
+.help {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* 操作の説明とボムのボタンは、使っている端末に合うほうだけを出す */
+.for-touch,
+#bomb {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .for-mouse {
+    display: none;
+  }
+
+  .for-touch,
+  #bomb {
+    display: block;
+  }
+
+  .for-touch {
+    flex: 1;
+    text-align: left;
+  }
+
+  #bomb {
+    min-width: 104px;
+    min-height: 64px;
+    border-radius: 16px;
+    font-size: 1.125rem;
+  }
+}
+
+/* 部品の置ける幅が狭いときも、難しさと一時停止を1行に収める */
+@media (max-width: 350px), (orientation: landscape) and (max-height: 500px) {
+  fieldset label {
+    padding-inline: 5px;
+    font-size: 0.8125rem;
+  }
+
+  #pause {
+    font-size: 0.8125rem;
+  }
+}
+
+/* 横向きのスマホでは、画面が小さくなりすぎないように、部品を左に置く */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    display: grid;
+    grid-template-columns: 288px calc((100dvh - 24px) * 2 / 3);
+    grid-template-rows: auto auto 1fr;
+    justify-content: center;
+    column-gap: 24px;
+    width: auto;
+  }
+
+  canvas {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+
+  .help {
+    align-self: end;
+    margin-bottom: 12px;
+  }
+}

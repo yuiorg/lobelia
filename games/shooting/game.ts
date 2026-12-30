@@ -1,0 +1,280 @@
+import { DIFFICULTIES, adjust } from './difficulty.ts'
+import type { Difficulty } from './difficulty.ts'
+import { BOSS_ENTER_SECONDS, ENEMIES, canFire, createEnemy, moveEnemy, timersFor } from './enemies.ts'
+import type { Enemy, Kind } from './enemies.ts'
+import { FIELD, STEP, isNear, isOutside, move } from './field.ts'
+import type { Moving, Point } from './field.ts'
+import { BULLET_RADIUS, bulletsOf } from './pattern.ts'
+import { MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
+import { STAGES } from './stages.ts'
+
+/** 1機ごとに使えるボムの数。 */
+export const BOMBS = 2
+/** ボムが、画面のすべての敵に与える傷。 */
+const BOMB_DAMAGE = 30
+const BOMB_SECONDS = 1.5
+/** 撃たれたあと、当たらない秒数。 */
+const REVIVE_SECONDS = 2.5
+/** 面を終えてから、次の面が始まるまでの秒数。 */
+export const CLEARED_SECONDS = 3
+/** 敵をこの数だけ倒すたびに、アイテムが落ちる。 */
+const KILLS_PER_ITEM = 10
+/** 自機とアイテムの中心がこれより近いと取れる。 */
+const CATCH_DISTANCE = 36
+/** 強さが最大のときに、強化アイテムを取ると入る得点。 */
+const FULL_POWER_SCORE = 500
+/** 全面クリアしたとき、残り1機につき足す得点。 */
+export const BONUS_PER_LIFE = 3000
+
+/** power: 弾が強くなる、bomb: ボムが1つ増える */
+export type ItemKind = 'power' | 'bomb'
+export type Item = Point & { kind: ItemKind }
+
+/** playing: 戦っている、cleared: ボスを倒し、次の面を待っている、completed: 全部の面を終えた、over: 残りがなくなった */
+export type Phase = 'playing' | 'cleared' | 'completed' | 'over'
+
+/** 音や演出を付けるきっかけ。 */
+export type GameEvent =
+  | { type: 'kill'; kind: Kind; x: number; y: number }
+  | { type: ItemKind | 'hurt' | 'bombed' | 'warning' | 'change' | 'cleared' | 'completed' | 'over'; x: number; y: number }
+
+/** 弾が多いので、作り直さずに中身を書き換える。 */
+export type Game = {
+  phase: Phase
+  difficulty: Difficulty
+  /** 何面目か。0 から数える。 */
+  stage: number
+  /** 今の phase か面に入ってからの秒数。 */
+  time: number
+  player: Point
+  /** 今の自機も含めた残りの数。 */
+  lives: number
+  bombs: number
+  /** 弾の強さ。1 から MAX_POWER まで。 */
+  power: number
+  /** 当たらない残りの秒数。 */
+  safe: number
+  /** 次の弾を撃つまでの秒数。 */
+  reload: number
+  shots: Moving[]
+  bullets: Moving[]
+  enemies: Enemy[]
+  items: Item[]
+  boss: Enemy | null
+  score: number
+  kills: number
+}
+
+export function createGame(difficulty: Difficulty, stage = 0): Game {
+  return {
+    phase: 'playing',
+    difficulty,
+    stage,
+    time: 0,
+    player: { ...START },
+    lives: DIFFICULTIES[difficulty].lives,
+    bombs: BOMBS,
+    power: 1,
+    safe: 0,
+    reload: 0,
+    shots: [],
+    bullets: [],
+    enemies: [],
+    items: [],
+    boss: null,
+    score: 0,
+    kills: 0,
+  }
+}
+
+export function placePlayer(game: Game, to: Point) {
+  if (game.phase === 'playing' || game.phase === 'cleared') game.player = clampToField(to)
+}
+
+export function movePlayer(game: Game, by: Point) {
+  placePlayer(game, { x: game.player.x + by.x, y: game.player.y + by.y })
+}
+
+/** ボムを使う。敵の弾をすべて消し、敵を傷つけ、しばらく当たらなくなる。 */
+export function useBomb(game: Game): GameEvent[] {
+  if (game.phase !== 'playing' || game.bombs === 0) return []
+  game.bombs--
+  game.bullets = []
+  game.safe = Math.max(game.safe, BOMB_SECONDS)
+  const events: GameEvent[] = [{ type: 'bombed', ...game.player }]
+  for (const enemy of game.enemies) damage(enemy, BOMB_DAMAGE)
+  removeDead(game, events)
+  return events
+}
+
+/** STEP 秒だけ進め、その間に起きたことを返す。 */
+export function step(game: Game): GameEvent[] {
+  const events: GameEvent[] = []
+  if (game.phase === 'over' || game.phase === 'completed') return events
+  game.time += STEP
+  game.safe = Math.max(game.safe - STEP, 0)
+
+  shoot(game)
+  dropItems(game, events)
+  if (game.phase === 'cleared') {
+    if (game.time >= CLEARED_SECONDS) {
+      game.phase = 'playing'
+      game.stage++
+      game.time = 0
+    }
+    return events
+  }
+
+  spawn(game, events)
+  for (const enemy of game.enemies) {
+    moveEnemy(enemy, game.player)
+    fire(game, enemy)
+  }
+  for (const bullet of game.bullets) move(bullet)
+  game.bullets = game.bullets.filter((bullet) => !isOutside(bullet, BULLET_RADIUS))
+  hitEnemies(game, events)
+  // 上から現れる前の敵は残し、下や横へ去った敵を除く
+  game.enemies = game.enemies.filter((enemy) => enemy.age < 1 || !isOutside(enemy, ENEMIES[enemy.kind].radius))
+  if (game.phase === 'playing') hitPlayer(game, events)
+  return events
+}
+
+function shoot(game: Game) {
+  for (const shot of game.shots) move(shot)
+  game.shots = game.shots.filter((shot) => !isOutside(shot, SHOT.radius))
+  if (game.phase !== 'playing') return
+  game.reload -= STEP
+  if (game.reload > 0) return
+  game.reload += SHOT_SECONDS
+  game.shots.push(...shotsFrom(game.player, game.power))
+}
+
+function dropItems(game: Game, events: GameEvent[]) {
+  game.items = game.items.filter((item) => {
+    item.y += 95 * STEP
+    if (!isNear(item, game.player, CATCH_DISTANCE)) return item.y < FIELD.height + 20
+    if (item.kind === 'bomb') game.bombs++
+    else if (game.power < MAX_POWER) game.power++
+    else game.score += FULL_POWER_SCORE
+    events.push({ type: item.kind, x: item.x, y: item.y })
+    return false
+  })
+}
+
+/** その面で敵が現れ終わる時刻。 */
+function lastSpawn(stage: number): number {
+  return Math.max(...STAGES[stage].waves.map(({ at, xs, gap }) => at + gap * (xs.length - 1)))
+}
+
+function spawn(game: Game, events: GameEvent[]) {
+  const { waves, boss } = STAGES[game.stage]
+  const before = game.time - STEP
+  for (const { at, kind, xs, gap, side } of waves) {
+    xs.forEach((x, i) => {
+      const time = at + gap * i
+      // 止まる敵は、高さを互い違いにする
+      if (before < time && time <= game.time) game.enemies.push(createEnemy(kind, x, side, 130 + (i % 2) * 60))
+    })
+  }
+  if (game.boss || game.enemies.length > 0 || game.time < lastSpawn(game.stage) + 1) return
+
+  game.boss = createEnemy('boss', FIELD.width / 2, 1, 150)
+  game.boss.hp = game.boss.maxHp = boss.hp
+  game.boss.patterns = boss.phases[0]
+  game.boss.timers = timersFor(boss.phases[0], 0.5)
+  game.enemies.push(game.boss)
+  events.push({ type: 'warning', x: FIELD.width / 2, y: 0 })
+}
+
+function fire(game: Game, enemy: Enemy) {
+  if (!canFire(enemy)) return
+  enemy.patterns.forEach((base, i) => {
+    const timer = enemy.timers[i]
+    timer.wait -= STEP
+    if (timer.wait > 0) return
+    const pattern = adjust(base, game.difficulty)
+    timer.wait += pattern.every
+    // すぐ近くからは、よけられないので撃たない
+    if (isNear(enemy, game.player, 100)) return
+    game.bullets.push(...bulletsOf(pattern, enemy, game.player, timer.turn++))
+  })
+}
+
+function damage(enemy: Enemy, amount: number) {
+  if (enemy.kind === 'boss' && enemy.age < BOSS_ENTER_SECONDS) return
+  enemy.hp -= amount
+  enemy.flash = 0.08
+}
+
+function hitEnemies(game: Game, events: GameEvent[]) {
+  game.shots = game.shots.filter((shot) => {
+    const enemy = game.enemies.find(
+      (enemy) => enemy.hp > 0 && isNear(shot, enemy, ENEMIES[enemy.kind].radius + SHOT.radius),
+    )
+    if (enemy) damage(enemy, 1)
+    return !enemy
+  })
+  removeDead(game, events)
+}
+
+function removeDead(game: Game, events: GameEvent[]) {
+  const dead = game.enemies.filter((enemy) => enemy.hp <= 0)
+  if (dead.length > 0) game.enemies = game.enemies.filter((enemy) => enemy.hp > 0)
+  for (const { kind, x, y } of dead) {
+    game.score += ENEMIES[kind].score
+    game.kills++
+    events.push({ type: 'kill', kind, x, y })
+    if (kind !== 'boss' && game.kills % KILLS_PER_ITEM === 0) {
+      // 3回に1回はボムにする
+      game.items.push({ kind: game.kills % (KILLS_PER_ITEM * 3) === 0 ? 'bomb' : 'power', x, y })
+    }
+  }
+  if (!game.boss) return
+  if (game.boss.hp <= 0) finishStage(game, events)
+  else changeBossPhase(game, game.boss, events)
+}
+
+function finishStage(game: Game, events: GameEvent[]) {
+  game.boss = null
+  game.enemies = []
+  game.bullets = []
+  game.time = 0
+  game.phase = game.stage < STAGES.length - 1 ? 'cleared' : 'completed'
+  if (game.phase === 'completed') game.score += game.lives * BONUS_PER_LIFE
+  events.push({ type: game.phase, ...game.player })
+}
+
+/** 体力を撃ち方の数で等分し、減ったら次の撃ち方に変える。 */
+function changeBossPhase(game: Game, boss: Enemy, events: GameEvent[]) {
+  const { phases } = STAGES[game.stage].boss
+  const patterns = phases[Math.min(Math.floor((1 - boss.hp / boss.maxHp) * phases.length), phases.length - 1)]
+  if (boss.patterns === patterns) return
+  boss.patterns = patterns
+  // 弾を消して間を置き、変わったことに気づけるようにする
+  boss.timers = timersFor(patterns, 1.2)
+  game.bullets = []
+  events.push({ type: 'change', x: boss.x, y: boss.y })
+}
+
+function hitPlayer(game: Game, events: GameEvent[]) {
+  if (game.safe > 0) return
+  const { player } = game
+  const isHit =
+    game.bullets.some((bullet) => isNear(bullet, player, BULLET_RADIUS + PLAYER.radius)) ||
+    // 機体どうしは、角がかすっただけでは当たらないようにする
+    game.enemies.some((enemy) => isNear(enemy, player, ENEMIES[enemy.kind].radius * 0.8 + PLAYER.radius))
+  if (!isHit) return
+
+  game.lives--
+  game.bullets = []
+  events.push({ type: 'hurt', ...player })
+  if (game.lives === 0) {
+    game.phase = 'over'
+    game.time = 0
+    events.push({ type: 'over', ...player })
+    return
+  }
+  game.power = Math.max(game.power - 1, 1)
+  game.bombs = Math.max(game.bombs, BOMBS)
+  game.safe = REVIVE_SECONDS
+}

@@ -1,0 +1,66 @@
+import { playNotes } from '../../src/sound.ts'
+import type { Note } from '../../src/sound.ts'
+import type { GameEvent } from './game.ts'
+
+/** 撃つ音はずっと鳴り続けてうるさいので、付けない。 */
+export type Sound = Exclude<GameEvent['type'], 'kill'> | 'start' | 'small' | 'large'
+
+export const SOUNDS: Record<Sound, Note[]> = {
+  start: [
+    { frequency: 392, seconds: 0.1 },
+    { frequency: 587, at: 0.09, seconds: 0.18 },
+  ],
+  // 小さい敵は続けて倒すので、短く軽い音にする
+  small: [{ frequency: 520, to: 260, seconds: 0.09, type: 'square' }],
+  large: [
+    { frequency: 392, to: 196, seconds: 0.22, type: 'square' },
+    { frequency: 294, to: 147, at: 0.05, seconds: 0.3 },
+  ],
+  power: [
+    { frequency: 659, seconds: 0.09 },
+    { frequency: 988, at: 0.08, seconds: 0.16 },
+  ],
+  bomb: [
+    { frequency: 587, seconds: 0.09 },
+    { frequency: 784, at: 0.08, seconds: 0.16 },
+  ],
+  bombed: [{ frequency: 880, to: 165, seconds: 0.5 }],
+  hurt: [{ frequency: 440, to: 147, seconds: 0.4 }],
+  warning: [
+    { frequency: 440, seconds: 0.18 },
+    { frequency: 330, at: 0.22, seconds: 0.18 },
+    { frequency: 440, at: 0.44, seconds: 0.18 },
+    { frequency: 330, at: 0.66, seconds: 0.24 },
+  ],
+  change: [{ frequency: 330, to: 494, seconds: 0.2 }],
+  over: [
+    { frequency: 392, at: 0.3, seconds: 0.2 },
+    { frequency: 330, at: 0.48, seconds: 0.2 },
+    { frequency: 220, at: 0.66, seconds: 0.5 },
+  ],
+  cleared: [
+    { frequency: 523, at: 0.3, seconds: 0.14 },
+    { frequency: 659, at: 0.42, seconds: 0.14 },
+    { frequency: 784, at: 0.54, seconds: 0.3 },
+  ],
+  completed: [
+    { frequency: 523, at: 0.3, seconds: 0.14 },
+    { frequency: 659, at: 0.42, seconds: 0.14 },
+    { frequency: 784, at: 0.54, seconds: 0.14 },
+    { frequency: 1047, at: 0.66, seconds: 0.6 },
+  ],
+}
+
+/** 起きたことに合う音。同時に何機倒しても、倒した音は1つにまとめる。 */
+export function soundsFor(events: readonly GameEvent[]): Sound[] {
+  const sounds = events.map((event): Sound => {
+    if (event.type !== 'kill') return event.type
+    return event.kind === 'scout' || event.kind === 'diver' ? 'small' : 'large'
+  })
+  return [...new Set(sounds)].filter((sound) => sound !== 'small' || !sounds.includes('large'))
+}
+
+export function playSound(sound: Sound) {
+  // 始める音は操作の直後なので、音が止まっていてもすぐ動き出す
+  playNotes(SOUNDS[sound], sound === 'start')
+}

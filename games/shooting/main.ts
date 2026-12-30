@@ -1,0 +1,322 @@
+import { parseBest } from '../../src/best.ts'
+import { unlockSound } from '../../src/sound.ts'
+import { load, save } from '../../src/storage.ts'
+import { DIFFICULTIES, bestKey } from './difficulty.ts'
+import type { Difficulty } from './difficulty.ts'
+import { draw } from './draw.ts'
+import type { Message } from './draw.ts'
+import { addEffects, advanceEffects, createEffects } from './effects.ts'
+import { BOSS_ENTER_SECONDS } from './enemies.ts'
+import { FIELD, STEP } from './field.ts'
+import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
+import type { GameEvent } from './game.ts'
+import { keyMove } from './player.ts'
+import { playSound, soundsFor } from './sound.ts'
+
+const main = document.querySelector('main')!
+const canvas = document.querySelector<HTMLCanvasElement>('#game')!
+const context = canvas.getContext('2d')!
+const choices = document.querySelector('fieldset')!
+const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
+const bombButton = document.querySelector<HTMLButtonElement>('#bomb')!
+const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
+
+const SOUND_KEY = 'shooting-sound'
+const DIFFICULTY_KEY = 'shooting-difficulty'
+
+/** ready: 始める操作を待っている、ended: ゲームオーバーか全面クリアの画面 */
+type State = 'ready' | 'playing' | 'paused' | 'ended'
+let state: State = 'ready'
+
+const saved = load(DIFFICULTY_KEY)
+let difficulty: Difficulty = saved && Object.hasOwn(DIFFICULTIES, saved) ? (saved as Difficulty) : 'normal'
+let game = createGame(difficulty)
+let best = parseBest(load(bestKey(difficulty)))
+/** 今のゲームで最高得点を更新したか。 */
+let isNewBest = false
+let effects = createEffects()
+/** 終わってからの秒数。 */
+let endedFor = 0
+/** 星が流れた秒数。 */
+let sky = 0
+/** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
+let usesTouch = window.matchMedia('(pointer: coarse)').matches
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+let soundOn = load(SOUND_KEY) !== 'off'
+
+function showSound() {
+  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
+  soundButton.setAttribute('aria-pressed', String(soundOn))
+}
+showSound()
+
+soundButton.addEventListener('click', (event) => {
+  soundOn = !soundOn
+  showSound()
+  if (soundOn) unlockSound()
+  save(SOUND_KEY, soundOn ? 'on' : 'off')
+  // マウスや指で押したあとは選択を外し、スペースキーをゲームの操作に戻す。キーで押したときは detail が 0 になる
+  if (event.detail > 0) soundButton.blur()
+})
+
+// 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
+for (const type of ['keydown', 'pointerdown', 'pointerup']) {
+  // 音がオフの間は、スマホで流している音楽などを止めないように、何もしない
+  window.addEventListener(type, () => soundOn && unlockSound(), true)
+}
+
+function setState(next: State) {
+  state = next
+  const inGame = state === 'playing' || state === 'paused'
+  choices.disabled = inGame
+  pauseButton.disabled = !inGame
+  pauseButton.textContent = state === 'paused' ? '再開' : '一時停止'
+  document.documentElement.classList.toggle('playing', state === 'playing')
+  showBomb()
+  // 使えなくした部品に焦点が残ると、キー操作が届かないブラウザがある
+  if (document.activeElement?.matches(':disabled')) (document.activeElement as HTMLElement).blur()
+}
+
+function showBomb() {
+  const text = `ボム ${game.bombs}`
+  if (bombButton.textContent !== text) bombButton.textContent = text
+  bombButton.disabled = state !== 'playing' || game.bombs === 0
+}
+
+function reset() {
+  game = createGame(difficulty)
+  effects = createEffects()
+  // 保存できないブラウザでも、開いている間の最高得点は残す
+  best = Math.max(best, parseBest(load(bestKey(difficulty))))
+  isNewBest = false
+  setState('ready')
+}
+
+/** 起きたことに、音と演出を付ける。 */
+function react(events: readonly GameEvent[]) {
+  if (events.length === 0) return
+  if (soundOn) soundsFor(events).forEach(playSound)
+  // 動きを減らす設定の人には、飛び散る演出を出さない
+  if (!reducedMotion.matches) for (const event of events) addEffects(effects, event, Math.random)
+  updateBest()
+  showBomb()
+  if (game.phase === 'over' || game.phase === 'completed') {
+    endedFor = 0
+    setState('ended')
+  }
+}
+
+function updateBest() {
+  if (game.score <= best) return
+  best = game.score
+  isNewBest = true
+  // 途中で閉じても残るように、更新するたびに保存する。別のタブで出した、より高い得点は消さない
+  const key = bestKey(difficulty)
+  if (best > parseBest(load(key))) save(key, String(best))
+}
+
+/** 終わった直後の操作で、結果の画面を飛ばさないようにする秒数。 */
+const RESULT_SECONDS = 1
+
+/** スペースキー、クリック、タップ。始める、再開する、もう一度遊ぶ。 */
+function press() {
+  if (state === 'paused') return setState('playing')
+  if (state === 'playing' || (state === 'ended' && endedFor < RESULT_SECONDS)) return
+  if (state === 'ended') reset()
+  setState('playing')
+  if (soundOn) playSound('start')
+}
+
+function bomb() {
+  if (state === 'playing') react(useBomb(game))
+}
+
+function togglePause() {
+  if (state === 'playing') setState('paused')
+  else if (state === 'paused') setState('playing')
+}
+
+function pauseIfPlaying() {
+  if (state === 'playing') setState('paused')
+}
+
+// 別の画面やタブへ移ったら、見ていない間に進まないように止める
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseIfPlaying()
+})
+window.addEventListener('blur', () => {
+  // キーを押したまま移ると keyup が届かないので、離したことにする
+  keys.clear()
+  pauseIfPlaying()
+})
+
+function choose(input: HTMLInputElement) {
+  if (input.value === difficulty) return
+  difficulty = input.value as Difficulty
+  save(DIFFICULTY_KEY, difficulty)
+  best = parseBest(load(bestKey(difficulty)))
+  reset()
+}
+const showDifficulty = () => {
+  choices.querySelector<HTMLInputElement>(`[value=${difficulty}]`)!.checked = true
+}
+showDifficulty()
+// 戻る操作で、ブラウザが前の選択を復元したときも、今の難しさに合わせる
+window.addEventListener('pageshow', showDifficulty)
+choices.addEventListener('change', (event) => choose(event.target as HTMLInputElement))
+choices.addEventListener('click', (event) => {
+  // 指やマウスで選んだ部品に焦点が残ると、矢印キーで選択が変わってしまう
+  if (event.detail > 0) (document.activeElement as HTMLElement | null)?.blur()
+})
+
+pauseButton.addEventListener('click', (event) => {
+  togglePause()
+  if (event.detail > 0) pauseButton.blur()
+})
+
+// ほかの指で機体を動かしている間は click が届かないので、触れたときに受け取る
+bombButton.addEventListener('pointerdown', bomb)
+bombButton.addEventListener('click', (event) => {
+  if (event.detail === 0) bomb()
+  else bombButton.blur()
+})
+
+/** 押している矢印キーと Shift キー。 */
+const keys = new Set<string>()
+
+window.addEventListener('keydown', (event) => {
+  // Alt+← の「戻る」など、ブラウザの操作は妨げない
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Shift') return void keys.add('Shift')
+  const { target } = event
+  // 難しさを選んでいる間は、矢印キーを選ぶ操作に使う
+  const isChoosing = target instanceof HTMLInputElement
+  if (event.key.startsWith('Arrow')) {
+    if (isChoosing) return
+    // ページが動かないようにする
+    event.preventDefault()
+    keys.add(event.key)
+  } else if (event.key === ' ') {
+    // ボタンの上では、ボタンを押す操作に任せる
+    if (target instanceof HTMLButtonElement) return
+    event.preventDefault()
+    if (event.repeat) return
+    if (state === 'playing') bomb()
+    else press()
+  } else if ((event.key === 'p' || event.key === 'P' || event.key === 'Escape') && !event.repeat) togglePause()
+})
+window.addEventListener('keyup', (event) => keys.delete(event.key))
+
+function moveByKeys() {
+  const dx = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
+  const dy = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))
+  if (dx || dy) movePlayer(game, keyMove(dx, dy, keys.has('Shift'), STEP))
+}
+
+// 画面の外へ少しはみ出しても操作が続くように、window で受け取る
+window.addEventListener('pointermove', (event) => {
+  if (event.pointerType === 'touch' || state !== 'playing') return
+  // マウスを動かしていなくても、ページを開いた直後などに届くことがある
+  if (event.movementX === 0 && event.movementY === 0) return
+  const rect = canvas.getBoundingClientRect()
+  placePlayer(game, {
+    x: ((event.clientX - rect.left) / rect.width) * FIELD.width,
+    y: ((event.clientY - rect.top) / rect.height) * FIELD.height,
+  })
+})
+canvas.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'touch' || event.button !== 0) return
+  usesTouch = false
+  if (state === 'playing') bomb()
+  else press()
+})
+
+/** 指がこの距離（画面の px）より動いたら、タップではなく移動とみなす。 */
+const TAP_DISTANCE = 10
+
+/** 機体を動かしている指。2本目以降の指は無視する。 */
+let finger: { id: number; startX: number; startY: number; x: number; y: number; tap: boolean; state: State } | null = null
+
+// 機体が指で隠れないように、画面の外の余白でも操作できるようにする
+main.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'touch' || finger || (event.target as Element).closest('a, button, fieldset')) return
+  usesTouch = true
+  const { pointerId: id, clientX: x, clientY: y } = event
+  finger = { id, startX: x, startY: y, x, y, tap: true, state }
+})
+window.addEventListener('pointermove', (event) => {
+  if (finger?.id !== event.pointerId) return
+  const { clientX: x, clientY: y } = event
+  if (Math.hypot(x - finger.startX, y - finger.startY) > TAP_DISTANCE) finger.tap = false
+  const scale = FIELD.width / canvas.clientWidth
+  if (state === 'playing') movePlayer(game, { x: (x - finger.x) * scale, y: (y - finger.y) * scale })
+  finger.x = x
+  finger.y = y
+})
+window.addEventListener('pointerup', (event) => {
+  if (finger?.id !== event.pointerId) return
+  // 指を置いている間に状態が変わったときは、離しただけで次へ進まないようにする
+  if (finger.tap && finger.state === state) press()
+  finger = null
+})
+window.addEventListener('pointercancel', (event) => {
+  if (finger?.id === event.pointerId) finger = null
+})
+
+/** 高解像度の画面でもぼやけないように、表示の大きさに合わせて描く。 */
+function resize() {
+  const scale = window.devicePixelRatio || 1
+  canvas.width = Math.round(canvas.clientWidth * scale)
+  canvas.height = Math.round(canvas.clientHeight * scale)
+}
+
+function message(): Message | null {
+  const button = usesTouch ? 'タップ' : 'スペースキーかクリック'
+  const newBest = isNewBest ? '最高得点を更新！' : undefined
+  if (state === 'ready') {
+    return { title: 'シューティング', lines: ['弾は自動で出ます', '緑の点に当たらなければ平気', `${button}でスタート`] }
+  }
+  if (state === 'paused') return { title: '一時停止中', lines: [`${button}で再開`] }
+  if (game.phase === 'over') return { title: 'ゲームオーバー', lines: [`得点 ${game.score}`, `${button}でもう一度`], good: newBest }
+  if (game.phase === 'completed') {
+    const bonus = `ボーナス ${BONUS_PER_LIFE} × 残り ${game.lives} = ${BONUS_PER_LIFE * game.lives}`
+    return { title: '全面クリア！', lines: [`得点 ${game.score}`, bonus, `${button}でもう一度`], good: newBest }
+  }
+  if (game.phase === 'cleared') return { title: `${game.stage + 1}面クリア！`, lines: ['まもなく次の面'] }
+  if (game.boss && game.boss.age < BOSS_ENTER_SECONDS) return { title: 'ボスが来る！', lines: [] }
+  return null
+}
+
+let previous = performance.now()
+/** まだ進めていない秒数。 */
+let rest = 0
+
+function frame(now: number) {
+  // 端末が重くなったときや戻ってきたときに一気に進まないよう、1回に進める時間を抑える
+  let seconds = Math.min(Math.max((now - previous) / 1000, 0), 0.05)
+  previous = now
+  // 60Hzの画面でのわずかなずれは無視し、1回の描画でちょうど1回ずつ進めて、動きをなめらかにする
+  if (Math.abs(seconds - STEP) < 0.002) seconds = STEP
+  if (state === 'playing') {
+    rest += seconds
+    while (state === 'playing' && rest >= STEP - 1e-9) {
+      rest -= STEP
+      moveByKeys()
+      react(step(game))
+    }
+  }
+  if (state === 'ended') endedFor += seconds
+  if (state !== 'paused') {
+    if (!reducedMotion.matches) sky += seconds
+    advanceEffects(effects, seconds)
+  }
+  draw(context, { game, best, effects, sky, message: message() })
+  requestAnimationFrame(frame)
+}
+
+setState('ready')
+new ResizeObserver(resize).observe(canvas)
+resize()
+requestAnimationFrame(frame)
