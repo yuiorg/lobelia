@@ -1,0 +1,265 @@
+import { unlockSound } from '../../src/sound.ts'
+import { load, save } from '../../src/storage.ts'
+import { chooseMove } from './ai.ts'
+import type { Level } from './ai.ts'
+import { createGame, play, undo } from './game.ts'
+import type { Game } from './game.ts'
+import { BLACK, CELLS, SIZE, WHITE, canPlace, count } from './rules.ts'
+import type { Color } from './rules.ts'
+import { LEVELS, describeRecord, formatMatch, formatRecord, parseMatch, parseRecord } from './saved.ts'
+import type { Match } from './saved.ts'
+import { TURN_MS, playSound } from './sound.ts'
+import type { SoundEvent } from './sound.ts'
+
+const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
+const boardElement = element('board')
+const mineText = element('mine')
+const theirsText = element('theirs')
+const messageText = element('message')
+const recordText = element('record')
+const soundButton = element<HTMLButtonElement>('sound')
+const undoButton = element<HTMLButtonElement>('undo')
+const newButton = element<HTMLButtonElement>('new')
+const panel = element('panel')
+const panelTitle = element('panel-title')
+const panelScore = element('panel-score')
+const panelRecord = element('panel-record')
+const againButton = element<HTMLButtonElement>('again')
+const chooser = element('chooser')
+
+/** 前の石が裏返り終わってから、相手が置くまでの時間（ミリ秒）。パスのときは、知らせを読めるように長くする。 */
+const REPLY_MS = 800
+const PASS_MS = 1800
+/** 最後の石が裏返ったのを見せてから、結果を知らせる。 */
+const PANEL_MS = 1000
+
+const LEVEL_NAMES: Record<Level, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' }
+
+const SOUND_KEY = 'reversi-sound'
+let soundOn = load(SOUND_KEY) !== 'off'
+
+function showSound() {
+  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
+  soundButton.setAttribute('aria-pressed', String(soundOn))
+}
+showSound()
+
+soundButton.addEventListener('click', () => {
+  soundOn = !soundOn
+  showSound()
+  if (soundOn) unlockSound()
+  save(SOUND_KEY, soundOn ? 'on' : 'off')
+})
+
+// 指では、触れたときではなく離したときに、音を鳴らしてよい操作とみなされる
+for (const type of ['keydown', 'pointerdown', 'pointerup']) {
+  // 音がオフの間は、スマホで流している音楽などを止めないように、何もしない
+  window.addEventListener(type, () => soundOn && unlockSound(), true)
+}
+
+const MATCH_KEY = 'reversi-match'
+const recordKey = (level: Level) => `reversi-record-${level}`
+
+const saved = parseMatch(load(MATCH_KEY))
+let match: Match = saved ?? { level: 'normal', color: BLACK, game: createGame() }
+
+/** 保存が禁止されているブラウザでも、開いている間は成績を残す。 */
+const records = new Map<Level, string>()
+const recordOf = (level: Level) => parseRecord(load(recordKey(level)) ?? records.get(level) ?? null)
+
+const cells = CELLS.map((cell) => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.innerHTML = '<span class="disc"></span>'
+  button.addEventListener('click', () => {
+    if (match.game.turn === match.color) put(cell)
+  })
+  button.addEventListener('focus', () => focusable(cell))
+  return button
+})
+boardElement.append(...cells)
+
+/** Tabキーで止まるマスを1つだけにし、盤面の中は矢印キーで動く。 */
+function focusable(target: number) {
+  cells.forEach((button, cell) => (button.tabIndex = cell === target ? 0 : -1))
+}
+focusable(19)
+
+const ARROWS: Partial<Record<string, [number, number]>> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+}
+
+boardElement.addEventListener('keydown', (event) => {
+  // Alt+← の「戻る」など、ブラウザの操作は妨げない
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  const arrow = ARROWS[event.key]
+  if (!arrow) return
+  event.preventDefault()
+  const cell = cells.indexOf(event.target as HTMLButtonElement)
+  const x = (cell % SIZE) + arrow[0]
+  const y = Math.floor(cell / SIZE) + arrow[1]
+  if (x >= 0 && x < SIZE && y >= 0 && y < SIZE) cells[y * SIZE + x].focus()
+})
+
+function render() {
+  const { level, color, game } = match
+  const { board, turn, moves } = game
+  const last = moves.at(-1)
+  const myTurn = turn === color
+  cells.forEach((button, cell) => {
+    const disc = board[cell]
+    const allowed = myTurn && canPlace(board, color, cell)
+    button.dataset.disc = disc === 0 ? '' : disc === BLACK ? 'black' : 'white'
+    button.classList.toggle('last', cell === last)
+    button.setAttribute('aria-disabled', String(!allowed))
+    const content = disc !== 0 ? (disc === BLACK ? '黒' : '白') : allowed ? '空き、置けます' : '空き'
+    const note = cell === last ? '、最後に置いた石' : ''
+    button.setAttribute('aria-label', `${Math.floor(cell / SIZE) + 1}行${(cell % SIZE) + 1}列 ${content}${note}`)
+  })
+  for (const [text, side] of [
+    [mineText, color],
+    [theirsText, -color as Color],
+  ] as const) {
+    text.dataset.disc = side === BLACK ? 'black' : 'white'
+    text.classList.toggle('turn', turn === side)
+    text.querySelector('b')!.textContent = String(count(board, side))
+  }
+  messageText.textContent = describeTurn(match)
+  recordText.textContent = `${LEVEL_NAMES[level]} ${describeRecord(recordOf(level))}`
+  undoButton.disabled = !turn || !chooser.hidden || !undo(game, color)
+}
+
+function describeTurn({ color, game: { turn, passed, board } }: Match): string {
+  if (!turn) return `${resultOf(color, board).title} ${count(board, color)}対${count(board, -color as Color)}`
+  if (turn === color) return passed ? '相手はパス。あなたの番です' : 'あなたの番です'
+  return passed ? 'あなたは置けないのでパスです' : '相手が考えています'
+}
+
+type Result = { title: string; field: 'wins' | 'losses' | 'draws'; sound: SoundEvent }
+
+function resultOf(color: Color, board: Game['board']): Result {
+  const difference = count(board, color) - count(board, -color as Color)
+  if (difference > 0) return { title: 'あなたの勝ち！', field: 'wins', sound: { type: 'won' } }
+  if (difference < 0) return { title: '相手の勝ち', field: 'losses', sound: { type: 'lost' } }
+  return { title: '引き分け', field: 'draws', sound: { type: 'draw' } }
+}
+
+let replyTimer = 0
+let panelTimer = 0
+
+/** 石を置き、裏返る動きと音を付ける。 */
+function put(cell: number) {
+  const before = match.game
+  const game = play(before, cell)
+  if (!game) return
+  const byPlayer = before.turn === match.color
+  const turns: number[] = []
+  cells.forEach((button, i) => {
+    const turned = before.board[i] !== 0 && before.board[i] !== game.board[i]
+    const distance = Math.max(Math.abs((i % SIZE) - (cell % SIZE)), Math.abs(Math.floor(i / SIZE) - Math.floor(cell / SIZE)))
+    if (turned) turns.push(distance)
+    button.style.setProperty('--wait', `${distance * TURN_MS}ms`)
+    button.classList.toggle('turned', turned)
+    button.classList.toggle('placed', i === cell)
+  })
+  show(game)
+  sound({ type: 'place', turns }, byPlayer)
+  if (!game.turn) finish(byPlayer)
+  else if (game.passed) sound({ type: 'pass' }, byPlayer)
+}
+
+function sound(event: SoundEvent, byPlayer: boolean) {
+  // 自分の操作の直後なら、音が止まっていてもすぐ動き出す
+  if (soundOn) playSound(event, byPlayer)
+}
+
+/** 盤面を出して保存し、相手の番なら少し待って置かせる。いつ閉じても、続きから遊べる。 */
+function show(game: Game) {
+  match = { ...match, game }
+  clearTimeout(replyTimer)
+  clearTimeout(panelTimer)
+  panel.hidden = true
+  save(MATCH_KEY, formatMatch(match))
+  render()
+  if (game.turn !== -match.color) return
+  replyTimer = window.setTimeout(reply, game.passed ? PASS_MS : REPLY_MS)
+}
+
+function reply() {
+  const { game, level } = match
+  put(chooseMove(game.board, game.turn!, level, Math.random))
+}
+
+function finish(byPlayer: boolean) {
+  const { level, color, game } = match
+  const { title, field, sound: event } = resultOf(color, game.board)
+  const record = recordOf(level)
+  record[field]++
+  records.set(level, formatRecord(record))
+  save(recordKey(level), formatRecord(record))
+  render()
+  sound(event, byPlayer)
+  panelTitle.textContent = title
+  panelScore.textContent = `${count(game.board, color)}対${count(game.board, -color as Color)}`
+  panelRecord.textContent = `${LEVEL_NAMES[level]}の相手に ${describeRecord(record)}`
+  panelTimer = window.setTimeout(() => {
+    panel.hidden = false
+    if (chooser.hidden) againButton.focus({ preventScroll: true })
+  }, PANEL_MS)
+}
+
+/** 動きを付けずに、別の局面にする。 */
+function jump(game: Game) {
+  for (const button of cells) button.classList.remove('turned', 'placed')
+  show(game)
+}
+
+const option = (value: string) => chooser.querySelector<HTMLInputElement>(`input[value="${value}"]`)!
+
+function showChooser() {
+  for (const level of LEVELS) option(level).parentElement!.querySelector('small')!.textContent = describeRecord(recordOf(level))
+  option(match.level).checked = true
+  option(match.color === BLACK ? 'black' : 'white').checked = true
+  chooser.hidden = false
+  render()
+  option(match.level).focus({ preventScroll: true })
+}
+
+function closeChooser() {
+  if (chooser.hidden) return
+  chooser.hidden = true
+  render()
+  newButton.focus({ preventScroll: true })
+}
+
+function start() {
+  match.level = LEVELS.find((level) => option(level).checked)!
+  match.color = option('black').checked ? BLACK : WHITE
+  closeChooser()
+  jump(createGame())
+}
+
+undoButton.addEventListener('click', () => {
+  const previous = undo(match.game, match.color)
+  if (previous) jump(previous)
+})
+newButton.addEventListener('click', showChooser)
+element('change').addEventListener('click', showChooser)
+element('start').addEventListener('click', start)
+element('close').addEventListener('click', closeChooser)
+againButton.addEventListener('click', () => jump(createGame()))
+element('look').addEventListener('click', () => {
+  panel.hidden = true
+  newButton.focus({ preventScroll: true })
+})
+window.addEventListener('keydown', (event) => event.key === 'Escape' && closeChooser())
+
+if (saved) show(match.game)
+else {
+  // 初めて開いたときは、強さと色を選んでもらう
+  render()
+  showChooser()
+}

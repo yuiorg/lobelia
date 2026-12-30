@@ -1,0 +1,152 @@
+import type { Page } from '@playwright/test'
+import { placeable } from '../games/reversi/rules.ts'
+import { parseMatch } from '../games/reversi/saved.ts'
+import { PHONE, expect, openGame, reload, test } from './support.ts'
+
+/** 相手が置くまでの時間と、パスのときの時間、結果が出るまでの時間。 */
+const REPLY_MS = 800
+const PASS_MS = 1800
+const PANEL_MS = 1000
+
+const cell = (page: Page, index: number) => page.locator('#board button').nth(index)
+const discs = (page: Page) =>
+  page.locator('#board button').evaluateAll((buttons) => buttons.map((button) => (button as HTMLElement).dataset.disc))
+
+/** 保存された対局。画面の石も、同じ並びになっていることを確かめる。 */
+async function current(page: Page) {
+  const match = parseMatch(await page.evaluate(() => localStorage.getItem('reversi-match')))!
+  expect(await discs(page)).toEqual(match.game.board.map((disc) => (disc === 0 ? '' : disc === 1 ? 'black' : 'white')))
+  return match
+}
+
+/** 保存した対局から始める。 */
+async function openMatch(page: Page, saved: string) {
+  await page.evaluate((saved) => localStorage.setItem('reversi-match', saved), saved)
+  await reload(page)
+}
+
+test.beforeEach(({ page }) => openGame(page, 'reversi'))
+
+test('強さと色を選んで始め、置くと裏返り、相手が置き返す', async ({ page }) => {
+  await expect(page.locator('#chooser')).toBeVisible()
+  await page.getByText('つよい').click()
+  await page.locator('#start').click()
+  await expect(page.locator('#chooser')).toBeHidden()
+  await expect(page.locator('#board [aria-disabled="false"]')).toHaveCount(4)
+  // 置けないマスを押しても、何も起きない。Playwright が、押せるようになるのを待たないように force を付ける
+  await cell(page, 0).click({ force: true })
+  await expect(page.locator('#mine b')).toHaveText('2')
+  await cell(page, 19).click()
+  await expect(page.locator('#mine b')).toHaveText('4')
+  await expect(page.locator('#theirs b')).toHaveText('1')
+  await expect(page.locator('#message')).toHaveText('相手が考えています')
+  // 相手の番には置けない
+  await expect(page.locator('#board [aria-disabled="false"]')).toHaveCount(0)
+  await cell(page, 18).click({ force: true })
+  await expect(page.locator('#mine b')).toHaveText('4')
+  await page.clock.runFor(REPLY_MS)
+  await expect(page.locator('#message')).toHaveText('あなたの番です')
+  const match = await current(page)
+  expect(match).toMatchObject({ level: 'hard', color: 1 })
+  expect(match.game.moves).toHaveLength(2)
+})
+
+test('白を選ぶと、相手が先に置く', async ({ page }) => {
+  await page.getByText('後に置く').click()
+  await page.locator('#start').click()
+  await expect(page.locator('#message')).toHaveText('相手が考えています')
+  await page.clock.runFor(REPLY_MS)
+  await expect(page.locator('#message')).toHaveText('あなたの番です')
+  await expect(page.locator('#undo')).toBeDisabled()
+  const { color, game } = await current(page)
+  expect(color).toBe(-1)
+  expect(game.moves).toHaveLength(1)
+})
+
+test('最後まで対局でき、結果と成績が出て、もう一度遊べる', async ({ page }) => {
+  await page.getByText('やさしい').click()
+  await page.locator('#start').click()
+  while ((await page.locator('.score.turn').count()) > 0) {
+    const { game } = await current(page)
+    if (game.turn === 1) await cell(page, placeable(game.board, 1).at(-1)!).click()
+    else await page.clock.runFor(PASS_MS)
+  }
+  await expect(page.locator('#panel')).toBeHidden()
+  await page.clock.runFor(PANEL_MS)
+  await expect(page.locator('#panel-title')).toHaveText(/勝ち|引き分け/)
+  const [mine, theirs] = await page.locator('.score b').allTextContents()
+  await expect(page.locator('#panel-score')).toHaveText(`${mine}対${theirs}`)
+  const record = Number(mine) > Number(theirs) ? '1勝0敗' : mine === theirs ? '0勝0敗1分け' : '0勝1敗'
+  await expect(page.locator('#panel-record')).toHaveText(`やさしいの相手に ${record}`)
+  await page.locator('#look').click()
+  await expect(page.locator('#panel')).toBeHidden()
+  await page.locator('#new').click()
+  await expect(page.locator('#levels small').first()).toHaveText(record)
+  await page.locator('#start').click()
+  await expect(page.locator('#mine b')).toHaveText('2')
+  await expect(page.locator('#record')).toHaveText(`やさしい ${record}`)
+})
+
+test('置ける場所がないと、知らせてからパスになる', async ({ page }) => {
+  await openMatch(page, 'normal black e6f6g6g7d3h6h8f8')
+  await expect(page.locator('#message')).toHaveText('あなたは置けないのでパスです')
+  await page.clock.runFor(REPLY_MS)
+  expect((await current(page)).game.moves).toHaveLength(8)
+  await page.clock.runFor(PASS_MS - REPLY_MS)
+  expect((await current(page)).game.moves).toHaveLength(9)
+})
+
+test('1手戻すと、自分が前に置く直前に戻る', async ({ page }) => {
+  await openMatch(page, 'normal black d3c3c4')
+  // 相手が考えている間に戻したら、相手は置かない
+  await page.locator('#undo').click()
+  expect((await current(page)).game.moves).toEqual([19, 18])
+  await page.clock.runFor(PASS_MS)
+  expect((await current(page)).game.moves).toEqual([19, 18])
+  await page.locator('#undo').click()
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect((await current(page)).game.moves).toEqual([])
+})
+
+test('閉じても、続きから遊べる', async ({ page }) => {
+  await openMatch(page, 'hard white d3c3')
+  await expect(page.locator('#chooser')).toBeHidden()
+  await page.clock.runFor(REPLY_MS)
+  const { game } = await current(page)
+  expect(game.moves).toHaveLength(3)
+  await reload(page)
+  expect((await current(page)).game).toEqual(game)
+  await expect(page.locator('#record')).toHaveText('つよい')
+})
+
+test('対局の途中で「新しい対局」を開いても、閉じれば続けられる', async ({ page }) => {
+  await openMatch(page, 'hard black d3c3')
+  await page.locator('#new').click()
+  await page.getByText('やさしい').click()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#chooser')).toBeHidden()
+  const match = await current(page)
+  expect(match.level).toBe('hard')
+  expect(match.game.moves).toEqual([19, 18])
+})
+
+test('キーボードだけで置ける', async ({ page }) => {
+  await page.locator('#start').focus()
+  await page.keyboard.press('Enter')
+  await cell(page, 19).focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Space')
+  expect((await current(page)).game.moves).toEqual([26])
+})
+
+test.describe('スマホ', () => {
+  test.use(PHONE)
+
+  test('指で置ける', async ({ page }) => {
+    await page.locator('#start').tap()
+    await cell(page, 19).tap()
+    await page.clock.runFor(REPLY_MS)
+    expect((await current(page)).game.moves).toHaveLength(2)
+  })
+})

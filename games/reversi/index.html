@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>リバーシ</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>リバーシ</h1>
+        <a href="../../index.html">ゲーム一覧</a>
+      </header>
+      <div class="status">
+        <p id="mine" class="score"><span class="stone"></span>あなた <b></b></p>
+        <p id="theirs" class="score"><span class="stone"></span>相手 <b></b></p>
+        <button id="sound" type="button" aria-pressed="true">音 オン</button>
+      </div>
+      <div class="controls">
+        <button id="undo" type="button">1手戻す</button>
+        <button id="new" type="button">新しい対局</button>
+      </div>
+      <details>
+        <summary>遊び方</summary>
+        <p>相手の石を自分の石で挟むと、裏返って自分の石になります。小さな点のあるマスに置けます。最後に石が多いほうの勝ちです。</p>
+        <p>置ける場所がないときは、自動でパスになります。「1手戻す」で、自分が前に置くところまで戻れます。</p>
+        <p class="mouse">キーボードでは、矢印キーで移動し、スペースキーで置きます。</p>
+      </details>
+      <div class="info">
+        <p id="message" role="status"></p>
+        <p id="record"></p>
+      </div>
+      <div class="stage">
+        <div id="board" role="group" aria-label="リバーシの盤面"></div>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-score panel-record" hidden>
+          <h2 id="panel-title"></h2>
+          <p id="panel-score"></p>
+          <p id="panel-record"></p>
+          <div class="actions">
+            <button id="again" type="button">もう一度</button>
+            <button id="change" type="button">強さを変える</button>
+            <button id="look" type="button">盤面を見る</button>
+          </div>
+        </div>
+        <div id="chooser" role="dialog" aria-labelledby="chooser-title" hidden>
+          <h2 id="chooser-title">新しい対局</h2>
+          <fieldset id="levels">
+            <legend>相手の強さ</legend>
+            <label><input type="radio" name="level" value="easy" autocomplete="off" />やさしい<small></small></label>
+            <label><input type="radio" name="level" value="normal" autocomplete="off" />ふつう<small></small></label>
+            <label><input type="radio" name="level" value="hard" autocomplete="off" />つよい<small></small></label>
+          </fieldset>
+          <fieldset id="colors">
+            <legend>あなたの石</legend>
+            <label><input type="radio" name="color" value="black" autocomplete="off" />黒<small>先に置く</small></label>
+            <label><input type="radio" name="color" value="white" autocomplete="off" />白<small>後に置く</small></label>
+          </fieldset>
+          <div class="actions">
+            <button id="start" type="button">始める</button>
+            <button id="close" type="button">閉じる</button>
+          </div>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

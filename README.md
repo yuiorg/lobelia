@@ -12,6 +12,7 @@
 | [数字合わせパズル](https://yuiorg.github.io/lobelia/games/number-puzzle/) | 公開中 |
 | [ソリティア](https://yuiorg.github.io/lobelia/games/solitaire/) | 公開中 |
 | [荷物運びパズル](https://yuiorg.github.io/lobelia/games/warehouse/) | 公開中 |
+| [リバーシ](https://yuiorg.github.io/lobelia/games/reversi/) | 公開中 |
 
 ## 手元で動かす
 

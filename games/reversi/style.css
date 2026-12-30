@@ -1,0 +1,462 @@
+@import '../../src/base.css';
+
+html {
+  /* 続けて押したときに、拡大しないようにする */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 24px, 600px);
+  /* 画面の残りの高さを、すべて盤面に使う */
+  height: 100dvh;
+  min-height: 460px;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+
+header,
+.status,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+
+header {
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+header a {
+  font-size: 0.875rem;
+}
+
+p {
+  margin: 0;
+}
+
+.status {
+  gap: 4px;
+  font-weight: 600;
+  /* 数が変わっても、数字の幅をそろえる */
+  font-variant-numeric: tabular-nums;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+}
+
+/* 今の番のほうを、枠で囲む */
+.score.turn {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.score b {
+  min-width: 2ch;
+  text-align: right;
+}
+
+.stone {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #1d2433;
+  border-radius: 50%;
+  background: #fff;
+}
+
+[data-disc='black'] .stone {
+  background: #1d2433;
+}
+
+.info {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+}
+
+#message {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#record {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+.controls button {
+  flex: 1;
+  min-height: 42px;
+}
+
+#sound {
+  margin-left: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 400;
+  background: var(--surface);
+}
+
+#sound[aria-pressed='false'] {
+  color: var(--text-muted);
+}
+
+#new,
+#change,
+#look,
+#close {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+details {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+details p {
+  margin-top: 4px;
+}
+
+/* 操作の説明は、使っている端末に合う方だけを出す */
+.touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mouse {
+    display: none;
+  }
+
+  .touch {
+    display: block;
+  }
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  /* 盤面の大きさを、ここの幅と高さから決める */
+  container-type: size;
+}
+
+#board {
+  /* 線の幅を整数にそろえるため、マスの大きさの端数を切り捨てる */
+  --cell: min(round(down, (100cqw - 10px) / 8, 1px), round(down, (100cqh - 10px) / 8, 1px), 68px);
+
+  display: grid;
+  grid-template: repeat(8, var(--cell)) / repeat(8, var(--cell));
+  padding: 4px;
+  border: 1px solid #1c5a3a;
+  border-radius: 8px;
+  background: #1c5a3a;
+}
+
+#board button {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #2f8f5b;
+  box-shadow: inset 0 0 0 0.5px #1c5a3a;
+  cursor: default;
+}
+
+#board button[aria-disabled='false'] {
+  cursor: pointer;
+}
+
+/* 置けるマスの印 */
+#board button[aria-disabled='false']::after {
+  position: absolute;
+  inset: 38%;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.6);
+  content: '';
+}
+
+@media (hover: hover) {
+  #board button[aria-disabled='false']:hover {
+    background: #3ba56c;
+  }
+}
+
+#board button:focus-visible {
+  z-index: 1;
+  outline: 3px solid #ffe08a;
+  outline-offset: -3px;
+}
+
+/* 石は、表が黒、裏が白の2枚を重ねたもの */
+.disc {
+  position: absolute;
+  inset: 9%;
+  transform-style: preserve-3d;
+}
+
+[data-disc=''] .disc {
+  display: none;
+}
+
+.disc::before,
+.disc::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  content: '';
+}
+
+.disc::before {
+  background: #1d2433;
+  box-shadow: inset 0 0 0 1.5px #4a556d;
+}
+
+.disc::after {
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #c4cede;
+  transform: rotateY(180deg);
+}
+
+[data-disc='white'] .disc {
+  transform: rotateY(180deg);
+}
+
+/* いちばん長く待つ石が裏返り終わる時間を、main.ts の REPLY_MS より短くする */
+.turned .disc {
+  transition: transform 300ms var(--wait) ease-in-out;
+}
+
+.placed .disc {
+  animation: place 160ms ease-out;
+}
+
+@keyframes place {
+  from {
+    scale: 1.25;
+    opacity: 0.3;
+  }
+}
+
+/* 最後に置いた石の印 */
+#board .last::after {
+  position: absolute;
+  inset: 41%;
+  border-radius: 50%;
+  background: #e2574c;
+  content: '';
+}
+
+/* 動きを減らす設定の人には、動かさずに結果だけを見せる */
+@media (prefers-reduced-motion: reduce) {
+  .turned .disc {
+    transition: none;
+  }
+
+  .placed .disc {
+    animation: none;
+  }
+}
+
+#panel,
+#chooser {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgb(255 255 255 / 0.88);
+}
+
+#chooser {
+  background: var(--surface);
+}
+
+/* 角の丸いところから、後ろの盤面が見えないようにする */
+.stage:has(#chooser:not([hidden])) #board {
+  visibility: hidden;
+}
+
+#panel[hidden],
+#chooser[hidden] {
+  display: none;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+#panel-score {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.actions button {
+  min-height: 44px;
+}
+
+fieldset {
+  display: flex;
+  gap: 6px;
+  width: min(100%, 360px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
+fieldset input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+fieldset label {
+  position: relative;
+  flex: 1;
+  display: grid;
+  align-content: center;
+  min-height: 56px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+fieldset label:has(:checked) {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+}
+
+fieldset label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+fieldset small {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* 横向きのスマホでは、盤面が小さくなりすぎないように、ほかの部品を左に置く */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-rows: repeat(3, auto) minmax(0, 1fr) auto;
+    column-gap: 16px;
+    width: min(100% - 24px, 900px);
+    min-height: 0;
+    padding: 8px 0;
+  }
+
+  .stage {
+    grid-area: 1 / 2 / -1 / 3;
+    /* container-type があると中身から大きさが決まらないので、広げておく */
+    align-self: stretch;
+  }
+
+  .controls {
+    flex-wrap: wrap;
+  }
+
+  details {
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  #panel,
+  #chooser {
+    gap: 4px;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+
+  fieldset label {
+    min-height: 44px;
+  }
+}
