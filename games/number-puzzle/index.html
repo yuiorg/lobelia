@@ -15,6 +15,7 @@
       </header>
       <div class="scores">
         <p id="score">得点 0</p>
+        <p id="best">最高 0</p>
         <button id="sound" type="button" aria-pressed="true">音 オン</button>
       </div>
       <div class="controls">
@@ -28,9 +29,10 @@
       </div>
       <div class="stage">
         <div id="board" role="img"></div>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-score" hidden>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-score panel-best" hidden>
           <h2 id="panel-title"></h2>
           <p id="panel-score"></p>
+          <p id="panel-best">最高得点！</p>
           <div class="actions">
             <button id="continue" type="button">続ける</button>
             <button id="again" type="button">はじめから</button>

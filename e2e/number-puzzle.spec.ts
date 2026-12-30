@@ -208,6 +208,32 @@ test('大きさを選べて、大きさごとに続きが残る', async ({ page 
   await expect(cells, 'やり直しても大きさは変わらない').toHaveCount(25)
 })
 
+test('最高得点が大きさごとに残る', async ({ page }) => {
+  const best = page.locator('#best')
+  const { keys, score } = simulate(isStuck, 4, clumsy)
+  await pressAll(page, keys)
+  await expect(best).toHaveText(`最高 ${score}`)
+  await expect(page.getByRole('dialog')).toContainText('最高得点！')
+
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#score')).toHaveText('得点 0')
+  await reload(page)
+  await expect(best, 'やり直しても、開き直しても残る').toHaveText(`最高 ${score}`)
+
+  await page.getByText('5×5').click()
+  await expect(best).toHaveText('最高 0')
+  await page.getByText('4×4').click()
+  await expect(best).toHaveText(`最高 ${score}`)
+})
+
+test('最高得点に届かずに終わったら、最高得点とは知らせない', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('number-puzzle-best-4', '99999'))
+  await pressAll(page, simulate(isStuck, 4, clumsy).keys)
+  await expect(page.getByRole('dialog')).toContainText('もう動かせません')
+  await expect(page.getByText('最高得点！')).toBeHidden()
+  await expect(page.locator('#best')).toHaveText('最高 99999')
+})
+
 test('保存が禁止されていても遊べる', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {

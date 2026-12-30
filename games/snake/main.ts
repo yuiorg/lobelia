@@ -1,4 +1,5 @@
-import { bestKey, parseBest } from './best.ts'
+import { parseBest } from '../../src/best.ts'
+import { bestKey } from './best.ts'
 import { advanceBites, crumbsOf, progressOf } from './bites.ts'
 import type { Bite } from './bites.ts'
 import { FIRST_FOOD, placeFood } from './food.ts'

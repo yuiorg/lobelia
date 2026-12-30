@@ -1,3 +1,4 @@
+import { parseBest } from '../../src/best.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
@@ -21,10 +22,12 @@ const restartButton = document.querySelector<HTMLButtonElement>('#restart')!
 const sizeChoice = document.querySelector<HTMLElement>('#size')!
 const goalText = document.querySelector<HTMLElement>('#goal')!
 const scoreText = document.querySelector<HTMLElement>('#score')!
+const bestText = document.querySelector<HTMLElement>('#best')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
 const panelScore = document.querySelector<HTMLElement>('#panel-score')!
+const panelBest = document.querySelector<HTMLElement>('#panel-best')!
 const continueButton = document.querySelector<HTMLButtonElement>('#continue')!
 const againButton = document.querySelector<HTMLButtonElement>('#again')!
 
@@ -115,8 +118,22 @@ function updateState() {
   else state = isStuck(board) ? 'over' : 'playing'
 }
 
+const bestKey = (size: Size) => `number-puzzle-best-${size}`
+/** 大きさごとの最高得点。保存が禁止されているブラウザでも、開いている間は残す。 */
+const bests: Record<Size, number> = { 3: 0, 4: 0, 5: 0 }
+
+/** 得点を画面に出し、最高得点を超えていたら更新する。 */
 function showScore() {
+  const { size } = board
+  // 別のタブで出した、より高い得点は消さない
+  bests[size] = Math.max(bests[size], parseBest(load(bestKey(size))))
+  if (score > bests[size]) {
+    bests[size] = score
+    // 途中で閉じても残るように、更新するたびに保存する
+    save(bestKey(size), String(score))
+  }
   scoreText.textContent = `得点 ${score}`
+  bestText.textContent = `最高 ${bests[size]}`
 }
 
 /** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */
@@ -137,6 +154,7 @@ function updatePanel() {
   if (panel.hidden) return
   panelTitle.textContent = state === 'reached' ? `${GOALS[board.size]}を達成！` : 'もう動かせません'
   panelScore.textContent = `得点 ${score}`
+  panelBest.hidden = score === 0 || score < bests[board.size]
   continueButton.hidden = state !== 'reached'
   // キーボードだけでも、すぐ選べるようにする
   const button = state === 'reached' ? continueButton : againButton
