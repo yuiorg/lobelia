@@ -16,13 +16,22 @@
       <div class="status">
         <p id="time">0秒</p>
         <p id="moves">0手</p>
+        <fieldset id="draw-count">
+          <legend>めくる枚数</legend>
+          <label><input type="radio" name="draw-count" value="1" autocomplete="off" checked />1枚</label>
+          <label><input type="radio" name="draw-count" value="3" autocomplete="off" />3枚</label>
+        </fieldset>
       </div>
       <div class="controls">
         <button id="undo" type="button">1手戻す</button>
+        <button id="sound" type="button" aria-pressed="true">音 オン</button>
         <button id="restart" type="button">新しく配る</button>
       </div>
+      <p id="best"></p>
       <details>
         <summary>遊び方</summary>
+        <p class="mouse">カードはドラッグで動かします。クリックすると、置ける場所へ自動で動きます。矢印キーとEnterキーでも遊べます。</p>
+        <p class="touch">カードは指で動かします。軽く押すと、置ける場所へ自動で動きます。</p>
         <p>
           下の7列では、赤と黒を交互に、数字が1つずつ小さくなるように重ねます。空いた列に置けるのはKだけです。右上の4つに、マークごとにAからKまで重ねるとクリアです。
         </p>
@@ -31,10 +40,15 @@
       </details>
       <div class="stage">
         <div id="board" role="group" aria-label="盤面"></div>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-result" hidden>
-          <h2 id="panel-title">クリア！</h2>
+        <button id="finish" type="button" hidden>残りを片付ける</button>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-result panel-best" hidden>
+          <h2 id="panel-title"></h2>
           <p id="panel-result"></p>
-          <button id="again" type="button">新しく配る</button>
+          <p id="panel-best">最短時間！</p>
+          <div class="actions">
+            <button id="continue" type="button">続ける</button>
+            <button id="again" type="button">新しく配る</button>
+          </div>
         </div>
       </div>
     </main>

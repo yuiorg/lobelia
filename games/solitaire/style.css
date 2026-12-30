@@ -49,8 +49,8 @@ p {
 }
 
 .status {
-  gap: 16px;
-  margin-bottom: 4px;
+  gap: 12px;
+  margin-bottom: 6px;
   font-weight: 600;
   /* 数が変わっても、数字の幅をそろえる */
   font-variant-numeric: tabular-nums;
@@ -72,6 +72,64 @@ button {
   cursor: pointer;
 }
 
+fieldset {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  font-weight: 400;
+}
+
+legend {
+  float: left;
+  padding: 0 4px 0 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
+fieldset input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+fieldset label {
+  position: relative;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+fieldset label:has(:checked) {
+  color: #fff;
+  font-weight: 600;
+  background: var(--accent);
+}
+
+fieldset label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#sound {
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 400;
+  background: var(--surface);
+}
+
+#sound[aria-pressed='false'] {
+  color: var(--text-muted);
+}
+
+/* 続けるボタンと並んだときは、続けるほうを目立たせる */
+#continue:not([hidden]) + #again,
 #restart {
   color: var(--accent);
   background: var(--surface);
@@ -81,6 +139,30 @@ button {
 button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* 遊び方と同じ行の右に出す */
+#best {
+  height: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 操作の説明は、使っている端末に合う方だけを出す */
+.touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .mouse {
+    display: none;
+  }
+
+  .touch {
+    display: block;
+  }
 }
 
 details {
@@ -109,6 +191,9 @@ details p {
 }
 
 #board {
+  /* 動く時間。変えるときは main.ts の MOTION_MS も見直す */
+  --motion: 160ms;
+
   position: relative;
   width: 100%;
   height: 100%;
@@ -152,6 +237,37 @@ details p {
   line-height: 1;
   background: #fff;
   cursor: grab;
+  transition: translate var(--motion) ease-out;
+}
+
+.still .card,
+.card.held {
+  transition: none;
+}
+
+/* 裏返る動き */
+.flip {
+  animation: flip var(--motion) ease-out;
+}
+
+@keyframes flip {
+  from {
+    scale: 0 1;
+  }
+}
+
+.card:focus-visible,
+#stock:focus-visible {
+  outline: 4px solid #e08a00;
+  outline-offset: -4px;
+}
+
+/* 動きを減らす設定の人には、動かさずに結果だけを見せる */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+    animation: none;
+  }
 }
 
 .card.red {
@@ -204,6 +320,16 @@ details p {
   outline-offset: 0;
 }
 
+#finish {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 250;
+  translate: -50%;
+  padding: 10px 20px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
+}
+
 #panel {
   position: absolute;
   inset: 0;
@@ -218,8 +344,21 @@ details p {
   background: rgb(255 255 255 / 0.88);
 }
 
-#panel[hidden] {
+#panel[hidden],
+#panel-best[hidden],
+button[hidden] {
   display: none;
+}
+
+#panel-best {
+  color: #b4511d;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
 }
 
 #panel h2 {
@@ -231,8 +370,8 @@ details p {
 @media (orientation: landscape) and (max-height: 500px) {
   main {
     display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    grid-template-rows: repeat(3, auto) minmax(0, 1fr);
+    grid-template-columns: 216px minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
     column-gap: 16px;
     min-height: 0;
     width: min(100% - 24px, 900px);
@@ -243,8 +382,19 @@ details p {
     grid-area: 1 / 2 / -1 / 3;
   }
 
+  .status,
   .controls {
     flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  fieldset {
+    margin-left: 0;
+  }
+
+  /* 高さが足りず、重なりが詰まっても、数字が読めるようにする */
+  .corner {
+    font-size: calc(var(--w) * 0.32);
   }
 
   details {

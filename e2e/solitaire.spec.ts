@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 import { createGame, play, tableOf } from '../games/solitaire/game.ts'
 import type { Game } from '../games/solitaire/game.ts'
-import { STOCK, TABLEAU } from '../games/solitaire/rules.ts'
+import { PILES, STOCK, TABLEAU } from '../games/solitaire/rules.ts'
 import type { Move } from '../games/solitaire/rules.ts'
+import { autoMove, finishMoves } from '../games/solitaire/auto.ts'
 import { formatGame } from '../games/solitaire/saved.ts'
 import { shuffleSolvable, solve } from '../games/solitaire/solver.ts'
 import { PHONE, centerOf, createFinger, expect, openGame, reload, seededRandom, test } from './support.ts'
@@ -45,6 +46,9 @@ async function resume(page: Page, game: Game, elapsed = 0) {
   await page.addInitScript((saved) => localStorage.setItem('solitaire-game-1', saved), formatGame({ game, elapsed }))
   await reload(page)
 }
+
+// 動きは実際の時間で進むので、動きを確かめるテストのほかでは、すぐ結果が出る設定にする
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 test.beforeEach(({ page }) => openGame(page, 'solitaire'))
 
@@ -112,7 +116,10 @@ test('最後の1枚を組札に重ねるとクリアになり、新しく配れ�
   await page.clock.runFor(5000)
   await expect(page.locator('#time'), 'クリアしたら時計が止まる').toHaveText('1分05秒')
 
+  await expect(panel).toContainText('最短時間！')
+
   await page.keyboard.press('Enter')
+  await expect(page.locator('#best')).toHaveText('最短 1分05秒')
   await expect(panel).toBeHidden()
   await expect(page.locator('#moves')).toHaveText('0手')
   await expect(page.locator('.card.down')).toHaveCount(45)
@@ -132,6 +139,127 @@ test('時計は最初の1手から進み、開き直しても続きから遊べ�
   await expect(page.locator('#time')).toHaveText('5秒')
   await page.locator('#undo').click()
   expect(await names(page)).toEqual(start)
+})
+
+test('最短より遅いクリアでは、記録を変えない。開き直しても結果が残る', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('solitaire-best-1', '60000'))
+  const game = playAll(solution.slice(0, -1))
+  await resume(page, game, 65_000)
+  await drag(page, game, solution.at(-1) as Exclude<Move, 'draw'>)
+  const panel = page.getByRole('dialog', { name: 'クリア！' })
+  await expect(panel).toContainText('時間 1分05秒')
+  await expect(page.getByText('最短時間！')).toBeHidden()
+  await expect(page.locator('#best')).toHaveText('最短 1分00秒')
+})
+
+test('カードを押すと、置ける場所へ動く。置けなければ動かない', async ({ page }) => {
+  const table = tableOf(first)
+  let moved = false
+  for (let pile = TABLEAU; pile < PILES; pile++) {
+    const move = autoMove(table, pile, table.piles[pile].length - 1)
+    await page.locator(card(table.piles[pile].at(-1)!)).click()
+    await expect(page.locator('#moves')).toHaveText(move ? '1手' : '0手')
+    if (!move) continue
+    moved = true
+    await page.locator('#undo').click()
+  }
+  expect(moved, 'この配り方では、どれかが動く').toBe(true)
+})
+
+test('キーボードだけで、めくって、選んで、動かせる', async ({ page }) => {
+  await page.locator('#stock').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#moves')).toHaveText('1手')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.card:focus')).toHaveAttribute('aria-label', /^めくった札、/)
+  await page.keyboard.press('Control+z')
+
+  const table = tableOf(first)
+  const from = Array.from({ length: 7 }, (_, i) => TABLEAU + i).find((pile) => autoMove(table, pile, pile - TABLEAU))!
+  await page.locator('#stock').focus()
+  await page.keyboard.press('ArrowDown')
+  for (let i = TABLEAU; i < from; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#moves')).toHaveText('1手')
+  await expect(page.locator(card(table.piles[from].at(-1)!))).not.toHaveAttribute('aria-label', new RegExp(`^${from - TABLEAU + 1}列目`))
+})
+
+test('めくる枚数を選べて、枚数ごとに続きが残る', async ({ page }) => {
+  await page.locator('#stock').click()
+  const one = await names(page)
+  await page.getByText('3枚').click()
+  await expect(page.locator('#moves')).toHaveText('0手')
+  await page.locator('#stock').click()
+  await expect(page.locator('[aria-label^="めくった札"]')).toHaveCount(3)
+  const three = await names(page)
+  await reload(page)
+  await expect(page.locator('[value="3"]')).toBeChecked()
+  expect(await names(page)).toEqual(three)
+  await page.getByText('1枚').click()
+  expect(await names(page)).toEqual(one)
+})
+
+test('途中で新しく配るときは、聞いてから配る', async ({ page }) => {
+  const start = await names(page)
+  await page.locator('#stock').click()
+  const before = await names(page)
+  const panel = page.getByRole('dialog', { name: '新しく配りますか？' })
+  await page.locator('#restart').click()
+  await expect(panel).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(panel).toBeHidden()
+  expect(await names(page)).toEqual(before)
+
+  await page.locator('#restart').click()
+  await panel.getByRole('button', { name: '新しく配る' }).click()
+  await expect(panel).toBeHidden()
+  await expect(page.locator('#moves')).toHaveText('0手')
+  expect(await names(page)).not.toEqual(start)
+})
+
+test('裏向きのカードがなくなったら、残りを自動で片付けられる', async ({ page }) => {
+  const count = solution.findIndex((_, i) => finishMoves(tableOf(playAll(solution.slice(0, i))), 1))
+  const game = playAll(solution.slice(0, count))
+  const button = page.getByRole('button', { name: '残りを片付ける' })
+  await expect(button).toBeHidden()
+  await resume(page, game, 1000)
+  await button.click()
+  await expect(button).toBeHidden()
+  await page.clock.runFor(300)
+  await page.locator('#undo').click()
+  const stopped = await names(page)
+  await page.clock.runFor(1000)
+  expect(await names(page), '1手戻すと、片付けるのをやめる').toEqual(stopped)
+  await button.click()
+  await page.clock.runFor(20_000)
+  await expect(page.getByRole('dialog', { name: 'クリア！' })).toBeVisible()
+})
+
+test.describe('動きのある設定', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+
+  test('めくったカードは山札から滑り、途中で続けて操作しても、正しい場所に着く', async ({ page }) => {
+    const stock = (await page.locator('#stock').boundingBox())!
+    const top = page.locator(card(tableOf(first).piles[STOCK].at(-1)!))
+    const middle = await top.evaluate((element) => {
+      const stock = document.querySelector<HTMLElement>('#stock')!
+      stock.click()
+      const slide = element.getAnimations().find((animation) => animation instanceof CSSTransition)!
+      slide.pause()
+      slide.currentTime = 60
+      const { left } = element.getBoundingClientRect()
+      slide.play()
+      return left
+    })
+    expect(middle).toBeGreaterThan(stock.x + 1)
+    for (let i = 0; i < 5; i++) await page.locator('#stock').click()
+    for (let i = 0; i < 6; i++) await page.keyboard.press('z')
+    await page.clock.runFor(1000)
+    await expect.poll(async () => (await top.boundingBox())!.x).toBeCloseTo(stock.x, 0)
+    expect(await page.locator('.flip').count()).toBe(0)
+    const order = await page.locator('.card').evaluateAll((all) => all.map((element) => Number((element as HTMLElement).style.zIndex)))
+    expect(Math.max(...order), '手前に出したままのカードがない').toBeLessThanOrEqual(52)
+  })
 })
 
 test.describe('スマホ', () => {
