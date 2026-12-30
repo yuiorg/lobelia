@@ -14,6 +14,7 @@
 | [荷物運びパズル](https://yuiorg.github.io/lobelia/games/warehouse/) | 公開中 |
 | [リバーシ](https://yuiorg.github.io/lobelia/games/reversi/) | 公開中 |
 | [シューティング](https://yuiorg.github.io/lobelia/games/shooting/) | 公開中 |
+| [デッキ構築カードゲーム](https://yuiorg.github.io/lobelia/games/deck-building/) | 公開中 |
 
 ## 手元で動かす
 
