@@ -135,3 +135,16 @@ describe('ブロック', () => {
     expect(blocks).toHaveLength(0)
   })
 })
+
+it.each(STAGES.map((stage, i) => ({ ...stage, name: `${i + 1}面` })))('$name は、ブロックを壊さずに奥へ入れる道がある', ({ rows }) => {
+  const blocks = createBlocks(rows)
+  const top = Math.min(...blocks.map((block) => block.y))
+  const bottom = Math.max(...blocks.map((block) => block.y + BLOCK.height))
+  // 縦に何段か続くすき間を、ボールがどのブロックにも触れずに真上へ通り抜けられるか
+  const depths = Array.from({ length: FIELD.width }, (_, x) => {
+    if (x < BALL.radius || x > FIELD.width - BALL.radius) return 0
+    const above = blocks.filter((b) => x + BALL.radius > b.x && x - BALL.radius < b.x + BLOCK.width)
+    return bottom - Math.max(top, ...above.map((block) => block.y + BLOCK.height))
+  })
+  expect(Math.max(...depths)).toBeGreaterThan(BLOCK.height * 4)
+})

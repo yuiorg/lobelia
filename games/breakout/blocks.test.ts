@@ -12,18 +12,16 @@ it('# の場所にだけ並べ、下の段から 10 点ずつ増やす', () => {
 })
 
 describe.each(STAGES.map((stage, i) => ({ ...stage, name: `${i + 1}面` })))('$name', ({ rows }) => {
-  it('どの段も8列で、左右対称になっている', () => {
-    for (const row of rows) {
-      expect(row).toMatch(/^[#.]{8}$/)
-      expect([...row].reverse().join('')).toBe(row)
-    }
+  it('どの段も8列になっている', () => {
+    for (const row of rows) expect(row).toMatch(/^[#.]{8}$/)
   })
 
-  it('左右の余白がそろい、重ならず、バーから離れている', () => {
+  it('画面の左右に余白があり、重ならず、バーから離れている', () => {
     const blocks = createBlocks(rows)
     const left = Math.min(...blocks.map((b) => b.x))
     const right = Math.max(...blocks.map((b) => b.x + BLOCK.width))
-    expect(left).toBeCloseTo(FIELD.width - right)
+    expect(left).toBeGreaterThanOrEqual(16)
+    expect(right).toBeLessThanOrEqual(FIELD.width - 16)
     expect(Math.max(...blocks.map((b) => b.y + BLOCK.height))).toBeLessThan(PADDLE.y - 200)
     for (const a of blocks) {
       for (const b of blocks) {

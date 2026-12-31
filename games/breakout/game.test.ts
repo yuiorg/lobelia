@@ -49,7 +49,7 @@ describe('発射', () => {
 describe('得点', () => {
   it('いちばん下の段は 10 点、いちばん上の段は 50 点', () => {
     const game = createGame()
-    expect(hitOnly(game, 39).score).toBe(10)
+    expect(hitOnly(game, game.blocks.length - 1).score).toBe(10)
     expect(hitOnly(game, 0).score).toBe(50)
   })
 })
@@ -125,7 +125,7 @@ describe('アイテム', () => {
 
   it('決まった数を壊すごとに、最後に壊したブロックから落ちる', () => {
     const hitWith = (broken: number) => {
-      const blocks = createGame().blocks.slice(0, 40 - broken)
+      const blocks = createGame().blocks.slice(0, createGame().blocks.length - broken)
       const block = blocks[blocks.length - 1]
       const ball = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -SPEED }
       return { block, game: advance({ ...createGame(), phase: 'playing', blocks, ball }, 0, 0.05) }
@@ -161,7 +161,7 @@ describe('アイテム', () => {
 
 describe('コンボ', () => {
   it('続けて壊すと、ボーナスが付く', () => {
-    const game = hitOnly({ ...createGame(), combo: 2 }, 39)
+    const game = hitOnly({ ...createGame(), combo: 2 }, createGame().blocks.length - 1)
     expect(game).toMatchObject({ combo: 3, score: 10 + 20 })
   })
 

@@ -12,7 +12,7 @@ const playing = (changes: Partial<Game>): Game => ({ ...createGame(), phase: 'pl
 const eventsOf = (game: Game) => eventsBetween(game, advance(game, 0, 0.05))
 const typesOf = (game: Game) => eventsOf(game).map(({ type }) => type)
 
-const block = createGame().blocks[39]
+const block = createGame().blocks.at(-1)!
 const hitting = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -400 }
 const falling = { x: 20, y: FIELD.height + 5, vx: 0, vy: 400 }
 const still = { x: 20, y: 400, vx: 0, vy: 0 }

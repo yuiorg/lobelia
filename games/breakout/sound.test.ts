@@ -7,10 +7,9 @@ import { STAGES } from './stages.ts'
 
 it('どの面のブロックにも音があり、上の段ほど高い', () => {
   for (const { rows } of STAGES) {
-    const pitches = rows.map((_, row) => {
-      const block = createBlocks(rows).find((block) => block.row === row)!
-      return notesFor({ type: 'break', block })[0].frequency
-    })
+    // 同じ段のブロックは同じ音なので、段ごとに1つにまとめる
+    const byRow = new Map(createBlocks(rows).map((block) => [block.row, block]))
+    const pitches = Array.from(byRow.values(), (block) => notesFor({ type: 'break', block })[0].frequency)
     expect(pitches).toEqual([...new Set(pitches)].sort((a, b) => b - a))
   }
 })
