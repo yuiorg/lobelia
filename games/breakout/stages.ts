@@ -13,8 +13,8 @@ export type Stage = { speed: number; rows: readonly string[]; walls?: readonly W
 export const STAGES: readonly Stage[] = [
   {
     speed: 380,
-    // 右の端を抜けて、ブロックの上へ
-    rows: ['#######.', '#######.', '#######.', '#######.', '#######.'],
+    // 左右のどちらかの端を抜けて、ブロックの上へ
+    rows: ['.######.', '.######.', '.######.', '.######.', '.######.'],
   },
   {
     speed: 420,
