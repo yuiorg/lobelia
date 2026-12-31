@@ -128,6 +128,21 @@ test('閉じても、面と途中の操作が残り、1手戻せる', async ({ p
   expect(await shown(page, 2)).toEqual(after(2, moves.slice(0, -1)))
 })
 
+test('面を並べ替える前の記録と途中の操作が、同じ面に残る', async ({ page }) => {
+  const number = LEVELS.findIndex(({ id }) => id === 11) + 1
+  expect(number).not.toBe(11)
+  await page.evaluate(() => {
+    localStorage.setItem('warehouse-level', '11')
+    localStorage.setItem('warehouse-moves-11', 'dl')
+    localStorage.setItem('warehouse-best-11', '39')
+  })
+  await reload(page)
+  await expect(page.locator('#level')).toHaveText(`${number}面`)
+  expect(await shown(page, number)).toEqual(after(number, ['down', 'left']))
+  await page.locator('#choose').click()
+  await expect(page.locator('#levels button').nth(number - 1)).toHaveText(`${number}★`)
+})
+
 test('面を選べて、クリアした面には印が付く', async ({ page }) => {
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowDown')

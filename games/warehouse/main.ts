@@ -90,8 +90,8 @@ let playerElement: HTMLElement
 let boxElements: HTMLElement[] = []
 
 const LEVEL_KEY = 'warehouse-level'
-const movesKey = (index: number) => `warehouse-moves-${index + 1}`
-const bestKey = (index: number) => `warehouse-best-${index + 1}`
+const movesKey = (index: number) => `warehouse-moves-${LEVELS[index].id}`
+const bestKey = (index: number) => `warehouse-best-${LEVELS[index].id}`
 
 /** 面ごとの、いちばん少ない手数。まだクリアしていなければ 0。保存が禁止されているブラウザでも、開いている間は残す。 */
 const bests = LEVELS.map(() => 0)
@@ -240,7 +240,7 @@ function finish() {
 
 function open(index: number) {
   current = index
-  save(LEVEL_KEY, String(index + 1))
+  save(LEVEL_KEY, String(LEVELS[index].id))
   start(resume(parseLevel(LEVELS[index].rows), load(movesKey(index))))
 }
 
@@ -431,5 +431,5 @@ document.addEventListener('visibilitychange', () => {
   stopRepeating()
 })
 
-const last = parseBest(load(LEVEL_KEY)) - 1
-open(last in LEVELS ? last : 0)
+const lastId = Number(load(LEVEL_KEY))
+open(Math.max(0, LEVELS.findIndex(({ id }) => id === lastId)))

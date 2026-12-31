@@ -1,10 +1,11 @@
 /**
  * すべての面。書き方は rules.ts の parseLevel にある。fewest は、クリアできるいちばん少ない手数。
  * どの面も解けることと fewest が正しいことは、levels.test.ts で自動で確かめる。
- * 記録は面の順番で保存しているので、足すときは最後に足し、順番は変えない。
+ * id は、途中の操作と記録を保存するときの名前。並べ替えても変えず、足すときは新しい番号にする。
  */
-export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
+export const LEVELS: readonly { id: number; fewest: number; rows: readonly string[] }[] = [
   {
+    id: 1,
     fewest: 3,
     rows: [
       '#######',
@@ -15,6 +16,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 2,
     fewest: 6,
     rows: [
       '######',
@@ -26,6 +28,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 3,
     fewest: 9,
     rows: [
       '#######',
@@ -37,6 +40,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 4,
     fewest: 12,
     rows: [
       ' ###',
@@ -49,6 +53,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 5,
     fewest: 16,
     rows: [
       '#######',
@@ -61,6 +66,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 6,
     fewest: 21,
     rows: [
       '#######',
@@ -72,6 +78,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 7,
     fewest: 18,
     rows: [
       '#######',
@@ -83,6 +90,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 8,
     fewest: 26,
     rows: [
       '    ###',
@@ -95,6 +103,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 9,
     fewest: 18,
     rows: [
       '####',
@@ -107,6 +116,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 10,
     fewest: 24,
     rows: [
       '####',
@@ -119,18 +129,19 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
-    fewest: 39,
+    id: 13,
+    fewest: 26,
     rows: [
-      '  ###',
-      '###@#',
-      '#. $###',
-      '#.    #',
-      '#  $  #',
-      '####  #',
-      '   ####',
+      '#######',
+      '#  ...#',
+      '#  $ .#',
+      '# $$$##',
+      '### @#',
+      '  ####',
     ],
   },
   {
+    id: 12,
     fewest: 37,
     rows: [
       '  #####',
@@ -143,17 +154,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
-    fewest: 26,
-    rows: [
-      '#######',
-      '#  ...#',
-      '#  $ .#',
-      '# $$$##',
-      '### @#',
-      '  ####',
-    ],
-  },
-  {
+    id: 14,
     fewest: 35,
     rows: [
       '####',
@@ -166,6 +167,20 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 11,
+    fewest: 39,
+    rows: [
+      '  ###',
+      '###@#',
+      '#. $###',
+      '#.    #',
+      '#  $  #',
+      '####  #',
+      '   ####',
+    ],
+  },
+  {
+    id: 15,
     fewest: 44,
     rows: [
       '#####',
@@ -178,6 +193,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 16,
     fewest: 51,
     rows: [
       '#######',
@@ -189,6 +205,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 17,
     fewest: 42,
     rows: [
       '######',
@@ -201,6 +218,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 18,
     fewest: 48,
     rows: [
       '   ####',
@@ -213,6 +231,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 19,
     fewest: 51,
     rows: [
       '#######',
@@ -225,6 +244,7 @@ export const LEVELS: readonly { fewest: number; rows: readonly string[] }[] = [
     ],
   },
   {
+    id: 20,
     fewest: 106,
     rows: [
       '#####',

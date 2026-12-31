@@ -34,3 +34,7 @@ describe.each(LEVELS.map((level, i) => ({ ...level, number: i + 1 })))('$number�
 it('同じ面が2つない', () => {
   expect(new Set(LEVELS.map(({ rows }) => rows.join('\n'))).size).toBe(LEVELS.length)
 })
+
+it('id が重なっていない', () => {
+  expect(new Set(LEVELS.map(({ id }) => id)).size).toBe(LEVELS.length)
+})
