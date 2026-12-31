@@ -1,5 +1,6 @@
 import { isRed, rankOf, shuffle, suitOf } from './cards.ts'
 import type { Card } from './cards.ts'
+import { isEasy } from './casual.ts'
 import { FOUNDATION, PILES, STOCK, TABLEAU, WASTE, apply, canPlace, deal, isCleared } from './rules.ts'
 import type { DrawCount, Move, Table } from './rules.ts'
 
@@ -122,10 +123,15 @@ function reachable({ piles }: Table, drawCount: DrawCount): { card: Card; draws:
 /** 1つの配り方で調べる場の数の上限。ふつうは何度か配り直しても、一瞬で見つかる。 */
 const LIMIT = 2000
 
-/** 最後まで解けるとわかった配り方だけを返す。 */
+/**
+ * 最後まで解けるとわかった配り方だけを返す。
+ * 3枚ずつめくると使える札が減ってずっと難しくなるので、先を読まなくてもクリアしやすい配り方に絞る。
+ */
 export function shuffleSolvable(random: () => number, drawCount: DrawCount): Card[] {
   while (true) {
     const cards = shuffle(random)
-    if (solve(deal(cards), drawCount, LIMIT)) return cards
+    const table = deal(cards)
+    if (drawCount === 3 && !isEasy(table, drawCount, random)) continue
+    if (solve(table, drawCount, LIMIT)) return cards
   }
 }
