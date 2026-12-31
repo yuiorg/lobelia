@@ -8,23 +8,33 @@ export const ITEM = { width: 40, height: 20, speed: 160 } as const
 /** wide: バーが伸びる、multi: ボールが増える、pierce: ブロックを突き抜ける、slow: ボールが遅くなる、life: 残りのボールが1つ増える */
 export type ItemKind = 'wide' | 'multi' | 'pierce' | 'slow' | 'life'
 
-/** 面の並びで、そのアイテムが出るブロックを表す文字。 */
-export const ITEM_LETTERS: Readonly<Record<string, ItemKind>> = {
-  W: 'wide',
-  M: 'multi',
-  P: 'pierce',
-  S: 'slow',
-  L: 'life',
+const KINDS: readonly ItemKind[] = ['wide', 'multi', 'pierce', 'slow', 'life']
+
+/**
+ * 次に出るアイテムを、袋から1つ取り出す。袋が空なら、全種類を1つずつ入れて混ぜる。
+ * こうすると、順番は毎回違っても、同じものばかりには偏らない。random は 0 以上 1 未満を返す。
+ */
+export function drawKind(bag: readonly ItemKind[], random: () => number): { kind: ItemKind; bag: readonly ItemKind[] } {
+  const [kind, ...rest] = bag.length > 0 ? bag : shuffle(KINDS, random)
+  return { kind, bag: rest }
+}
+
+function shuffle<T>(values: readonly T[], random: () => number): T[] {
+  const result = [...values]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
 }
 
 /** 落ちてくる物。x と y は左上。 */
 export type Falling = { x: number; y: number }
 export type Item = Falling & { kind: ItemKind }
 
-/** 壊したブロックの中央から落とす。アイテムの入っていないブロックなら null。 */
-export function itemFrom(block: Block): Item | null {
-  if (!block.item) return null
-  return { x: block.x + (BLOCK.width - ITEM.width) / 2, y: block.y, kind: block.item }
+/** 壊したブロックの中央から落とす。 */
+export function itemFrom(block: Block, kind: ItemKind): Item {
+  return { x: block.x + (BLOCK.width - ITEM.width) / 2, y: block.y, kind }
 }
 
 /** アイテムや敵の弾を落とす。バーで取ったものは caught に入れる。画面の下へ出たものは、どちらにも入れない。 */

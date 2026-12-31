@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { seededRandom } from '../../src/random.ts'
 import { ballOnPaddle } from './ball.ts'
 import { BLOCK, createBlocks } from './blocks.ts'
 import { comboBonus } from './combo.ts'
@@ -126,20 +127,22 @@ describe('アイテム', () => {
     return game
   }
 
-  it('アイテムの入ったブロックを壊すと、そのアイテムが落ちる。ほかのブロックからは落ちない', () => {
-    const { blocks } = createGame()
-    const index = blocks.findIndex((block) => block.item === 'multi')
-    const { items } = hitOnly(createGame(), index)
-    expect(items).toHaveLength(1)
-    expect(items[0].kind).toBe('multi')
-    expect(items[0].x + ITEM.width / 2).toBeCloseTo(blocks[index].x + BLOCK.width / 2)
-    expect(hitOnly(createGame(), 0).items).toEqual([])
+  it('? のブロックを壊すと、袋の先頭のアイテムが落ちる。ほかのブロックからは落ちない', () => {
+    const start: Game = { ...createGame(), bag: ['slow', 'multi'] }
+    const index = start.blocks.findIndex((block) => block.hasItem)
+    const { items, bag } = hitOnly(start, index)
+    expect(items).toMatchObject([{ kind: 'slow' }])
+    expect(items[0].x + ITEM.width / 2).toBeCloseTo(start.blocks[index].x + BLOCK.width / 2)
+    expect(bag).toEqual(['multi'])
+    expect(hitOnly(start, 0)).toMatchObject({ items: [], bag: start.bag })
   })
 
-  it('どの面にもアイテムがあり、5種類すべてがどこかの面に出る', () => {
-    const kinds = STAGES.map(({ rows }) => createBlocks(rows).flatMap((block) => block.item ?? []))
-    for (const items of kinds) expect(items.length).toBeGreaterThanOrEqual(3)
-    expect(new Set(kinds.flat()).size).toBe(5)
+  it('アイテムの順番は、次の面へ引き継ぐ', () => {
+    expect(press({ ...createGame(), phase: 'cleared', bag: ['life', 'wide'] }, 0).bag).toEqual(['life', 'wide'])
+  })
+
+  it('どの面にも、アイテムの出るブロックがある', () => {
+    for (const { rows } of STAGES) expect(createBlocks(rows).filter((block) => block.hasItem).length).toBeGreaterThanOrEqual(3)
   })
 
   it('ボールが増えるアイテムは、2つ足す。上限より多くはならない', () => {
@@ -255,6 +258,7 @@ describe('敵', () => {
 
 // 動く壁や敵があっても、ボールが挟まったり、同じ所を回り続けたりしないことを確かめる
 it.each([0.1, 0.25, 0.4, 0.6, -0.3, -0.5])('角度 %s で発射しても、全部の面を最後まで消せる', (angle) => {
+  const random = seededRandom()
   let game = createGame()
   for (let stage = 0; stage < STAGES.length; stage++) {
     game = press(game, angle)
@@ -263,7 +267,7 @@ it.each([0.1, 0.25, 0.4, 0.6, -0.3, -0.5])('角度 %s で発射しても、全�
       // 落ちてくるボールのうち、いちばん下のものを追う
       const target = game.balls.toSorted((a, b) => Number(b.vy > 0) - Number(a.vy > 0) || b.y - a.y)[0]
       const aim = target.x + Math.sin(frame / 50) * (game.paddle.width * 0.4)
-      game = advance(placePaddle(game, centerPaddle(game.paddle, aim)), 0, 1 / 60)
+      game = advance(placePaddle(game, centerPaddle(game.paddle, aim)), 0, 1 / 60, random)
       for (const ball of game.balls) {
         expect(Math.hypot(ball.vx, ball.vy)).toBeCloseTo(speed)
         expect(Math.abs(ball.vy)).toBeGreaterThan(1)

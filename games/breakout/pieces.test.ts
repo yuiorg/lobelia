@@ -3,7 +3,7 @@ import { BLOCK } from './blocks.ts'
 import type { Block } from './blocks.ts'
 import { PIECE_SECONDS, breakBlock, movePieces } from './pieces.ts'
 
-const block: Block = { x: 100, y: 200, row: 2, score: 10, item: null }
+const block: Block = { x: 100, y: 200, row: 2, score: 10, hasItem: false }
 const pieces = breakBlock(block, () => 0.5)
 
 describe('かけら', () => {

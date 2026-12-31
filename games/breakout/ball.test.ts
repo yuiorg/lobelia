@@ -87,7 +87,7 @@ describe('3つに分ける', () => {
 })
 
 it('突き抜けるボールは、向きを変えずに並んだブロックを続けて壊す', () => {
-  const column = [0, 1, 2].map((row): Block => ({ x: 200, y: 200 + row * 28, row, score: 10, item: null }))
+  const column = [0, 1, 2].map((row): Block => ({ x: 200, y: 200 + row * 28, row, score: 10, hasItem: false }))
   const ball = { x: 220, y: 300, vx: 0, vy: -SPEED }
   const result = moveAll(ball, paddle, column, 0.4, { pierce: true })
   expect(result.blocks).toEqual([])
@@ -109,7 +109,7 @@ it('長く動かしても、壁の外へ出ず、速さも変わらない', () =
 })
 
 describe('ブロック', () => {
-  const block: Block = { x: 200, y: 200, row: 0, score: 10, item: null }
+  const block: Block = { x: 200, y: 200, row: 0, score: 10, hasItem: false }
   const middleX = block.x + BLOCK.width / 2
   const middleY = block.y + BLOCK.height / 2
   const v = SPEED
@@ -136,7 +136,7 @@ describe('ブロック', () => {
   })
 
   it('隣り合う2つの境目に当たっても、1つだけ消えて下へ戻る', () => {
-    const pair: Block[] = [block, { x: block.x + BLOCK.width + 8, y: block.y, row: 0, score: 10, item: null }]
+    const pair: Block[] = [block, { x: block.x + BLOCK.width + 8, y: block.y, row: 0, score: 10, hasItem: false }]
     const x = block.x + BLOCK.width + 3
     const result = moveAll({ x, y: block.y + BLOCK.height + 15, vx: 0, vy: -v }, paddle, pair, 0.04)
     expect(result.blocks).toEqual([pair[1]])

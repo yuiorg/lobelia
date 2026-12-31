@@ -6,7 +6,7 @@ import { comboBonus } from './combo.ts'
 import { ENEMY, ENEMY_WAIT, SHOT, createEnemy, moveEnemy } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
 import type { GameEvent } from './events.ts'
-import { dropItems, itemFrom } from './item.ts'
+import { dropItems, drawKind, itemFrom } from './item.ts'
 import type { Falling, Item, ItemKind } from './item.ts'
 import { FIELD, PADDLE, movePaddle, resizePaddle } from './paddle.ts'
 import type { Direction, Paddle } from './paddle.ts'
@@ -59,6 +59,8 @@ export type Game = {
   blocks: readonly Block[]
   /** 落ちてくる途中のアイテム。 */
   items: readonly Item[]
+  /** このあと出るアイテムの順番。空になったら混ぜ直す。 */
+  bag: readonly ItemKind[]
   walls: readonly Wall[]
   /** 今出ている敵。 */
   enemy: Enemy | null
@@ -76,14 +78,15 @@ export type Game = {
 }
 
 export function createGame(paddle: Paddle = { x: (FIELD.width - PADDLE.width) / 2, width: PADDLE.width }): Game {
-  return startStage({ paddle, score: 0, lives: LIVES }, 0)
+  return startStage({ paddle, score: 0, lives: LIVES, bag: [] }, 0)
 }
 
-/** 得点と残りのボールを引き継いで、その面を始める。 */
-function startStage({ paddle, score, lives }: Pick<Game, 'paddle' | 'score' | 'lives'>, stage: number): Game {
+/** 得点、残りのボール、アイテムの順番を引き継いで、その面を始める。 */
+function startStage({ paddle, score, lives, bag }: Pick<Game, 'paddle' | 'score' | 'lives' | 'bag'>, stage: number): Game {
   const { rows, walls = [], enemies = 0 } = STAGES[stage]
   const blocks = createBlocks(rows)
-  return waitForLaunch({ stage, paddle, blocks, walls, enemy: null, enemiesLeft: enemies, enemyWait: ENEMY_WAIT, score, lives })
+  const enemy = { enemy: null, enemiesLeft: enemies, enemyWait: ENEMY_WAIT }
+  return waitForLaunch({ stage, paddle, blocks, walls, ...enemy, score, lives, bag })
 }
 
 const NO_EFFECTS = { wideSeconds: 0, narrowSeconds: 0, pierceSeconds: 0, slowSeconds: 0, items: [], shots: [] } as const
@@ -117,7 +120,8 @@ export function placePaddle(game: Game, paddle: Paddle): Game {
   return { ...game, paddle, balls: game.phase === 'ready' ? [readyBall(paddle)] : game.balls }
 }
 
-export function advance(current: Game, direction: Direction, seconds: number): Game {
+/** random は、出るアイテムを決める乱数。0 以上 1 未満を返す。 */
+export function advance(current: Game, direction: Direction, seconds: number, random: () => number = Math.random): Game {
   const game = placePaddle(current, movePaddle(current.paddle, direction, seconds))
   if (game.phase !== 'playing') return { ...game, events: [] }
   const events: GameEvent[] = []
@@ -171,8 +175,13 @@ export function advance(current: Game, direction: Direction, seconds: number): G
     ;({ blocks, enemy } = moved)
     if (!isLost(moved.ball)) balls.push({ ...moved.ball, combo })
   }
-  const broken = game.blocks.filter((block) => !blocks.includes(block))
-  const dropped = broken.map(itemFrom).filter((item) => item !== null)
+  let { bag } = game
+  const dropped: Item[] = []
+  for (const block of game.blocks.filter((block) => block.hasItem && !blocks.includes(block))) {
+    const drawn = drawKind(bag, random)
+    dropped.push(itemFrom(block, drawn.kind))
+    ;({ bag } = drawn)
+  }
 
   const next: Game = {
     ...game,
@@ -184,6 +193,7 @@ export function advance(current: Game, direction: Direction, seconds: number): G
     balls,
     blocks,
     items: [...items, ...dropped],
+    bag,
     walls,
     enemy,
     enemiesLeft,

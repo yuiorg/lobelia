@@ -11,26 +11,33 @@
     <main>
       <header>
         <h1>ブロック崩し</h1>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
+        <button id="sound" type="button" aria-pressed="true" aria-label="音 オン">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-linejoin="round" />
+            <path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+            <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
+          </svg>
+        </button>
         <nav>
           <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
           <a href="../../index.html">ゲーム一覧</a>
         </nav>
       </header>
-      <canvas id="game" aria-label="ブロック崩しの画面"></canvas>
+      <canvas id="game" role="img" aria-label="ブロック崩しの画面"></canvas>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>ボールをバーで跳ね返し、ブロックをすべて壊すとクリアです。</p>
-      <p class="for-mouse">バーは、マウスか左右の矢印キーで動かします。ボールは、クリックかスペースキーで発射します。</p>
-      <p class="for-touch">バーは、指を左右にすべらせて動かします。ボールは、タップで発射します。</p>
-      <p>絵の付いたブロックを壊すと、アイテムが落ちてきます。バーで受け取ると使えます。</p>
       <ul class="items">
-        <li><canvas data-item="wide" width="120" height="60"></canvas>バーが伸びる</li>
-        <li><canvas data-item="multi" width="120" height="60"></canvas>ボールが2つ増える</li>
-        <li><canvas data-item="pierce" width="120" height="60"></canvas>ボールがブロックを突き抜ける</li>
-        <li><canvas data-item="slow" width="120" height="60"></canvas>ボールがゆっくりになる</li>
-        <li><canvas data-item="life" width="120" height="60"></canvas>残りのボールが1つ増える</li>
+        <li class="for-mouse"><canvas data-icon="move" width="147" height="84"></canvas>マウスか ← → キーで、バーを動かす</li>
+        <li class="for-mouse"><canvas data-icon="click" width="147" height="84"></canvas>クリックかスペースキーで、発射する</li>
+        <li class="for-touch"><canvas data-icon="drag" width="147" height="84"></canvas>指をすべらせて、バーを動かす</li>
+        <li class="for-touch"><canvas data-icon="tap" width="147" height="84"></canvas>タップで、発射する</li>
+        <li><canvas data-icon="mystery" width="147" height="84"></canvas>アイテムが落ちる。バーで取る</li>
+        <li><canvas data-icon="wide" width="147" height="84"></canvas>バーが伸びる</li>
+        <li><canvas data-icon="multi" width="147" height="84"></canvas>ボールが2つ増える</li>
+        <li><canvas data-icon="pierce" width="147" height="84"></canvas>ブロックを突き抜ける</li>
+        <li><canvas data-icon="slow" width="147" height="84"></canvas>ボールがゆっくりになる</li>
+        <li><canvas data-icon="life" width="147" height="84"></canvas>残りのボールが1つ増える</li>
       </ul>
       <form method="dialog"><button>閉じる</button></form>
     </dialog>

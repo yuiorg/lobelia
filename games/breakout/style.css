@@ -48,6 +48,26 @@ button {
   cursor: pointer;
 }
 
+#sound {
+  align-self: center;
+  padding: 4px 12px;
+  line-height: 0;
+}
+
+#sound svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+#sound[aria-pressed='true'] .off,
+#sound[aria-pressed='false'] .on {
+  display: none;
+}
+
 button[aria-pressed='false'] {
   color: var(--text-muted);
 }
@@ -61,17 +81,17 @@ canvas {
   background: var(--surface);
 }
 
-.for-touch {
+.items .for-touch {
   display: none;
 }
 
 @media (pointer: coarse) {
-  .for-mouse {
+  .items .for-mouse {
     display: none;
   }
 
-  .for-touch {
-    display: block;
+  .items .for-touch {
+    display: flex;
   }
 }
 
@@ -114,8 +134,8 @@ canvas {
 
 .items canvas {
   flex: none;
-  width: 40px;
-  aspect-ratio: 2 / 1;
+  width: 49px;
+  aspect-ratio: 7 / 4;
   border: 0;
   border-radius: 0;
   background: none;

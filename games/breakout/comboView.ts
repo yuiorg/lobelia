@@ -2,15 +2,16 @@ import { BALL } from './ball.ts'
 import { burst, confetti, isMilestone, moveSparks, tierOf, totalBonus } from './combo.ts'
 import type { Spark, Tier } from './combo.ts'
 import type { GameBall } from './game.ts'
+import { drawIcon } from './icons.ts'
 import { FIELD } from './paddle.ts'
 
-/** 数字の下に出すほめ言葉と、大きさ。段階 4 の色は虹色に変わり続ける。 */
-const STYLES: Record<Tier, { color: string; size: number; praise: string }> = {
-  0: { color: '#2f6fc4', size: 0, praise: '' },
-  1: { color: '#2f6fc4', size: 56, praise: '' },
-  2: { color: '#d9691b', size: 72, praise: 'いいね！' },
-  3: { color: '#d6337f', size: 90, praise: 'すごい！' },
-  4: { color: '', size: 108, praise: '神わざ！' },
+/** 数字の大きさと、下に並べる炎の数。段階 4 の色は虹色に変わり続ける。 */
+const STYLES: Record<Tier, { color: string; size: number; flames: number }> = {
+  0: { color: '#2f6fc4', size: 0, flames: 0 },
+  1: { color: '#2f6fc4', size: 56, flames: 0 },
+  2: { color: '#d9691b', size: 72, flames: 1 },
+  3: { color: '#d6337f', size: 90, flames: 2 },
+  4: { color: '', size: 108, flames: 3 },
 }
 
 /** 数字を出す場所。ブロック、動く壁、敵のどれとも重ならない、下の空いた所にする。 */
@@ -22,7 +23,7 @@ const TRAIL_SECONDS = 0.24
 
 type Ring = { x: number; y: number; life: number; tier: Tier }
 
-/** コンボの演出。数字、火花、輪、ボールの尾、画面のゆれを持つ。reduced が true を返す間は、文字だけを動かさずに出す。 */
+/** コンボの演出。数字、火花、輪、ボールの尾、画面のゆれを持つ。reduced が true を返す間は、数字だけを動かさずに出す。 */
 export function createComboView(font: string, reduced: () => boolean, random: () => number = Math.random) {
   let combo = 0
   /** 増えた瞬間に 1 になり、すぐ 0 へ戻る。数字を弾ませるのに使う。 */
@@ -53,8 +54,7 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
       if (isMilestone(combo)) sparks.push(...confetti(random))
     },
 
-
-    /** 面が終わったか、ボールを落とした。画面の中央に出る文と重ならないように、数字をすぐに消す。 */
+    /** 面が終わったか、ボールを落とした。画面の中央に出る絵と重ならないように、数字をすぐに消す。 */
     clear() {
       combo = 0
       result = 0
@@ -89,7 +89,7 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
     drawBack(context: CanvasRenderingContext2D) {
       const tier = tierOf(combo)
       if (tier > 0) {
-        const { size, praise } = STYLES[tier]
+        const { size, flames } = STYLES[tier]
         const scale = 1 + pop * pop * 0.35
         context.save()
         // ボールが見えにくくならないように、ふだんは薄くし、増えた瞬間だけ濃くする
@@ -100,16 +100,13 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
         context.fillStyle = colorOf(tier)
         context.textAlign = 'center'
         context.font = `800 ${size}px ${font}`
-        const number = String(combo)
-        const half = context.measureText(number).width / 2
-        context.fillText(number, -28, 0)
-        context.textAlign = 'left'
-        context.font = `700 22px ${font}`
-        context.fillText('コンボ', half - 22, 0)
-        context.textAlign = 'center'
-        context.font = `700 24px ${font}`
-        const below = result > 0 ? `ボーナス合計 +${totalBonus(combo)}` : praise
-        if (below) context.fillText(below, 0, 36)
+        context.fillText(`×${combo}`, 0, 0)
+        if (result > 0) {
+          context.font = `700 28px ${font}`
+          context.fillText(`+${totalBonus(combo)}`, 0, 38)
+        } else {
+          for (let i = 0; i < flames; i++) drawIcon(context, 'flame', (i - (flames - 1) / 2) * 30, 28, colorOf(tier), 1.2)
+        }
         context.restore()
       }
 

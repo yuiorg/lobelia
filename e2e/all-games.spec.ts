@@ -23,13 +23,13 @@ for (const game of games) {
     await page.goto(`games/${game}/index.html`)
     const button = page.locator('#sound')
     test.skip((await button.count()) === 0, '音のボタンがない')
-    await expect(button).toHaveText('音 オン')
+    await expect(button).toHaveAccessibleName('音 オン')
     await button.click()
-    await expect(button).toHaveText('音 オフ')
+    await expect(button).toHaveAccessibleName('音 オフ')
     await page.reload()
-    await expect(button).toHaveText('音 オフ')
+    await expect(button).toHaveAccessibleName('音 オフ')
     await button.click()
-    await expect(button).toHaveText('音 オン')
+    await expect(button).toHaveAccessibleName('音 オン')
   })
 }
 

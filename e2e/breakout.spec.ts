@@ -15,6 +15,11 @@ async function ballY(page: Page): Promise<number> {
 const START_X = (FIELD.width - PADDLE.width) / 2
 const READY_Y = PADDLE.y - BALL.radius
 
+/** 今の状態。画面には絵で出し、同じことを読み上げ用の文にも入れてある。 */
+async function state(page: Page): Promise<string> {
+  return (await page.locator('#game').getAttribute('aria-label'))!
+}
+
 test.beforeEach(({ page }) => openGame(page, 'breakout'))
 
 test('矢印キーとマウスでバーが動く', async ({ page }) => {
@@ -36,17 +41,18 @@ test('矢印キーとマウスでバーが動く', async ({ page }) => {
 })
 
 test('スペースキーで発射し、ブロックを壊すと得点が入り、最高得点が残る', async ({ page }) => {
-  expect(await drawnTexts(page)).toContain('クリックかスペースキーで発射')
+  expect(await state(page)).toContain('発射待ち')
   expect(await ballY(page)).toBe(READY_Y)
   const blocks = (await drawn(page, 'roundRect')).length
 
   await page.keyboard.press('Space')
   await page.clock.runFor(1500)
   expect((await drawn(page, 'roundRect')).length).toBeLessThan(blocks)
-  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 10', '最高 10']))
+  expect(await state(page)).toContain('得点 10、最高 10、')
+  expect(await drawnTexts(page)).toContain('10')
 
   await reload(page)
-  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '最高 10']))
+  expect(await state(page)).toContain('得点 0、最高 10、')
 })
 
 test('ボールを3回落とすとゲームオーバーになり、もう一度遊べる', async ({ page }) => {
@@ -55,13 +61,13 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
   for (const rest of ['残り 2', '残り 1', '残り 0']) {
     await page.clock.runFor(1000)
     await page.keyboard.press('Space')
-    await expect.poll(async () => (await page.clock.runFor(500), drawnTexts(page)), { intervals: [0] }).toContain(rest)
+    await expect.poll(async () => (await page.clock.runFor(500), state(page)), { intervals: [0] }).toContain(rest)
   }
-  expect(await drawnTexts(page)).toContain('ゲームオーバー')
+  expect(await state(page)).toContain('ゲームオーバー')
 
   await page.keyboard.press('Space')
   await page.clock.runFor(50)
-  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'クリックかスペースキーで発射']))
+  expect(await state(page)).toMatch(/発射待ち.*得点 0、.*残り 3$/)
 })
 
 test('遊び方を開いている間は止まり、キーを押してもゲームは進まない', async ({ page }) => {
@@ -72,15 +78,15 @@ test('遊び方を開いている間は止まり、キーを押してもゲー�
   await page.locator('#help h2').click()
   await page.keyboard.press('Space')
   await page.clock.runFor(100)
-  expect(await drawnTexts(page)).toContain('一時停止中')
+  expect(await state(page)).toContain('一時停止中')
   await expect(page.locator('#help')).toBeVisible()
 
   await page.keyboard.press('Escape')
   await page.clock.runFor(100)
-  expect(await drawnTexts(page), '閉じても、操作するまでは止まっている').toContain('一時停止中')
+  expect(await state(page), '閉じても、操作するまでは止まっている').toContain('一時停止中')
   await page.keyboard.press('Space')
   await page.clock.runFor(100)
-  expect(await drawnTexts(page)).not.toContain('一時停止中')
+  expect(await state(page)).not.toContain('一時停止中')
 })
 
 test('別のタブへ移ると止まり、クリックで再開する', async ({ page }) => {
@@ -91,11 +97,11 @@ test('別のタブへ移ると止まり、クリックで再開する', async ({
   const stopped = await ballY(page)
   await page.clock.runFor(1000)
   expect(await ballY(page)).toBe(stopped)
-  expect(await drawnTexts(page)).toContain('一時停止中')
+  expect(await state(page)).toContain('一時停止中')
 
   await page.locator('#game').click()
   await page.clock.runFor(100)
-  expect(await drawnTexts(page)).not.toContain('一時停止中')
+  expect(await state(page)).not.toContain('一時停止中')
   expect(await ballY(page)).not.toBe(stopped)
 })
 

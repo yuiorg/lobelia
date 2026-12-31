@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM, dropItems } from './item.ts'
+import { ITEM, drawKind, dropItems } from './item.ts'
+import type { ItemKind } from './item.ts'
+import { seededRandom } from '../../src/random.ts'
 import { FIELD, PADDLE } from './paddle.ts'
 
 const paddle = { x: 200, width: PADDLE.width }
@@ -31,4 +33,21 @@ describe('dropItems', () => {
   it('画面の下へ出ると消える', () => {
     expect(dropItems([{ x: 50, y: FIELD.height - 1, kind }], paddle, 0.05)).toEqual({ items: [], caught: [] })
   })
+})
+
+it('全種類が1つずつ出てから、混ぜ直す。順番は毎回同じではない', () => {
+  const random = seededRandom()
+  const rounds: string[] = []
+  let bag: readonly ItemKind[] = []
+  for (let round = 0; round < 10; round++) {
+    const kinds: ItemKind[] = []
+    for (let i = 0; i < 5; i++) {
+      const drawn = drawKind(bag, random)
+      kinds.push(drawn.kind)
+      ;({ bag } = drawn)
+    }
+    expect(new Set(kinds).size).toBe(5)
+    rounds.push(kinds.join())
+  }
+  expect(new Set(rounds).size).toBeGreaterThan(5)
 })
