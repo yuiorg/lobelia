@@ -3,7 +3,7 @@ import type { Note } from '../../src/sound.ts'
 import type { GameEvent } from './game.ts'
 
 /** 撃つ音はずっと鳴り続けてうるさいので、付けない。 */
-export type Sound = Exclude<GameEvent['type'], 'kill'> | 'start' | 'small' | 'large'
+export type Sound = Exclude<GameEvent['type'], 'kill'> | 'start' | 'small' | 'large' | 'finale'
 
 export const SOUNDS: Record<Sound, Note[]> = {
   start: [
@@ -15,6 +15,13 @@ export const SOUNDS: Record<Sound, Note[]> = {
   large: [
     { frequency: 392, to: 196, seconds: 0.22, type: 'square' },
     { frequency: 294, to: 147, at: 0.05, seconds: 0.3 },
+  ],
+  // ボスを倒した瞬間から、崩れて、最後に大きく爆発するまで
+  beaten: [{ frequency: 988, to: 247, seconds: 0.6 }],
+  blast: [{ frequency: 330, to: 165, seconds: 0.16, type: 'square' }],
+  finale: [
+    { frequency: 440, to: 110, seconds: 1, type: 'square' },
+    { frequency: 294, to: 98, at: 0.06, seconds: 1.3 },
   ],
   power: [
     { frequency: 659, seconds: 0.09 },
@@ -38,16 +45,17 @@ export const SOUNDS: Record<Sound, Note[]> = {
     { frequency: 330, at: 0.48, seconds: 0.2 },
     { frequency: 220, at: 0.66, seconds: 0.5 },
   ],
+  // 最後の爆発が収まってから鳴らす
   cleared: [
-    { frequency: 523, at: 0.3, seconds: 0.14 },
-    { frequency: 659, at: 0.42, seconds: 0.14 },
-    { frequency: 784, at: 0.54, seconds: 0.3 },
+    { frequency: 523, at: 1.2, seconds: 0.14 },
+    { frequency: 659, at: 1.32, seconds: 0.14 },
+    { frequency: 784, at: 1.44, seconds: 0.3 },
   ],
   completed: [
-    { frequency: 523, at: 0.3, seconds: 0.14 },
-    { frequency: 659, at: 0.42, seconds: 0.14 },
-    { frequency: 784, at: 0.54, seconds: 0.14 },
-    { frequency: 1047, at: 0.66, seconds: 0.6 },
+    { frequency: 523, at: 1.2, seconds: 0.14 },
+    { frequency: 659, at: 1.32, seconds: 0.14 },
+    { frequency: 784, at: 1.44, seconds: 0.14 },
+    { frequency: 1047, at: 1.56, seconds: 0.6 },
   ],
 }
 
@@ -55,6 +63,7 @@ export const SOUNDS: Record<Sound, Note[]> = {
 export function soundsFor(events: readonly GameEvent[]): Sound[] {
   const sounds = events.map((event): Sound => {
     if (event.type !== 'kill') return event.type
+    if (event.kind === 'boss') return 'finale'
     return event.kind === 'scout' || event.kind === 'diver' ? 'small' : 'large'
   })
   return [...new Set(sounds)].filter((sound) => sound !== 'small' || !sounds.includes('large'))

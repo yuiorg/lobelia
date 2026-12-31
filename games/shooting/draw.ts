@@ -1,3 +1,4 @@
+import { drawBoss } from './bossArt.ts'
 import { ENEMIES } from './enemies.ts'
 import type { Enemy, Kind } from './enemies.ts'
 import type { Effects } from './effects.ts'
@@ -12,6 +13,7 @@ const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sa
 const TEXT = '#f2f6ff'
 const TEXT_MUTED = '#b3c1dc'
 const GOOD = '#a8f0c0'
+const LINE = '#0d1630'
 
 /** 面ごとの、空の上と下の色。 */
 const SKIES = [
@@ -30,7 +32,7 @@ const COLORS: Record<Kind, string> = {
 }
 
 /** 機体の形。半径を 1 としたときの頂点で、下が前。 */
-const SHAPES: Record<Kind, readonly (readonly [number, number])[]> = {
+const SHAPES: Record<Exclude<Kind, 'boss'>, readonly (readonly [number, number])[]> = {
   scout: [[0, 1], [0.95, -0.7], [0, -0.3], [-0.95, -0.7]],
   diver: [[0, 1.15], [0.55, -0.2], [0.85, -0.9], [0, -0.55], [-0.85, -0.9], [-0.55, -0.2]],
   gunner: [[0.35, 1], [0.4, 0.2], [1, 0.35], [0.7, -0.75], [-0.7, -0.75], [-1, 0.35], [-0.4, 0.2], [-0.35, 1]],
@@ -39,10 +41,6 @@ const SHAPES: Record<Kind, readonly (readonly [number, number])[]> = {
     return [Math.cos(angle) * r, Math.sin(angle) * r] as const
   }),
   heavy: [[0.45, 1], [1, 0.45], [1, -0.55], [0.55, -1], [-0.55, -1], [-1, -0.55], [-1, 0.45], [-0.45, 1]],
-  boss: [
-    [0.22, 0.95], [0.4, 0.45], [0.75, 0.55], [0.95, 1], [1.25, 0.1], [0.9, -0.65], [0.35, -0.85],
-    [-0.35, -0.85], [-0.9, -0.65], [-1.25, 0.1], [-0.95, 1], [-0.75, 0.55], [-0.4, 0.45], [-0.22, 0.95],
-  ],
 }
 
 /** 流れる星。位置は決まった計算で散らす。 */
@@ -61,10 +59,14 @@ export type View = {
   effects: Effects
   /** 星が流れた秒数。 */
   sky: number
+  /** 指を置く場所の目印を出すか。 */
+  guide: boolean
+  /** 動きを減らす設定か。 */
+  still: boolean
   message: Message | null
 }
 
-export function draw(context: CanvasRenderingContext2D, { game, best, effects, sky, message }: View) {
+export function draw(context: CanvasRenderingContext2D, { game, best, effects, sky, guide, still, message }: View) {
   const { width, height } = context.canvas
   context.setTransform(width / FIELD.width, 0, 0, height / FIELD.height, 0, 0)
   context.clearRect(0, 0, FIELD.width, FIELD.height)
@@ -72,12 +74,16 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
   drawSky(context, game.stage, sky)
   drawShots(context, game.shots)
   for (const item of game.items) drawItem(context, item)
-  for (const enemy of game.enemies) drawEnemy(context, enemy)
+  for (const enemy of game.enemies) {
+    if (enemy === game.boss) drawBoss(context, enemy, game.stage, game.player, shake(game, still))
+    else drawEnemy(context, enemy)
+  }
   drawEffects(context, effects)
   if (game.phase !== 'over') drawPlayer(context, game)
   // よけるための物なので、ほかの何よりも手前に描く
   drawBullets(context, game.bullets)
   drawStatus(context, game, best)
+  if (guide) drawGuide(context, game.player)
   if (message) drawMessage(context, message)
 }
 
@@ -143,6 +149,7 @@ function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe 
 }
 
 function drawEnemy(context: CanvasRenderingContext2D, { kind, x, y, age, flash }: Enemy) {
+  if (kind === 'boss') return
   const { radius } = ENEMIES[kind]
   const angle = kind === 'spinner' ? age * 1.5 : 0
   const [cos, sin] = [Math.cos(angle) * radius, Math.sin(angle) * radius]
@@ -151,10 +158,32 @@ function drawEnemy(context: CanvasRenderingContext2D, { kind, x, y, age, flash }
   context.closePath()
   context.fillStyle = flash > 0 ? '#ffe9d6' : COLORS[kind]
   context.fill()
-  context.strokeStyle = '#0d1630'
+  context.strokeStyle = LINE
   context.lineWidth = 2
   context.stroke()
-  fillCircles(context, [{ x, y }], radius * 0.28, '#0d1630')
+  fillCircles(context, [{ x, y }], radius * 0.28, LINE)
+}
+
+/** 倒されたボスの震え。だんだん激しくなる。 */
+function shake({ phase, time }: Game, still: boolean): Point {
+  if (phase !== 'dying' || still) return { x: 0, y: 0 }
+  return { x: Math.sin(time * 47) * (1 + time * 1.5), y: Math.cos(time * 39) * (1 + time) }
+}
+
+/** 指が機体に重ならない場所に、目印を描く。機体が下にあるときは横にずらす。 */
+function drawGuide(context: CanvasRenderingContext2D, player: Point) {
+  const y = Math.min(player.y + 120, FIELD.height - 70)
+  const isLow = y - player.y < 90
+  const x = isLow ? player.x + (player.x < FIELD.width / 2 ? 120 : -120) : Math.min(Math.max(player.x, 120), FIELD.width - 120)
+  context.globalAlpha = 0.25
+  fillCircles(context, [{ x, y }], 34, '#ffffff')
+  context.globalAlpha = 1
+  context.strokeStyle = '#ffffff'
+  context.lineWidth = 3
+  context.beginPath()
+  context.arc(x, y, 34, 0, Math.PI * 2)
+  context.stroke()
+  drawText(context, 'ここに指を置いて動かす', x, y + 58, '600 19px', TEXT, 'center')
 }
 
 function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
@@ -210,16 +239,31 @@ function drawStatus(context: CanvasRenderingContext2D, { score, stage, lives, bo
   drawText(context, `${stage + 1} / ${STAGES.length} 面`, FIELD.width / 2, 32, '600 20px', TEXT, 'center')
   drawText(context, `残り ${lives}`, FIELD.width - 16, 32, '600 20px', TEXT, 'right')
   drawText(context, `ボム ${bombs}`, FIELD.width - 16, 54, '15px', TEXT_MUTED, 'right')
-  if (!boss) return
-  const width = FIELD.width - 32
-  context.fillStyle = '#0d1630'
-  context.beginPath()
-  context.roundRect(16, 66, width, 8, 4)
-  context.fill()
-  context.fillStyle = COLORS.boss
-  context.beginPath()
-  context.roundRect(16, 66, width * Math.max(boss.hp / boss.maxHp, 0), 8, 4)
-  context.fill()
+  if (boss) drawBossHealth(context, stage, boss.hp / boss.maxHp)
+}
+
+/**
+ * ボスの残りの体力。上の横棒のほかに、左右の端にも縦棒を出し、下で弾をよけながらでも目に入るようにする。
+ * 切れ目は、撃ち方が変わるところ。
+ */
+function drawBossHealth(context: CanvasRenderingContext2D, stage: number, health: number) {
+  const phases = STAGES[stage].boss.phases.length
+  const color = health > 0.5 ? '#6fe0a0' : health > 0.25 ? '#ffc94d' : '#ff6b5e'
+  const [top, bottom, thick] = [84, FIELD.height - 12, 8]
+  const bar = (x: number, y: number, width: number, height: number, fill: string) => {
+    context.fillStyle = fill
+    context.beginPath()
+    context.roundRect(x, y, width, height, Math.min(width, height) / 2)
+    context.fill()
+  }
+  bar(16, 66, FIELD.width - 32, thick, LINE)
+  if (health > 0) bar(16, 66, (FIELD.width - 32) * health, thick, color)
+  for (const x of [3, FIELD.width - 3 - thick]) {
+    bar(x, top, thick, bottom - top, LINE)
+    if (health > 0) bar(x, bottom - (bottom - top) * health, thick, (bottom - top) * health, color)
+    context.fillStyle = '#ffffff'
+    for (let i = 1; i < phases; i++) context.fillRect(x, bottom - ((bottom - top) * i) / phases - 1, thick, 3)
+  }
 }
 
 function drawMessage(context: CanvasRenderingContext2D, { title, lines, good }: Message) {

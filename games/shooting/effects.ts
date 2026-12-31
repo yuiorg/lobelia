@@ -3,9 +3,9 @@ import type { Moving, Point } from './field.ts'
 import type { GameEvent } from './game.ts'
 
 /** 飛び散る火花。life は 1 から 0 へ減る。 */
-export type Spark = Moving & { size: number; life: number; color: string }
+export type Spark = Moving & { size: number; life: number; color: string; /** 消えるまでの秒数。 */ seconds: number }
 /** 広がる輪。 */
-export type Wave = Point & { life: number; reach: number; color: string }
+export type Wave = Point & { life: number; reach: number; color: string; /** 消えるまでの秒数。 */ seconds: number }
 
 export type Effects = { sparks: Spark[]; waves: Wave[] }
 
@@ -17,25 +17,41 @@ export const MAX_SPARKS = 240
 export function addEffects(effects: Effects, event: GameEvent, random: () => number) {
   const { x, y } = event
   if (event.type === 'kill') {
+    if (event.kind === 'boss') return explode(effects, event, random)
     const { radius } = ENEMIES[event.kind]
-    const color = event.kind === 'boss' ? '#ffd27a' : '#ffb06b'
+    const color = '#ffb06b'
     burst(effects, { x, y }, Math.round(radius * 0.6), radius * 7, color, random)
-    effects.waves.push({ x, y, life: 1, reach: radius * 2, color })
+    effects.waves.push({ x, y, life: 1, reach: radius * 2, color, seconds: 0.5 })
   } else if (event.type === 'hurt') {
     burst(effects, { x, y }, 24, 200, '#8fd3ff', random)
-    effects.waves.push({ x, y, life: 1, reach: 90, color: '#8fd3ff' })
+    effects.waves.push({ x, y, life: 1, reach: 90, color: '#8fd3ff', seconds: 0.5 })
   } else if (event.type === 'bombed') {
-    effects.waves.push({ x, y, life: 1, reach: 700, color: '#8fd3ff' })
+    effects.waves.push({ x, y, life: 1, reach: 700, color: '#8fd3ff', seconds: 0.5 })
+  } else if (event.type === 'beaten') {
+    effects.waves.push({ x, y, life: 1, reach: 130, color: '#ffffff', seconds: 0.8 })
+  } else if (event.type === 'blast') {
+    burst(effects, { x, y }, 12, 170, '#ffb06b', random)
+    effects.waves.push({ x, y, life: 1, reach: 34, color: '#ffe3a1', seconds: 0.4 })
   } else if (event.type === 'power' || event.type === 'bomb') {
-    effects.waves.push({ x, y, life: 1, reach: 44, color: '#a8f0c0' })
+    effects.waves.push({ x, y, life: 1, reach: 44, color: '#a8f0c0', seconds: 0.5 })
   }
 }
 
-function burst(effects: Effects, { x, y }: Point, count: number, speed: number, color: string, random: () => number) {
+/** ボスの最後の爆発。火花と輪が、ゆっくり大きく広がる。 */
+function explode(effects: Effects, { x, y }: Point, random: () => number) {
+  for (const [color, speed] of [['#ffd27a', 420], ['#ff8a6b', 260], ['#ffffff', 140]] as const) {
+    burst(effects, { x, y }, 50, speed, color, random, 1.8)
+  }
+  for (const [reach, seconds] of [[160, 0.9], [300, 1.4], [460, 2]]) {
+    effects.waves.push({ x, y, life: 1, reach, color: '#ffd27a', seconds })
+  }
+}
+
+function burst(effects: Effects, { x, y }: Point, count: number, speed: number, color: string, random: () => number, seconds = 0.6) {
   for (let i = 0; i < count; i++) {
     const angle = random() * Math.PI * 2
     const v = speed * (0.3 + random() * 0.7)
-    effects.sparks.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, size: 2 + random() * 3, life: 1, color })
+    effects.sparks.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, size: 2 + random() * 3, life: 1, color, seconds })
   }
   effects.sparks.splice(0, effects.sparks.length - MAX_SPARKS)
 }
@@ -44,9 +60,9 @@ export function advanceEffects(effects: Effects, seconds: number) {
   for (const spark of effects.sparks) {
     spark.x += spark.vx * seconds
     spark.y += spark.vy * seconds
-    spark.life -= seconds / 0.6
+    spark.life -= seconds / spark.seconds
   }
-  for (const wave of effects.waves) wave.life -= seconds / 0.5
+  for (const wave of effects.waves) wave.life -= seconds / wave.seconds
   effects.sparks = effects.sparks.filter(({ life }) => life > 0)
   effects.waves = effects.waves.filter(({ life }) => life > 0)
 }

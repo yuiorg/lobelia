@@ -122,12 +122,42 @@ test.describe('スマホ', () => {
 
     await finger.down(center)
     await finger.up()
+    await page.clock.runFor(500)
+    expect(await player(page)).toEqual(START)
     await finger.swipe(center, -60, -30)
     await page.clock.runFor(50)
     const { x, y } = await player(page)
     const scale = FIELD.width / (await page.locator('#game').boundingBox())!.width
     expect(x).toBeCloseTo(START.x - 60 * scale, 0)
     expect(y).toBeCloseTo(START.y - 30 * scale, 0)
+  })
+
+  test('指を離している間は止まって目印が出て、同じ指でボムも押せる', async ({ page }) => {
+    const finger = await createFinger(page)
+    const center = await centerOf(page, '#game')
+    const guide = 'ここに指を置いて動かす'
+    await finger.down(center)
+    await finger.up()
+    await page.clock.runFor(50)
+    expect(await drawnTexts(page)).toContain(guide)
+
+    await finger.down(center)
+    await page.clock.runFor(6000)
+    expect(await drawnTexts(page)).not.toContain(guide)
+    await finger.up()
+    await page.clock.runFor(50)
+    const circles = async () => (await drawn(page, 'arc')).filter(([, , radius]) => radius === 5 + 2)
+    const stopped = await circles()
+    const status = await drawnTexts(page)
+    await page.clock.runFor(10_000)
+    expect(await circles()).toEqual(stopped)
+    expect(await drawnTexts(page), '止まっている間に当たらない').toEqual(status)
+
+    await finger.down(await centerOf(page, '#bomb'))
+    await finger.up()
+    await page.clock.runFor(50)
+    expect(await drawnTexts(page), '1回押したら1つだけ使う').toContain('ボム 1')
+    expect(await drawnTexts(page)).toContain(guide)
   })
 
   test('機体を動かしている指を離さずに、別の指でボムを使える', async ({ page }) => {

@@ -4,7 +4,7 @@ import { DIFFICULTIES } from './difficulty.ts'
 import type { Difficulty } from './difficulty.ts'
 import { createEnemy } from './enemies.ts'
 import { FIELD, STEP } from './field.ts'
-import { BOMBS, BONUS_PER_LIFE, CLEARED_SECONDS, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
+import { BOMBS, BONUS_PER_LIFE, CLEARED_SECONDS, DYING_SECONDS, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
 import type { Game, GameEvent } from './game.ts'
 import { MAX_POWER, PLAYER } from './player.ts'
 import { STAGES } from './stages.ts'
@@ -117,9 +117,22 @@ describe('ボスと面', () => {
     expect(boss.patterns).toBe(STAGES[0].boss.phases[1])
 
     boss.hp = 0
-    expect(step(game).map(({ type }) => type)).toEqual(['kill', 'cleared'])
+    expect(step(game).map(({ type }) => type)).toEqual(['beaten'])
+    expect(run(game, DYING_SECONDS + STEP).slice(-2).map(({ type }) => type)).toEqual(['kill', 'cleared'])
     run(game, CLEARED_SECONDS + 0.1)
     expect(game).toMatchObject({ phase: 'playing', stage: 1, boss: null })
+  })
+
+  it('倒したボスは、弾を撃たず、当たらず、爆発しながらしばらく残る', () => {
+    const game = createGame('normal')
+    const boss = fightBoss(game)
+    boss.hp = 0
+    step(game)
+    placePlayer(game, boss)
+    const events = run(game, DYING_SECONDS - 0.2)
+    expect(new Set(events.map(({ type }) => type))).toEqual(new Set(['blast']))
+    expect(events.length).toBeGreaterThan(8)
+    expect(game).toMatchObject({ phase: 'dying', lives: 3, bullets: [], boss })
   })
 
   it('現れる途中のボスには、弾もボムも効かない', () => {
@@ -134,7 +147,7 @@ describe('ボスと面', () => {
     const game = createGame('normal', STAGES.length - 1)
     fightBoss(game).hp = 0
     const before = game.score
-    step(game)
+    run(game, DYING_SECONDS + 0.1)
     expect(game.phase).toBe('completed')
     expect(game.score).toBe(before + 5000 + 3 * BONUS_PER_LIFE)
   })

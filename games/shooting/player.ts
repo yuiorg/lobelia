@@ -12,7 +12,8 @@ export const PLAYER = {
   slowSpeed: 130,
 }
 
-export const START: Point = { x: FIELD.width / 2, y: FIELD.height - 110 }
+/** 下に指を置く場所を残せるように、少し上から始める。 */
+export const START: Point = { x: FIELD.width / 2, y: FIELD.height - 190 }
 
 /** 弾を撃つ間隔（秒）。 */
 export const SHOT_SECONDS = 0.1

@@ -119,11 +119,15 @@ function updateBest() {
 
 /** 終わった直後の操作で、結果の画面を飛ばさないようにする秒数。 */
 const RESULT_SECONDS = 1
+/** 全面クリアのあと、ボスの爆発を見せてから結果を出すまでの秒数。 */
+const AFTERGLOW_SECONDS = 1.5
+
+const resultDelay = () => (game.phase === 'completed' ? AFTERGLOW_SECONDS : 0)
 
 /** スペースキー、クリック、タップ。始める、再開する、もう一度遊ぶ。 */
 function press() {
   if (state === 'paused') return setState('playing')
-  if (state === 'playing' || (state === 'ended' && endedFor < RESULT_SECONDS)) return
+  if (state === 'playing' || (state === 'ended' && endedFor < resultDelay() + RESULT_SECONDS)) return
   if (state === 'ended') reset()
   setState('playing')
   if (soundOn) playSound('start')
@@ -131,6 +135,15 @@ function press() {
 
 function bomb() {
   if (state === 'playing') react(useBomb(game))
+}
+
+let bombedAt = -Infinity
+
+/** ボムのボタン。1回押すと pointerdown と touchstart の両方が届くので、続けて届いた分は無視する。 */
+function pressBomb(event: Event) {
+  if (event.timeStamp - bombedAt < 250) return
+  bombedAt = event.timeStamp
+  bomb()
 }
 
 function togglePause() {
@@ -177,7 +190,9 @@ pauseButton.addEventListener('click', (event) => {
 })
 
 // ほかの指で機体を動かしている間は click が届かないので、触れたときに受け取る
-bombButton.addEventListener('pointerdown', bomb)
+bombButton.addEventListener('pointerdown', pressBomb)
+// 2本目の指の pointerdown が届かない端末があっても使えるように、タッチも直接受け取る
+bombButton.addEventListener('touchstart', pressBomb, { passive: true })
 bombButton.addEventListener('click', (event) => {
   if (event.detail === 0) bomb()
   else bombButton.blur()
@@ -198,11 +213,13 @@ window.addEventListener('keydown', (event) => {
     // ページが動かないようにする
     event.preventDefault()
     keys.add(event.key)
+    usesTouch = false
   } else if (event.key === ' ') {
     // ボタンの上では、ボタンを押す操作に任せる
     if (target instanceof HTMLButtonElement) return
     event.preventDefault()
     if (event.repeat) return
+    usesTouch = false
     if (state === 'playing') bomb()
     else press()
   } else if ((event.key === 'p' || event.key === 'P' || event.key === 'Escape') && !event.repeat) togglePause()
@@ -220,6 +237,7 @@ window.addEventListener('pointermove', (event) => {
   if (event.pointerType === 'touch' || state !== 'playing') return
   // マウスを動かしていなくても、ページを開いた直後などに届くことがある
   if (event.movementX === 0 && event.movementY === 0) return
+  usesTouch = false
   const rect = canvas.getBoundingClientRect()
   placePlayer(game, {
     x: ((event.clientX - rect.left) / rect.width) * FIELD.width,
@@ -265,6 +283,13 @@ window.addEventListener('pointercancel', (event) => {
   if (finger?.id === event.pointerId) finger = null
 })
 
+// 2本の指で操作している間に、ブラウザが拡大の操作とみなして指を取り上げるのを防ぐ
+const keepFingers = (event: Event) => {
+  if (state === 'playing' && event.cancelable) event.preventDefault()
+}
+window.addEventListener('touchmove', keepFingers, { passive: false })
+window.addEventListener('gesturestart', keepFingers, { passive: false })
+
 /** 高解像度の画面でもぼやけないように、表示の大きさに合わせて描く。 */
 function resize() {
   const scale = window.devicePixelRatio || 1
@@ -279,15 +304,22 @@ function message(): Message | null {
     return { title: 'シューティング', lines: ['弾は自動で出ます', '緑の点に当たらなければ平気', `${button}でスタート`] }
   }
   if (state === 'paused') return { title: '一時停止中', lines: [`${button}で再開`] }
+  if (state === 'ended' && endedFor < resultDelay()) return null
   if (game.phase === 'over') return { title: 'ゲームオーバー', lines: [`得点 ${game.score}`, `${button}でもう一度`], good: newBest }
   if (game.phase === 'completed') {
     const bonus = `ボーナス ${BONUS_PER_LIFE} × 残り ${game.lives} = ${BONUS_PER_LIFE * game.lives}`
     return { title: '全面クリア！', lines: [`得点 ${game.score}`, bonus, `${button}でもう一度`], good: newBest }
   }
-  if (game.phase === 'cleared') return { title: `${game.stage + 1}面クリア！`, lines: ['まもなく次の面'] }
+  if (game.phase === 'cleared') return game.time < AFTERGLOW_SECONDS ? null : { title: `${game.stage + 1}面クリア！`, lines: ['まもなく次の面'] }
   if (game.boss && game.boss.age < BOSS_ENTER_SECONDS) return { title: 'ボスが来る！', lines: [] }
   return null
 }
+
+/**
+ * 指で遊んでいて、指を離している間は時間を止める。
+ * 指を置き直したり、同じ指でボムを押したりする余裕を作る。
+ */
+const isWaitingForFinger = () => state === 'playing' && game.phase === 'playing' && usesTouch && !finger
 
 let previous = performance.now()
 /** まだ進めていない秒数。 */
@@ -299,7 +331,7 @@ function frame(now: number) {
   previous = now
   // 60Hzの画面でのわずかなずれは無視し、1回の描画でちょうど1回ずつ進めて、動きをなめらかにする
   if (Math.abs(seconds - STEP) < 0.002) seconds = STEP
-  if (state === 'playing') {
+  if (state === 'playing' && !isWaitingForFinger()) {
     rest += seconds
     while (state === 'playing' && rest >= STEP - 1e-9) {
       rest -= STEP
@@ -312,7 +344,7 @@ function frame(now: number) {
     if (!reducedMotion.matches) sky += seconds
     advanceEffects(effects, seconds)
   }
-  draw(context, { game, best, effects, sky, message: message() })
+  draw(context, { game, best, effects, sky, guide: isWaitingForFinger(), still: reducedMotion.matches, message: message() })
   requestAnimationFrame(frame)
 }
 

@@ -16,7 +16,11 @@ const BOMB_SECONDS = 1.5
 /** 撃たれたあと、当たらない秒数。 */
 const REVIVE_SECONDS = 2.5
 /** 面を終えてから、次の面が始まるまでの秒数。 */
-export const CLEARED_SECONDS = 3
+export const CLEARED_SECONDS = 4
+/** 倒されたボスが、爆発しながら崩れていく秒数。 */
+export const DYING_SECONDS = 2.6
+/** 崩れている間に、小さな爆発が起きる間隔（秒）。 */
+const BLAST_SECONDS = 0.2
 /** 敵をこの数だけ倒すたびに、アイテムが落ちる。 */
 const KILLS_PER_ITEM = 10
 /** 自機とアイテムの中心がこれより近いと取れる。 */
@@ -30,13 +34,13 @@ export const BONUS_PER_LIFE = 3000
 export type ItemKind = 'power' | 'bomb'
 export type Item = Point & { kind: ItemKind }
 
-/** playing: 戦っている、cleared: ボスを倒し、次の面を待っている、completed: 全部の面を終えた、over: 残りがなくなった */
-export type Phase = 'playing' | 'cleared' | 'completed' | 'over'
+/** playing: 戦っている、dying: 倒したボスが崩れている、cleared: ボスが消え、次の面を待っている、completed: 全部の面を終えた、over: 残りがなくなった */
+export type Phase = 'playing' | 'dying' | 'cleared' | 'completed' | 'over'
 
 /** 音や演出を付けるきっかけ。 */
 export type GameEvent =
   | { type: 'kill'; kind: Kind; x: number; y: number }
-  | { type: ItemKind | 'hurt' | 'bombed' | 'warning' | 'change' | 'cleared' | 'completed' | 'over'; x: number; y: number }
+  | { type: ItemKind | 'hurt' | 'bombed' | 'warning' | 'change' | 'beaten' | 'blast' | 'cleared' | 'completed' | 'over'; x: number; y: number }
 
 /** 弾が多いので、作り直さずに中身を書き換える。 */
 export type Game = {
@@ -88,7 +92,7 @@ export function createGame(difficulty: Difficulty, stage = 0): Game {
 }
 
 export function placePlayer(game: Game, to: Point) {
-  if (game.phase === 'playing' || game.phase === 'cleared') game.player = clampToField(to)
+  if (game.phase !== 'over' && game.phase !== 'completed') game.player = clampToField(to)
 }
 
 export function movePlayer(game: Game, by: Point) {
@@ -116,6 +120,10 @@ export function step(game: Game): GameEvent[] {
 
   shoot(game)
   dropItems(game, events)
+  if (game.phase === 'dying') {
+    collapse(game, events)
+    return events
+  }
   if (game.phase === 'cleared') {
     if (game.time >= CLEARED_SECONDS) {
       game.phase = 'playing'
@@ -218,20 +226,43 @@ function hitEnemies(game: Game, events: GameEvent[]) {
 }
 
 function removeDead(game: Game, events: GameEvent[]) {
-  const dead = game.enemies.filter((enemy) => enemy.hp <= 0)
-  if (dead.length > 0) game.enemies = game.enemies.filter((enemy) => enemy.hp > 0)
+  const { boss } = game
+  // ボスはすぐには消さず、崩れるところを見せる
+  const dead = game.enemies.filter((enemy) => enemy.hp <= 0 && enemy !== boss)
+  if (dead.length > 0) game.enemies = game.enemies.filter((enemy) => !dead.includes(enemy))
   for (const { kind, x, y } of dead) {
     game.score += ENEMIES[kind].score
     game.kills++
     events.push({ type: 'kill', kind, x, y })
-    if (kind !== 'boss' && game.kills % KILLS_PER_ITEM === 0) {
+    if (game.kills % KILLS_PER_ITEM === 0) {
       // 3回に1回はボムにする
       game.items.push({ kind: game.kills % (KILLS_PER_ITEM * 3) === 0 ? 'bomb' : 'power', x, y })
     }
   }
-  if (!game.boss) return
-  if (game.boss.hp <= 0) finishStage(game, events)
-  else changeBossPhase(game, game.boss, events)
+  if (!boss) return
+  if (boss.hp > 0) return changeBossPhase(game, boss, events)
+  boss.hp = 0
+  boss.flash = 0
+  game.phase = 'dying'
+  game.time = 0
+  game.bullets = []
+  events.push({ type: 'beaten', x: boss.x, y: boss.y })
+}
+
+/** ボスの決まった場所を順に爆発させ、最後に面を終える。 */
+function collapse(game: Game, events: GameEvent[]) {
+  const { x, y } = game.boss!
+  if (game.time >= DYING_SECONDS) {
+    game.score += ENEMIES.boss.score
+    game.kills++
+    events.push({ type: 'kill', kind: 'boss', x, y })
+    return finishStage(game, events)
+  }
+  const count = Math.floor(game.time / BLAST_SECONDS)
+  if (count === Math.floor((game.time - STEP) / BLAST_SECONDS)) return
+  // 大きく動く角度と距離で、毎回離れた場所を選ぶ
+  const [angle, distance] = [count * 2.4, 14 + ((count * 23) % 40)]
+  events.push({ type: 'blast', x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance })
 }
 
 function finishStage(game: Game, events: GameEvent[]) {
