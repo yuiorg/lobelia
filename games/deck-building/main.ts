@@ -449,7 +449,7 @@ function openCards(button: HTMLButtonElement, title: string, cards: () => readon
   })
 }
 openCards(deckButton, '今のデッキ', () => game.deck)
-openCards(drawButton, '山札（引く順番とは違います）', () => game.battle.draw)
+openCards(drawButton, '山札', () => game.battle.draw)
 openCards(discardButton, '捨て札', () => game.battle.discard)
 endButton.addEventListener('click', pass)
 
