@@ -34,6 +34,8 @@
       </div>
       <div class="stage">
         <div id="board" role="group" aria-label="リバーシの盤面"></div>
+        <!-- 読み上げでは #message が同じことを伝える -->
+        <div id="pass" aria-hidden="true" hidden><span class="stone"></span><b></b><small>置ける場所がありません</small></div>
         <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-score panel-record" hidden>
           <h2 id="panel-title"></h2>
           <p id="panel-score"></p>

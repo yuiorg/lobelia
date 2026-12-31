@@ -5,7 +5,7 @@ import { PHONE, expect, openGame, reload, test } from './support.ts'
 
 /** 相手が置くまでの時間と、パスのときの時間、結果が出るまでの時間。 */
 const REPLY_MS = 800
-const PASS_MS = 1800
+const PASS_MS = 2600
 const PANEL_MS = 1000
 
 const cell = (page: Page, index: number) => page.locator('#board button').nth(index)
@@ -90,10 +90,25 @@ test('最後まで対局でき、結果と成績が出て、もう一度遊べ�
 test('置ける場所がないと、知らせてからパスになる', async ({ page }) => {
   await openMatch(page, 'normal black e6f6g6g7d3h6h8f8')
   await expect(page.locator('#message')).toHaveText('あなたは置けないのでパスです')
+  // 盤面の上にも大きく出し、相手が置いたら消す
   await page.clock.runFor(REPLY_MS)
+  await expect(page.locator('#pass')).toBeVisible()
+  await expect(page.locator('#pass b')).toHaveText('あなたはパス')
   expect((await current(page)).game.moves).toHaveLength(8)
   await page.clock.runFor(PASS_MS - REPLY_MS)
   expect((await current(page)).game.moves).toHaveLength(9)
+  await expect(page.locator('#pass')).toBeHidden()
+})
+
+test('相手がパスしたときも盤面の上に出し、出ている間も置ける', async ({ page }) => {
+  await openMatch(page, 'normal white e6f6g6g7d3h6h8f8')
+  await expect(page.locator('#message')).toHaveText('相手はパス。あなたの番です')
+  await page.clock.runFor(REPLY_MS)
+  await expect(page.locator('#pass b')).toHaveText('相手はパス')
+  const { game } = await current(page)
+  await cell(page, placeable(game.board, -1)[0]).click()
+  expect((await current(page)).game.moves).toHaveLength(9)
+  await expect(page.locator('#pass')).toBeHidden()
 })
 
 test('1手戻すと、自分が前に置く直前に戻る', async ({ page }) => {

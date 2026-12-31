@@ -20,6 +20,7 @@ const recordText = element('record')
 const soundButton = element<HTMLButtonElement>('sound')
 const undoButton = element<HTMLButtonElement>('undo')
 const newButton = element<HTMLButtonElement>('new')
+const pass = element('pass')
 const panel = element('panel')
 const panelTitle = element('panel-title')
 const panelScore = element('panel-score')
@@ -29,7 +30,9 @@ const chooser = element('chooser')
 
 /** 前の石が裏返り終わってから、相手が置くまでの時間（ミリ秒）。パスのときは、知らせを読めるように長くする。 */
 const REPLY_MS = 800
-const PASS_MS = 1800
+const PASS_MS = 2600
+/** 石が裏返り終わってから、盤面の上にパスの知らせを出す。 */
+const PASS_SHOW_MS = 500
 /** 最後の石が裏返ったのを見せてから、結果を知らせる。 */
 const PANEL_MS = 1000
 
@@ -128,6 +131,7 @@ function render() {
     text.querySelector('b')!.textContent = String(count(board, side))
   }
   messageText.textContent = describeTurn(match)
+  messageText.classList.toggle('passed', game.passed)
   recordText.textContent = `${LEVEL_NAMES[level]} ${describeRecord(recordOf(level))}`
   undoButton.disabled = !turn || !chooser.hidden || !undo(game, color)
 }
@@ -149,6 +153,7 @@ function resultOf(color: Color, board: Game['board']): Result {
 
 let replyTimer = 0
 let panelTimer = 0
+let passTimer = 0
 
 /** 石を置き、裏返る動きと音を付ける。 */
 function put(cell: number) {
@@ -184,8 +189,24 @@ function show(game: Game) {
   panel.hidden = true
   save(MATCH_KEY, formatMatch(match))
   render()
+  announcePass()
   if (game.turn !== -match.color) return
   replyTimer = window.setTimeout(reply, game.passed ? PASS_MS : REPLY_MS)
+}
+
+/** パスになったら、どちらがパスかを盤面の上に大きく出し、しばらくしたら消す。出ている間も石は置ける。 */
+function announcePass() {
+  const { color, game } = match
+  clearTimeout(passTimer)
+  pass.hidden = true
+  if (!game.passed) return
+  const side = -game.turn! as Color
+  pass.dataset.disc = side === BLACK ? 'black' : 'white'
+  pass.querySelector('b')!.textContent = side === color ? 'あなたはパス' : '相手はパス'
+  passTimer = window.setTimeout(() => {
+    pass.hidden = false
+    passTimer = window.setTimeout(() => (pass.hidden = true), PASS_MS - PASS_SHOW_MS)
+  }, PASS_SHOW_MS)
 }
 
 function reply() {
