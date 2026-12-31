@@ -17,22 +17,23 @@ export function itemFrom(block: Block): Item {
   return { x: block.x + (BLOCK.width - ITEM.width) / 2, y: block.y }
 }
 
-/** アイテムを落とす。バーで取ったものと、画面の下へ出たものは、返す items から除く。 */
+/** アイテムや敵の弾を落とす。バーで取ったものと、画面の下へ出たものは、返す items から除く。 */
 export function dropItems(
   items: readonly Item[],
   paddle: Paddle,
   seconds: number,
+  kind: { width: number; height: number; speed: number } = ITEM,
 ): { items: readonly Item[]; caught: boolean } {
-  const moved = items.map((item) => ({ ...item, y: item.y + ITEM.speed * seconds }))
-  const rest = moved.filter((item) => !touchesPaddle(item, paddle))
+  const moved = items.map((item) => ({ ...item, y: item.y + kind.speed * seconds }))
+  const rest = moved.filter((item) => !touchesPaddle(item, kind, paddle))
   return { items: rest.filter((item) => item.y < FIELD.height), caught: rest.length < moved.length }
 }
 
-function touchesPaddle(item: Item, paddle: Paddle): boolean {
+function touchesPaddle(item: Item, size: { width: number; height: number }, paddle: Paddle): boolean {
   return (
     item.x < paddle.x + paddle.width &&
-    item.x + ITEM.width > paddle.x &&
+    item.x + size.width > paddle.x &&
     item.y < PADDLE.y + PADDLE.height &&
-    item.y + ITEM.height > PADDLE.y
+    item.y + size.height > PADDLE.y
   )
 }

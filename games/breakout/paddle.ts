@@ -1,7 +1,7 @@
 /** ゲーム内の座標の大きさ。表示の大きさが変わっても、この座標で計算する。 */
 export const FIELD = { width: 480, height: 640 } as const
 
-export const PADDLE = { width: 96, wideWidth: 144, height: 14, y: 584, speed: 560 } as const
+export const PADDLE = { width: 96, wideWidth: 144, narrowWidth: 64, height: 14, y: 584, speed: 560 } as const
 
 /** x は左端。 */
 export type Paddle = { x: number; width: number }

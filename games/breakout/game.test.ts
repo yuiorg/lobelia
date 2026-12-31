@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { ballOnPaddle } from './ball.ts'
 import { BLOCK } from './blocks.ts'
-import { BONUS_PER_LIFE, LIVES, WIDE_SECONDS, advance, createGame, placePaddle, press } from './game.ts'
+import { ENEMY, ENEMY_WAIT, SHOT, createEnemy } from './enemy.ts'
+import {
+  BONUS_PER_LIFE,
+  LIVES,
+  NARROW_SECONDS,
+  WIDE_SECONDS,
+  advance,
+  comboBonus,
+  createGame,
+  placePaddle,
+  press,
+} from './game.ts'
 import type { Game } from './game.ts'
 import { BLOCKS_PER_ITEM, ITEM } from './item.ts'
-import { FIELD, PADDLE } from './paddle.ts'
+import { FIELD, PADDLE, centerPaddle } from './paddle.ts'
 import { STAGES } from './stages.ts'
 
 const SPEED = 400
@@ -146,4 +157,83 @@ describe('アイテム', () => {
     expect(drop(wide)).toMatchObject(reset)
     expect(press({ ...wide, phase: 'cleared' }, 0)).toMatchObject(reset)
   })
+})
+
+describe('コンボ', () => {
+  it('続けて壊すと、2つ目からボーナスが増え、100 点で止まる', () => {
+    expect([0, 1, 2, 3, 11, 30].map(comboBonus)).toEqual([0, 0, 10, 20, 100, 100])
+    const game = hitOnly({ ...createGame(), combo: 2 }, 39)
+    expect(game).toMatchObject({ combo: 3, score: 10 + 20 })
+  })
+
+  it('バーで跳ね返すか、ボールを落とすと、最初から数え直す', () => {
+    const ball = { x: FIELD.width / 2, y: PADDLE.y - 15, vx: 0, vy: SPEED }
+    expect(advance({ ...createGame(), phase: 'playing', combo: 5, ball }, 0, 0.05).combo).toBe(0)
+    expect(drop({ ...createGame(), combo: 5 }).combo).toBe(0)
+  })
+})
+
+describe('敵', () => {
+  const still = { x: 20, y: 450, vx: 0, vy: 0 }
+  const playing = (changes: Partial<Game>): Game => ({ ...createGame(), phase: 'playing', ball: still, ...changes })
+  const enemy = { ...createEnemy(), x: 200 }
+
+  it('待つ時間が過ぎると1体ずつ出て、決まった数で終わる', () => {
+    let game = playing({ enemiesLeft: 2 })
+    const wait = () => {
+      for (let i = 0; i < ENEMY_WAIT * 20 + 2; i++) game = advance(game, 0, 0.05)
+    }
+    wait()
+    expect(game.enemy).not.toBeNull()
+    expect(game.enemiesLeft).toBe(1)
+    wait()
+    expect(game.enemiesLeft).toBe(1)
+    game = { ...game, enemy: null }
+    wait()
+    expect(game).toMatchObject({ enemiesLeft: 0 })
+    game = { ...game, enemy: null }
+    wait()
+    expect(game.enemy).toBeNull()
+  })
+
+  it('ボールを当てると倒せて、得点が入り、ボールは跳ね返る', () => {
+    const ball = { x: enemy.x + 24, y: enemy.y + ENEMY.height + 15, vx: 0, vy: -SPEED }
+    const game = advance(playing({ enemy, ball, combo: 1 }), 0, 0.05)
+    expect(game).toMatchObject({ enemy: null, score: ENEMY.score + comboBonus(2), combo: 2 })
+    expect(game.ball.vy).toBe(SPEED)
+  })
+
+  it('弾がバーに当たると縮み、時間がたつと戻る。残り数は減らない', () => {
+    const start = createGame().paddle
+    const shots = [{ x: start.x + 40, y: PADDLE.y - SHOT.height - 1 }]
+    let game = advance(playing({ shots, wideSeconds: 5 }), 0, 0.05)
+    const narrow = { narrowSeconds: NARROW_SECONDS, wideSeconds: 0, lives: LIVES, paddle: { width: PADDLE.narrowWidth } }
+    expect(game).toMatchObject({ ...narrow, shots: [] })
+    for (let i = 0; i < NARROW_SECONDS * 20 + 2; i++) game = advance(game, 0, 0.05)
+    expect(game.paddle.width).toBe(PADDLE.width)
+  })
+
+  it('縮んでいる間にアイテムを取ると、すぐに伸びる', () => {
+    const items = [{ x: createGame().paddle.x + 20, y: PADDLE.y - ITEM.height - 1 }]
+    const game = advance(playing({ items, narrowSeconds: 5 }), 0, 0.05)
+    expect(game).toMatchObject({ narrowSeconds: 0, paddle: { width: PADDLE.wideWidth } })
+  })
+})
+
+// 動く壁や敵があっても、ボールが挟まったり、同じ所を回り続けたりしないことを確かめる
+it.each([0.1, 0.25, 0.4, 0.6, -0.3, -0.5])('角度 %s で発射しても、全部の面を最後まで消せる', (angle) => {
+  let game = createGame()
+  for (let stage = 0; stage < STAGES.length; stage++) {
+    game = press(game, angle)
+    const { speed } = STAGES[stage]
+    for (let frame = 0; game.phase === 'playing' && frame < 60 * 600; frame++) {
+      const aim = game.ball.x + Math.sin(frame / 50) * (game.paddle.width * 0.4)
+      game = advance(placePaddle(game, centerPaddle(game.paddle, aim)), 0, 1 / 60)
+      expect(Math.hypot(game.ball.vx, game.ball.vy)).toBeCloseTo(speed)
+      expect(Math.abs(game.ball.vy)).toBeGreaterThan(1)
+    }
+    expect(game.lives).toBe(LIVES)
+    expect(game.phase).toBe(stage === STAGES.length - 1 ? 'completed' : 'cleared')
+    game = press(game, 0)
+  }
 })

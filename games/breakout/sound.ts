@@ -5,9 +5,17 @@ import type { GameEvent } from './events.ts'
 /** 得点の高い段ほど、高い音にする（ドレミソラド）。 */
 const BREAK_FREQUENCIES = [523, 587, 659, 784, 880, 1047]
 
-const NOTES: Record<Exclude<GameEvent['type'], 'break'>, Note[]> = {
+type FixedEvent = Exclude<GameEvent['type'], 'break'>
+
+const NOTES: Record<FixedEvent, Note[]> = {
   launch: [{ frequency: 330, to: 660, seconds: 0.12 }],
   bounce: [{ frequency: 262, seconds: 0.08 }],
+  wall: [{ frequency: 196, seconds: 0.08 }],
+  defeat: [
+    { frequency: 440, to: 880, seconds: 0.12 },
+    { frequency: 1175, at: 0.1, seconds: 0.18 },
+  ],
+  shrink: [{ frequency: 440, to: 196, seconds: 0.22 }],
   catch: [
     { frequency: 659, seconds: 0.09 },
     { frequency: 988, at: 0.08, seconds: 0.16 },

@@ -26,10 +26,12 @@ export function createBlocks(rows: readonly string[]): Block[] {
   )
 }
 
-/** ブロックの中でいちばん近い点から、(x, y) までのずれ。 */
-export function offsetFromBlock(x: number, y: number, block: Block): { dx: number; dy: number } {
+type Size = { width: number; height: number }
+
+/** 左上が box、大きさが size の四角の中でいちばん近い点から、(x, y) までのずれ。 */
+export function offsetFrom(x: number, y: number, box: { x: number; y: number }, size: Size): { dx: number; dy: number } {
   return {
-    dx: x - Math.min(Math.max(x, block.x), block.x + BLOCK.width),
-    dy: y - Math.min(Math.max(y, block.y), block.y + BLOCK.height),
+    dx: x - Math.min(Math.max(x, box.x), box.x + size.width),
+    dy: y - Math.min(Math.max(y, box.y), box.y + size.height),
   }
 }

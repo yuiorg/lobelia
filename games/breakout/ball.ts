@@ -1,7 +1,11 @@
-import { offsetFromBlock } from './blocks.ts'
+import { BLOCK, offsetFrom } from './blocks.ts'
 import type { Block } from './blocks.ts'
+import { ENEMY } from './enemy.ts'
+import type { Enemy } from './enemy.ts'
 import { FIELD, PADDLE } from './paddle.ts'
 import type { Paddle } from './paddle.ts'
+import { WALL } from './wall.ts'
+import type { Wall } from './wall.ts'
 
 export const BALL = { radius: 8 } as const
 
@@ -27,25 +31,40 @@ export function isLost(ball: Ball): boolean {
   return ball.y - BALL.radius > FIELD.height
 }
 
-/** ボールを進める。当たったブロックは、返す blocks から除く。 */
+/** 前と後を比べて、バーで跳ね返したかを調べる。動く壁や敵はバーよりずっと上にあるので、高さで見分けられる。 */
+export function bouncedOnPaddle(before: Ball, after: Ball): boolean {
+  return before.vy > 0 && after.vy < 0 && after.y > PADDLE.y - 60
+}
+
+/** ボールを進める。当たったブロックは、返す blocks から除く。敵に当たったときは、返す enemy を null にする。 */
 export function moveBall(
   ball: Ball,
   paddle: Paddle,
   blocks: readonly Block[],
   seconds: number,
-): { ball: Ball; blocks: readonly Block[] } {
+  { walls = [], enemy = null }: { walls?: readonly Wall[]; enemy?: Enemy | null } = {},
+): { ball: Ball; blocks: readonly Block[]; enemy: Enemy | null } {
   const steps = Math.ceil(seconds / MAX_STEP)
   let next = ball
   let rest = blocks
+  let foe = enemy
   for (let i = 0; i < steps; i++) {
     next = step(next, paddle, seconds / steps)
+    for (const wall of walls) next = bounceOnWall(next, wall)
+    if (foe) {
+      const offset = offsetFrom(next.x, next.y, foe, ENEMY)
+      if (Math.hypot(offset.dx, offset.dy) < BALL.radius) {
+        next = bounce(next, offset)
+        foe = null
+      }
+    }
     const hit = nearestHit(next, rest)
     if (hit) {
-      next = bounceOnBlock(next, hit)
+      next = bounce(next, offsetFrom(next.x, next.y, hit, BLOCK))
       rest = rest.filter((block) => block !== hit)
     }
   }
-  return { ball: next, blocks: rest }
+  return { ball: next, blocks: rest, enemy: foe }
 }
 
 /** 同時に2つ以上に触れたときは、いちばん近い1つだけに当てる。 */
@@ -53,7 +72,7 @@ function nearestHit(ball: Ball, blocks: readonly Block[]): Block | undefined {
   let nearest: Block | undefined
   let shortest: number = BALL.radius
   for (const block of blocks) {
-    const { dx, dy } = offsetFromBlock(ball.x, ball.y, block)
+    const { dx, dy } = offsetFrom(ball.x, ball.y, block, BLOCK)
     const distance = Math.hypot(dx, dy)
     if (distance < shortest) {
       nearest = block
@@ -63,11 +82,26 @@ function nearestHit(ball: Ball, blocks: readonly Block[]): Block | undefined {
   return nearest
 }
 
-/** 横の面に当たれば左右、上下の面に当たれば上下の向きを変える。向きは必ずブロックの外側へそろえる。 */
-function bounceOnBlock(ball: Ball, block: Block): Ball {
-  const { dx, dy } = offsetFromBlock(ball.x, ball.y, block)
+/** 横の面に当たれば左右、上下の面に当たれば上下の向きを変える。向きは必ず外側へそろえる。 */
+function bounce(ball: Ball, { dx, dy }: { dx: number; dy: number }): Ball {
   if (Math.abs(dx) > Math.abs(dy)) return { ...ball, vx: Math.sign(dx) * Math.abs(ball.vx) }
-  return { ...ball, vy: Math.sign(dy) * Math.abs(ball.vy) }
+  // 動く敵がボールに重なってきて、ボールの中心が中に入っていたときは、来た向きへ返す
+  return { ...ball, vy: dy === 0 ? -ball.vy : Math.sign(dy) * Math.abs(ball.vy) }
+}
+
+/** 壁は消えずに動き続けるので、めり込んだ分を押し戻す。戻さないと、ボールが壁の中に取り残されることがある。 */
+function bounceOnWall(ball: Ball, wall: Wall): Ball {
+  const { dx, dy } = offsetFrom(ball.x, ball.y, wall, WALL)
+  const distance = Math.hypot(dx, dy)
+  if (distance >= BALL.radius) return ball
+  if (distance === 0) {
+    // 中心まで入っていたら、近いほうの上下の面から出す
+    const above = ball.y < wall.y + WALL.height / 2
+    const y = above ? wall.y - BALL.radius : wall.y + WALL.height + BALL.radius
+    return bounce({ ...ball, y }, { dx: 0, dy: above ? -1 : 1 })
+  }
+  const push = BALL.radius / distance - 1
+  return bounce({ ...ball, x: ball.x + dx * push, y: ball.y + dy * push }, { dx, dy })
 }
 
 function step(ball: Ball, paddle: Paddle, seconds: number): Ball {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCK } from './blocks.ts'
+import { createEnemy } from './enemy.ts'
 import { eventsBetween } from './events.ts'
 import { advance, createGame, press } from './game.ts'
 import type { Game } from './game.ts'
@@ -49,6 +50,21 @@ describe('eventsBetween', () => {
     const items = [{ x: createGame().paddle.x, y: PADDLE.y - ITEM.height - 1 }]
     expect(typesOf(playing({ ball: still, items }))).toEqual(['catch'])
     expect(typesOf(playing({ ball: still, items, wideSeconds: 5 }))).toEqual(['catch'])
+  })
+
+  it('動く壁で跳ね返したときは、バーの音にしない', () => {
+    const walls = [{ x: 200, y: 296, vx: 0 }]
+    expect(typesOf(playing({ walls, ball: { x: 250, y: 280, vx: 0, vy: 400 } }))).toEqual(['wall'])
+    expect(typesOf(playing({ walls, ball: { x: 250, y: 15, vx: 0, vy: -400 } }))).toEqual([])
+    expect(typesOf(playing({ walls, ball: { x: 240, y: PADDLE.y - 15, vx: 0, vy: 400 } }))).toEqual(['bounce'])
+  })
+
+  it('敵を倒したときと、敵の弾に当たったとき', () => {
+    const enemy = { ...createEnemy(), x: 200 }
+    const ball = { x: 224, y: enemy.y - 15, vx: 0, vy: 400 }
+    expect(typesOf(playing({ enemy, ball }))).toEqual(['defeat'])
+    const shots = [{ x: createGame().paddle.x + 10, y: PADDLE.y - 19 }]
+    expect(typesOf(playing({ ball: still, shots }))).toEqual(['shrink'])
   })
 
   it('ボールを落としたときと、最後の1つを落としたとき', () => {

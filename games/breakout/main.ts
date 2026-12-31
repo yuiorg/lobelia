@@ -1,8 +1,11 @@
 import { BALL } from './ball.ts'
 import { createBest, isNewBest, updateBest } from './best.ts'
 import { BLOCK } from './blocks.ts'
+import { ENEMY, SHOT } from './enemy.ts'
+import type { Enemy } from './enemy.ts'
 import { eventsBetween } from './events.ts'
-import { BONUS_PER_LIFE, advance, createGame, placePaddle, press } from './game.ts'
+import type { GameEvent } from './events.ts'
+import { BONUS_PER_LIFE, advance, comboBonus, createGame, placePaddle, press } from './game.ts'
 import type { Game, Phase } from './game.ts'
 import { ITEM } from './item.ts'
 import type { Item } from './item.ts'
@@ -11,6 +14,8 @@ import { PIECE, breakBlock, movePieces } from './pieces.ts'
 import type { Piece } from './pieces.ts'
 import { playSound } from './sound.ts'
 import { STAGES } from './stages.ts'
+import { WALL } from './wall.ts'
+import type { Wall } from './wall.ts'
 import { load, save } from '../../src/storage.ts'
 import { unlockSound } from '../../src/sound.ts'
 
@@ -24,6 +29,8 @@ const ROW_COLORS = ['#6a5acd', '#3d8fd6', '#1f9e96', '#6fa83a', '#d9a21b', '#c95
 const PADDLE_COLOR = '#2f6fc4'
 /** アイテムと、伸びている間のバーの色。 */
 const WIDE = '#17804f'
+/** 敵の弾と、縮んでいる間のバーの色。 */
+const NARROW = '#c0392b'
 const TEXT = '#22304a'
 const TEXT_MUTED = '#5b6b86'
 const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif"
@@ -32,6 +39,8 @@ const keys = { left: false, right: false }
 let game = createGame()
 /** 飛び散っている途中のかけら。 */
 let pieces: Piece[] = []
+/** 壊した場所に浮かべる、コンボなどの文。life は 1 から始まり、0 になると消える。 */
+let popup: { text: string; x: number; y: number; life: number } | null = null
 /** 別のタブやアプリへ移って、止めているところ。 */
 let paused = false
 /** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
@@ -67,11 +76,25 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 /** 動きを減らす設定の人には、かけらを飛ばさない。 */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
+function popupFor(event: GameEvent, combo: number): typeof popup {
+  const bonus = comboBonus(combo)
+  if (event.type === 'defeat') {
+    const { x, y } = event.enemy
+    return { text: `撃破 +${ENEMY.score + bonus}`, x: x + ENEMY.width / 2, y, life: 1 }
+  }
+  if (event.type !== 'break' || bonus === 0) return null
+  const { x, y } = event.block
+  return { text: `${combo}コンボ +${bonus}`, x: x + BLOCK.width / 2, y, life: 1 }
+}
+
 /** 次の状態に変え、その間に起きたことに音と演出を付ける。 */
 function update(next: Game) {
   for (const event of eventsBetween(game, next)) {
     if (soundOn) playSound(event)
-    if (event.type === 'break' && !reducedMotion.matches) pieces.push(...breakBlock(event.block, Math.random))
+    popup = popupFor(event, next.combo) ?? popup
+    if (reducedMotion.matches) continue
+    if (event.type === 'break') pieces.push(...breakBlock(event.block, Math.random))
+    if (event.type === 'defeat') pieces.push(...breakBlock({ ...event.enemy, row: 0, score: 0 }, Math.random))
   }
   if (next.score !== game.score) {
     const previousBest = best.best
@@ -217,9 +240,65 @@ function drawItem({ x, y }: Item) {
 }
 
 /** 伸びている間は色を変え、元に戻る前の3秒は、ゆっくり点滅して知らせる。 */
-function paddleColor(wideSeconds: number): string {
-  if (wideSeconds === 0) return PADDLE_COLOR
-  return wideSeconds < 3 && wideSeconds % 0.6 < 0.3 ? PADDLE_COLOR : WIDE
+function paddleColor({ wideSeconds, narrowSeconds }: Game): string {
+  const seconds = Math.max(wideSeconds, narrowSeconds)
+  if (seconds === 0 || (seconds < 3 && seconds % 0.6 < 0.3)) return PADDLE_COLOR
+  return wideSeconds > 0 ? WIDE : NARROW
+}
+
+/** ブロックと違って壊れないことが分かるように、びょうを付けた金属の板にする。 */
+function drawWall({ x, y }: Wall) {
+  context.fillStyle = '#6b7890'
+  context.beginPath()
+  context.roundRect(x, y, WALL.width, WALL.height, 3)
+  context.fill()
+  context.fillStyle = '#d5dce8'
+  for (const rivet of [10, WALL.width / 2, WALL.width - 10]) {
+    context.beginPath()
+    context.arc(x + rivet, y + WALL.height / 2, 2.5, 0, Math.PI * 2)
+    context.fill()
+  }
+}
+
+function drawEnemy({ x, y, vx }: Enemy) {
+  const { width, height } = ENEMY
+  context.fillStyle = rowColor(0)
+  // 丸い頭と、ぎざぎざのすそ
+  context.beginPath()
+  context.moveTo(x, y + height)
+  context.lineTo(x, y + 16)
+  context.quadraticCurveTo(x, y, x + width / 2, y)
+  context.quadraticCurveTo(x + width, y, x + width, y + 16)
+  context.lineTo(x + width, y + height)
+  for (let i = 5; i > 0; i--) context.lineTo(x + (width * i) / 6, y + height - (i % 2 === 1 ? 7 : 0))
+  context.closePath()
+  context.fill()
+  // 目は進む向きを見る
+  for (const eye of [16, 32]) {
+    context.fillStyle = '#fff'
+    context.beginPath()
+    context.arc(x + eye, y + 14, 5.5, 0, Math.PI * 2)
+    context.fill()
+    context.fillStyle = TEXT
+    context.beginPath()
+    context.arc(x + eye + Math.sign(vx) * 2, y + 14, 2.5, 0, Math.PI * 2)
+    context.fill()
+  }
+}
+
+/** ブロックに重なっても読めるように、白くふちどる。 */
+function drawPopup({ text, x, y, life }: NonNullable<typeof popup>) {
+  const left = Math.min(Math.max(x, 64), FIELD.width - 64)
+  const top = y - (reducedMotion.matches ? 0 : (1 - life) * 24)
+  context.globalAlpha = Math.min(life * 2, 1)
+  context.lineWidth = 5
+  context.lineJoin = 'round'
+  context.strokeStyle = '#fff'
+  context.font = `700 18px ${FONT}`
+  context.textAlign = 'center'
+  context.strokeText(text, left, top)
+  drawText(text, left, top, '700 18px', TEXT, 'center')
+  context.globalAlpha = 1
 }
 
 function draw() {
@@ -246,19 +325,31 @@ function draw() {
   }
   context.globalAlpha = 1
 
-  context.fillStyle = paddleColor(game.wideSeconds)
+  context.fillStyle = paddleColor(game)
   context.beginPath()
   context.roundRect(game.paddle.x, PADDLE.y, game.paddle.width, PADDLE.height, PADDLE.height / 2)
   context.fill()
 
-  if (game.phase === 'playing') game.items.forEach(drawItem)
+  if (game.phase === 'playing') {
+    game.items.forEach(drawItem)
+    context.fillStyle = NARROW
+    for (const { x, y } of game.shots) {
+      context.beginPath()
+      context.roundRect(x, y, SHOT.width, SHOT.height, SHOT.width / 2)
+      context.fill()
+    }
+  }
 
   if (game.phase === 'ready' || game.phase === 'playing') {
+    game.walls.forEach(drawWall)
+    if (game.enemy) drawEnemy(game.enemy)
     context.fillStyle = '#e8743b'
     context.beginPath()
     context.arc(game.ball.x, game.ball.y, BALL.radius, 0, Math.PI * 2)
     context.fill()
   }
+
+  if (popup) drawPopup(popup)
 
   const button = usesTouch ? 'タップ' : 'クリックかスペースキー'
   if (game.phase === 'ready') drawMessage(null, `${button}で発射`)
@@ -282,6 +373,7 @@ function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
   pieces = movePieces(pieces, seconds)
+  if (popup) popup = popup.life > seconds ? { ...popup, life: popup.life - seconds } : null
   if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
   draw()
   requestAnimationFrame(frame)
