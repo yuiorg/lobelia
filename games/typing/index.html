@@ -30,12 +30,13 @@
           </div>
           <div id="word">
             <p id="text"></p>
-            <p id="kana"><span class="done"></span><span class="rest"></span></p>
+            <p id="kana"><span class="done"></span><b class="next"></b><span class="rest"></span></p>
             <p id="romaji"><span class="done"></span><b class="next"></b><span class="rest"></span></p>
             <p id="gain" aria-hidden="true"></p>
           </div>
           <p id="message" role="status"></p>
-          <div id="keyboard" role="group" aria-label="キーボード"></div>
+          <div id="keyboard" role="group" aria-label="ローマ字のキーボード"></div>
+          <div id="flick" role="group" aria-label="かなのキーボード" hidden></div>
         </div>
         <div id="result" class="cover" role="dialog" aria-labelledby="result-title" hidden>
           <h2 id="result-title"></h2>
@@ -54,7 +55,20 @@
         </div>
         <div id="chooser" class="cover" role="dialog" aria-labelledby="chooser-title" hidden>
           <h2 id="chooser-title">60秒タイピング</h2>
-          <fieldset>
+          <fieldset id="methods">
+            <legend>打ち方</legend>
+            <label>
+              <input type="radio" name="method" value="flick" autocomplete="off" />
+              <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24 1l5 5H19zM24 31l5-5H19zM5 16l5-5v10zM43 16l-5-5v10z" /><text x="24" y="21">あ</text></svg>
+              フリック
+            </label>
+            <label>
+              <input type="radio" name="method" value="romaji" autocomplete="off" />
+              <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M3 5h12v10H3zM18 5h12v10H18zM33 5h12v10H33zM10 18h12v10H10zM26 18h12v10H26z" /></svg>
+              ローマ字
+            </label>
+          </fieldset>
+          <fieldset id="levels">
             <legend>難しさ</legend>
             <label><input type="radio" name="level" value="easy" autocomplete="off" />やさしい<small>短い言葉</small><small class="best"></small></label>
             <label><input type="radio" name="level" value="normal" autocomplete="off" />ふつう<small>長めの言葉</small><small class="best"></small></label>
@@ -69,9 +83,12 @@
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>出てきた言葉を、ローマ字で打ちます。60秒で何点取れるかを競います。</p>
+      <p>出てきた言葉を打ちます。60秒で何点取れるかを競います。</p>
       <p>かな1文字で10点です。1回もまちがえずに打ち切ると、その言葉の点が2倍になります。</p>
-      <p>「shi」と「si」のように打ち方がいくつかある字は、どれでも打てます。「案内」をオフにすると、次のキーの色が消えます。</p>
+      <p>スマホでは、始める前に「フリック」と「ローマ字」を選べます。最高得点は別々に残ります。</p>
+      <p>フリックは、キーに触れて、打ちたい字の向きへ指をすべらせて離します。「が」や「っ」は、「か」や「つ」のあとに「小゛゜」を押します。</p>
+      <p>ローマ字は、「shi」と「si」のように打ち方がいくつかある字を、どれでも打てます。</p>
+      <p>「案内」をオフにすると、次のキーの色が消えます。</p>
       <form method="dialog"><button>閉じる</button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>

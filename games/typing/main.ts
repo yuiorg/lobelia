@@ -1,8 +1,12 @@
 import { parseBest } from '../../src/best.ts'
 import { unlockSound } from '../../src/sound.ts'
+import { swipeDirection } from '../../src/swipe.ts'
+import type { Direction } from '../../src/swipe.ts'
 import { load, save } from '../../src/storage.ts'
+import { FLICK_ROWS } from './flick.ts'
+import type { FlickKey } from './flick.ts'
 import { LIMIT_MS, createGame, isOver, nextKey, press, summarize, tick, wordOf } from './game.ts'
-import type { Game } from './game.ts'
+import type { Game, Method } from './game.ts'
 import { restKeys } from './romaji.ts'
 import { playSound } from './sound.ts'
 import type { Sound } from './sound.ts'
@@ -25,6 +29,7 @@ const romajiText = element('romaji')
 const gainText = element('gain')
 const messageText = element('message')
 const keyboard = element('keyboard')
+const flickboard = element('flick')
 const result = element('result')
 const chooser = element('chooser')
 const closeButton = element<HTMLButtonElement>('close')
@@ -37,6 +42,8 @@ const HURRY_MS = 10_000
 /** 打っている勢いで結果の画面のボタンを押さないように、少し待ってから出す。 */
 const RESULT_MS = 1200
 const FLASH_MS = 120
+/** この距離（画面上のpx）だけ指がすべったら、フリックとみなす。 */
+const FLICK_DISTANCE = 16
 
 const keyLabel = (key: string) => (key === '-' ? 'ー' : key.toUpperCase())
 
@@ -79,15 +86,31 @@ const sound = (name: Sound) => soundOn && playSound(name)
 // ---- 記録 ----
 
 const LEVEL_KEY = 'typing-level'
-const bestKey = (level: Level) => `typing-best-${level}`
+const METHOD_KEY = 'typing-method'
+/** 打ち方で点の取りやすさが違うので、記録を分ける。 */
+const bestKey = (level: Level, method: Method) => `typing-best-${method === 'flick' ? 'flick-' : ''}${level}`
 /** 保存が禁止されているブラウザでも、開いている間は記録を残す。 */
-const bests = new Map<Level, number>()
-const bestOf = (level: Level) => Math.max(parseBest(load(bestKey(level))), bests.get(level) ?? 0)
+const bests = new Map<string, number>()
+const bestOf = (level: Level, method: Method) => {
+  const key = bestKey(level, method)
+  return Math.max(parseBest(load(key)), bests.get(key) ?? 0)
+}
 
 // ---- ゲーム ----
 
 let level: Level = LEVELS.find((level) => level === load(LEVEL_KEY)) ?? 'easy'
-let game: Game = createGame(WORDS[level], Math.random)
+
+/** 指で触れる画面がなければフリックはできないので、ローマ字だけにする。 */
+const canFlick = matchMedia('(any-pointer: coarse)').matches
+element('methods').hidden = !canFlick
+/** スマホやタブレットでは、選ぶまでフリックにしておく。 */
+const firstMethod = (): Method => {
+  if (!canFlick) return 'romaji'
+  const saved = load(METHOD_KEY)
+  if (saved === 'romaji' || saved === 'flick') return saved
+  return matchMedia('(pointer: coarse)').matches ? 'flick' : 'romaji'
+}
+let game: Game = createGame(WORDS[level], Math.random, firstMethod())
 /** 難しさを選んで始めたか。結果が出たら false に戻る。 */
 let playing = false
 /** 時間を数え始めた、または最後に数えた時刻。止まっている間は null。 */
@@ -119,6 +142,7 @@ function stop() {
 
 /** 時間を止める。次に打ったときに、また動き出す。 */
 function pause() {
+  releaseFlick()
   count()
   if (countedAt === null) return
   stop()
@@ -155,13 +179,15 @@ function restartAnimation(target: HTMLElement, name: string) {
 
 function finish() {
   stop()
+  releaseFlick()
   playing = false
   showNextKey()
-  const best = bestOf(level)
+  const key = bestKey(level, game.method)
+  const best = bestOf(level, game.method)
   const isBest = game.score > best
   if (isBest) {
-    bests.set(level, game.score)
-    save(bestKey(level), String(game.score))
+    bests.set(key, game.score)
+    save(key, String(game.score))
   }
   messageText.textContent = 'そこまで！'
   sound('finish')
@@ -170,7 +196,7 @@ function finish() {
 
 function showResult(best: number, isBest: boolean) {
   const { perSecond, accuracy, weak } = summarize(game)
-  element('result-title').textContent = `${LEVEL_NAMES[level]}の結果`
+  element('result-title').textContent = `${LEVEL_NAMES[level]}${game.method === 'flick' ? '（フリック）' : ''}の結果`
   element('result-score').textContent = `${game.score}点`
   const bestText = element('result-best')
   bestText.textContent = isBest ? '最高得点です！' : `最高得点 ${best}点`
@@ -187,12 +213,13 @@ function showResult(best: number, isBest: boolean) {
   else result.inert = true
 }
 
-function begin(next: Level) {
+function begin(next: Level, method: Method) {
   stop()
+  releaseFlick()
   clearTimeout(resultTimer)
   level = next
   save(LEVEL_KEY, level)
-  game = createGame(WORDS[level], Math.random)
+  game = createGame(WORDS[level], Math.random, method)
   playing = true
   chooser.hidden = result.hidden = true
   play.inert = result.inert = false
@@ -216,19 +243,32 @@ function setPart(parent: HTMLElement, name: string, text: string) {
 }
 
 function render() {
-  const { typing } = game
-  const rest = restKeys(typing)
+  const { typing, method } = game
+  const flicking = method === 'flick'
+  play.classList.toggle('flicking', flicking)
+  keyboard.hidden = flicking
+  flickboard.hidden = !flicking
+  romajiText.hidden = flicking
   scoreText.textContent = String(game.score)
   textText.textContent = wordOf(game).text
   setPart(kanaText, 'done', typing.kana.slice(0, typing.position))
-  setPart(kanaText, 'rest', typing.kana.slice(typing.position))
-  setPart(romajiText, 'done', typing.typed)
-  setPart(romajiText, 'next', rest[0])
-  setPart(romajiText, 'rest', rest.slice(1))
+  // フリックでは、かなのほうに次の字の印を付ける
+  const next = typing.position + (flicking ? 1 : 0)
+  setPart(kanaText, 'next', typing.kana.slice(typing.position, next))
+  setPart(kanaText, 'rest', typing.kana.slice(next))
+  // 「が」の「か」まで打ったところ
+  kanaText.classList.toggle('half', flicking && typing.current !== '')
+  if (!flicking) {
+    const rest = restKeys(typing)
+    setPart(romajiText, 'done', typing.typed)
+    setPart(romajiText, 'next', rest[0])
+    setPart(romajiText, 'rest', rest.slice(1))
+  }
   showNextKey()
 }
 
 const ROWS = ['qwertyuiop', 'asdfghjkl-', 'zxcvbnm']
+/** 打つ字と、それが載っているキー。 */
 const keys = new Map<string, HTMLButtonElement>()
 for (const letters of ROWS) {
   const row = document.createElement('div')
@@ -253,9 +293,86 @@ for (const letters of ROWS) {
   keyboard.append(row)
 }
 
+// ---- フリックのキーボード ----
+
+const DIRECTIONS: readonly (Direction | null)[] = [null, 'left', 'up', 'right', 'down']
+/** フリックのキーの中の、それぞれの字。次にすべらせる向きを示すのに使う。 */
+const petals = new Map<string, HTMLElement>()
+
+type Flick = { id: number; key: FlickKey; button: HTMLButtonElement; x: number; y: number; letter: string }
+let flick: Flick | null = null
+
+for (const letters of FLICK_ROWS) {
+  for (const key of letters) {
+    if (!key) continue
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.tabIndex = -1
+    button.setAttribute('aria-label', key[0])
+    const cap = document.createElement('span')
+    key.forEach((letter, i) => {
+      if (!letter) return
+      const petal = document.createElement('i')
+      petal.className = DIRECTIONS[i] ?? 'center'
+      petal.textContent = letter
+      petals.set(letter, petal)
+      keys.set(letter, button)
+      cap.append(petal)
+    })
+    button.append(cap)
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      // 速く打つと、前の指を離す前に次のキーに触れる。前の字は、そのときに決める
+      commitFlick()
+      if (!playing || covered()) return
+      button.setPointerCapture(event.pointerId)
+      flick = { id: event.pointerId, key, button, x: event.clientX, y: event.clientY, letter: key[0] }
+      showFlick()
+    })
+    button.addEventListener('pointermove', (event) => moveFlick(event))
+    button.addEventListener('pointerup', (event) => {
+      moveFlick(event)
+      if (flick?.id === event.pointerId) commitFlick()
+    })
+    button.addEventListener('pointercancel', (event) => flick?.id === event.pointerId && releaseFlick())
+    // 読み上げの機能などから押されたとき
+    button.addEventListener('click', (event) => event.detail === 0 && type(key[0]))
+    flickboard.append(button)
+  }
+}
+
+function moveFlick({ pointerId, clientX, clientY }: PointerEvent) {
+  if (flick?.id !== pointerId) return
+  const direction = swipeDirection(clientX - flick.x, clientY - flick.y, FLICK_DISTANCE)
+  flick.letter = flick.key[DIRECTIONS.indexOf(direction)]
+  showFlick()
+}
+
+/** 今離すと打てる字を、指に隠れないようにキーの上に出す。 */
+function showFlick() {
+  if (!flick) return
+  flick.button.dataset.pop = flick.letter
+  flick.button.classList.toggle('pressed', flick.letter !== '')
+}
+
+function releaseFlick() {
+  flick?.button.classList.remove('pressed')
+  flick = null
+}
+
+/** 字のない向きへすべらせたときは、何も打たない。 */
+function commitFlick() {
+  const letter = flick?.letter
+  releaseFlick()
+  if (letter) type(letter)
+}
+
 function showNextKey() {
   const next = guideOn && playing ? nextKey(game) : null
-  for (const [key, button] of keys) button.classList.toggle('next', key === next)
+  const button = next === null ? undefined : keys.get(next)
+  for (const other of keys.values()) other.classList.toggle('next', other === button)
+  for (const [letter, petal] of petals) petal.classList.toggle('aim', letter === next)
 }
 
 /** 打ったキーを、少しの間だけ光らせる。 */
@@ -269,16 +386,23 @@ function flash(key: string, wrong: boolean) {
 
 // ---- 難しさを選ぶ ----
 
-const option = (level: Level) => chooser.querySelector<HTMLInputElement>(`input[value="${level}"]`)!
+const option = (value: Level | Method) => chooser.querySelector<HTMLInputElement>(`input[value="${value}"]`)!
+const chosenMethod = (): Method => (option('flick').checked ? 'flick' : 'romaji')
+
+function showBests() {
+  for (const level of LEVELS) {
+    const best = bestOf(level, chosenMethod())
+    option(level).parentElement!.querySelector('.best')!.textContent = best > 0 ? `最高 ${best}点` : ''
+  }
+}
+element('methods').addEventListener('change', showBests)
 
 function showChooser() {
   if (!chooser.hidden) return
   pause()
-  for (const level of LEVELS) {
-    const best = bestOf(level)
-    option(level).parentElement!.querySelector('.best')!.textContent = best > 0 ? `最高 ${best}点` : ''
-  }
   option(level).checked = true
+  option(game.method).checked = true
+  showBests()
   // 途中のゲームがあるときだけ、戻れるようにする
   closeButton.hidden = !playing
   chooser.hidden = false
@@ -293,13 +417,17 @@ function closeChooser() {
   newButton.focus({ preventScroll: true })
 }
 
-const start = () => begin(LEVELS.find((level) => option(level).checked)!)
+function start() {
+  const method = chosenMethod()
+  save(METHOD_KEY, method)
+  begin(LEVELS.find((level) => option(level).checked)!, method)
+}
 
 newButton.addEventListener('click', showChooser)
 element('change').addEventListener('click', showChooser)
 element('start').addEventListener('click', start)
 closeButton.addEventListener('click', closeChooser)
-element('again').addEventListener('click', () => begin(level))
+element('again').addEventListener('click', () => begin(level, game.method))
 chooser.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
   event.preventDefault()
@@ -323,7 +451,7 @@ window.addEventListener('keydown', (event) => {
     return
   }
   const letter = letterOf(event)
-  if (!letter || !playing || covered()) return
+  if (!letter || game.method !== 'romaji' || !playing || covered()) return
   event.preventDefault()
   type(letter)
 })

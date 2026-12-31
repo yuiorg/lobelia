@@ -59,3 +59,14 @@ it('お題は、抜けたり重なったりせずに並べ替えられる', () =
   expect(words).not.toEqual(WORDS.easy)
   expect(new Set(words)).toEqual(new Set(WORDS.easy))
 })
+
+it('フリックでも、同じ点が入り、まちがえたかなが残る', () => {
+  const words = [{ text: '学校', kana: 'がっこう' }]
+  let game = createGame(words, Math.random, 'flick')
+  expect(nextKey(game)).toBe('か')
+  game = press(game, 'さ').game
+  for (const input of ['か', '小゛゜', 'つ', '小゛゜', 'こ', 'う']) game = press(game, input).game
+  expect(game).toMatchObject({ score: 40, keys: 6, misses: 1, missed: { か: 1 } })
+  for (const input of ['か', '゛', 'つ', '小', 'こ', 'う']) game = press(game, input).game
+  expect(game.score).toBe(120)
+})
