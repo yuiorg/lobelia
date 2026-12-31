@@ -12,7 +12,10 @@
       <header>
         <h1>マインスイーパー</h1>
         <button id="sound" type="button" aria-pressed="true">音 オン</button>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="controls">
         <fieldset id="levels">
@@ -28,13 +31,15 @@
         <p id="message" role="status"></p>
         <p id="time"></p>
       </div>
-      <p class="mouse">
-        クリックでマスを開き、右クリックで旗を立てます。<br />キーボードでは、矢印キーで移動、スペースキーで開く、Fキーで旗です。
-      </p>
-      <p class="touch">
-        タップでマスを開き、長押しで旗を立てます。
-      </p>
     </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p>地雷のないマスを、すべて開くとクリアです。数字は、周りの8マスにある地雷の数です。</p>
+      <p class="mouse">クリックでマスを開き、右クリックで旗を立てます。</p>
+      <p class="mouse">キーボードでは、矢印キーで移動、スペースキーで開く、Fキーで旗です。</p>
+      <p class="touch">タップでマスを開き、長押しで旗を立てます。</p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

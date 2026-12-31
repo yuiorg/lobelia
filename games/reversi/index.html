@@ -11,7 +11,10 @@
     <main>
       <header>
         <h1>リバーシ</h1>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="status">
         <p id="mine" class="score"><span class="stone"></span>あなた <b></b></p>
@@ -22,12 +25,6 @@
         <button id="undo" type="button">1手戻す</button>
         <button id="new" type="button">新しい対局</button>
       </div>
-      <details>
-        <summary>遊び方</summary>
-        <p>相手の石を自分の石で挟むと、裏返って自分の石になります。小さな点のあるマスに置けます。最後に石が多いほうの勝ちです。</p>
-        <p>置ける場所がないときは、自動でパスになります。「1手戻す」で、自分が前に置くところまで戻れます。</p>
-        <p class="mouse">キーボードでは、矢印キーで移動し、スペースキーで置きます。</p>
-      </details>
       <div class="info">
         <p id="message" role="status"></p>
         <p id="record"></p>
@@ -66,6 +63,13 @@
         </div>
       </div>
     </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p>相手の石を自分の石で挟むと、裏返って自分の石になります。小さな点のあるマスに置けます。最後に石が多いほうの勝ちです。</p>
+      <p>置ける場所がないときは、自動でパスになります。「1手戻す」で、自分が前に置くところまで戻れます。</p>
+      <p class="mouse">キーボードでは、矢印キーで移動し、スペースキーで置きます。</p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

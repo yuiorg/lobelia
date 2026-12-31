@@ -11,7 +11,10 @@
     <main>
       <header>
         <h1>タイピング</h1>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="status">
         <p>得点 <b id="score">0</b></p>
@@ -19,12 +22,6 @@
         <button id="guide" type="button" aria-pressed="true">案内 オン</button>
         <button id="sound" type="button" aria-pressed="true">音 オン</button>
       </div>
-      <details>
-        <summary>遊び方</summary>
-        <p>出てきた言葉を、ローマ字で打ちます。60秒で何点取れるかを競います。</p>
-        <p>かな1文字で10点です。1回もまちがえずに打ち切ると、その言葉の点が2倍になります。</p>
-        <p>「shi」と「si」のように打ち方がいくつかある字は、どれでも打てます。「案内」をオフにすると、次のキーの色が消えます。</p>
-      </details>
       <div class="stage">
         <div id="play">
           <div class="clock">
@@ -70,6 +67,13 @@
         </div>
       </div>
     </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p>出てきた言葉を、ローマ字で打ちます。60秒で何点取れるかを競います。</p>
+      <p>かな1文字で10点です。1回もまちがえずに打ち切ると、その言葉の点が2倍になります。</p>
+      <p>「shi」と「si」のように打ち方がいくつかある字は、どれでも打てます。「案内」をオフにすると、次のキーの色が消えます。</p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

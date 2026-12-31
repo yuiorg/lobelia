@@ -10,6 +10,7 @@ import { DIRECTIONS, floorOf, isCleared, offset, parseLevel, walkTo } from './ru
 import { formatMoves, resume } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const boardElement = element('board')
@@ -351,7 +352,7 @@ window.addEventListener('pointerdown', (event) => {
   release()
   // 2本目の指が触れたら拡大の操作なので、動かさない
   if (!event.isPrimary || event.button !== 0) return
-  if ((event.target as Element).closest('button, a, summary, [role="dialog"]')) return
+  if ((event.target as Element).closest('button, a, [role="dialog"]')) return
   const { pointerId, clientX: x, clientY: y } = event
   hold = { pointerId, x, y, touch: event.pointerType !== 'mouse', direction: null }
 })
@@ -408,6 +409,8 @@ undoButton.addEventListener('pointerdown', (event) => {
 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) undoButton.addEventListener(type, stopRepeating)
 // ここでは、キーボードと読み上げの操作だけを受け取る
 undoButton.addEventListener('click', (event) => event.detail === 0 && undoMove())
+
+setUpHelp()
 
 window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない

@@ -17,6 +17,7 @@ import { formatGame, parseGame } from './saved.ts'
 import { shuffleSolvable } from './solver.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const boardElement = element('board')
@@ -108,13 +109,15 @@ let asking = false
 /** 止まっている間にたまった時間（ミリ秒）。動いている間は、resumedAt からの時間を足す。 */
 let elapsed = 0
 let resumedAt: number | null = null
+/** 遊び方を開いているか。 */
+let readingHelp = false
 
 const elapsedNow = () => elapsed + (resumedAt === null ? 0 : performance.now() - resumedAt)
 
 /** 最初の1手からクリアまで、画面を見ている間だけ時間を測る。 */
 function updateClock() {
   elapsed = elapsedNow()
-  const running = !document.hidden && !isCleared(tableOf(game)) && (elapsed > 0 || game.moves.length > 0)
+  const running = !document.hidden && !readingHelp && !isCleared(tableOf(game)) && (elapsed > 0 || game.moves.length > 0)
   resumedAt = running ? performance.now() : null
   showTime()
 }
@@ -531,6 +534,13 @@ document.addEventListener('visibilitychange', () => {
   saveGame()
 })
 window.addEventListener('pagehide', saveGame)
+
+function readHelp(reading: boolean) {
+  readingHelp = reading
+  updateClock()
+}
+setUpHelp({ onOpen: () => readHelp(true), onClose: () => readHelp(false) })
+
 setInterval(showTime, 250)
 
 new ResizeObserver(() => {

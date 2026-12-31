@@ -141,6 +141,17 @@ test('時計は最初の1手から進み、開き直しても続きから遊べ�
   expect(await names(page)).toEqual(start)
 })
 
+test('遊び方を読んでいる間は、時間を数えない', async ({ page }) => {
+  await page.locator('#stock').click()
+  await page.clock.runFor(2000)
+  await page.locator('#help-button').click()
+  await page.clock.runFor(5000)
+  await expect(page.locator('#time')).toHaveText('2秒')
+  await page.keyboard.press('Escape')
+  await page.clock.runFor(1300)
+  await expect(page.locator('#time')).toHaveText('3秒')
+})
+
 test('最短より遅いクリアでは、記録を変えない。開き直しても結果が残る', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('solitaire-best-1', '60000'))
   const game = playAll(solution.slice(0, -1))

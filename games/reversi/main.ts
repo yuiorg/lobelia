@@ -10,6 +10,7 @@ import { LEVELS, describeRecord, formatMatch, formatRecord, parseMatch, parseRec
 import type { Match } from './saved.ts'
 import { TURN_MS, playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const boardElement = element('board')
@@ -276,6 +277,8 @@ element('look').addEventListener('click', () => {
   panel.hidden = true
   newButton.focus({ preventScroll: true })
 })
+setUpHelp()
+
 window.addEventListener('keydown', (event) => event.key === 'Escape' && closeChooser())
 
 if (saved) show(match.game)

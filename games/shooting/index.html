@@ -12,7 +12,10 @@
       <header>
         <h1>シューティング</h1>
         <button id="sound" type="button" aria-pressed="true">音 オン</button>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="controls">
         <fieldset>
@@ -24,12 +27,18 @@
         <button id="pause" type="button" disabled>一時停止</button>
       </div>
       <canvas id="game" aria-label="シューティングの画面"></canvas>
-      <div class="help">
+      <div class="below">
         <button id="bomb" type="button" disabled>ボム</button>
-        <p class="for-mouse">移動: 矢印キーかマウス（Shiftでゆっくり）<br />ボム: スペースキーかクリック ／ 一時停止: Pキー</p>
-        <p class="for-touch">指をすべらせて移動。弾は自動で出ます。</p>
       </div>
     </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p>弾は自動で出ます。敵や敵の弾が、機体の真ん中の緑の点に当たると、残りが1つ減ります。</p>
+      <p class="for-mouse">矢印キーかマウスで動かします。Shiftキーを押している間は、ゆっくり動きます。</p>
+      <p class="for-mouse">スペースキーかクリックでボムを使い、Pキーで一時停止します。</p>
+      <p class="for-touch">指をすべらせて動かします。指を離している間は止まります。「ボム」を押すと、敵の弾を消します。</p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

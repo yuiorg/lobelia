@@ -16,6 +16,7 @@ import {
 import { SOUNDS, eventBetween } from './events.ts'
 import { placeSolvableMines } from './solver.ts'
 import { formatTime } from '../../src/time.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const main = document.querySelector<HTMLElement>('main')!
 const levels = document.querySelector<HTMLFieldSetElement>('#levels')!
@@ -235,12 +236,23 @@ function render() {
   renderTime()
 }
 
+/** 遊び方を開いた時刻。閉じている間は null */
+let helpOpenedAt: number | null = null
+setUpHelp({
+  onOpen: () => (helpOpenedAt = performance.now()),
+  onClose: () => {
+    // 読んでいた時間は数えない
+    if (startedAt !== null && helpOpenedAt !== null) startedAt += performance.now() - helpOpenedAt
+    helpOpenedAt = null
+  },
+})
+
 /** 遊んでいる間は秒まで、終わったら小数第1位まで出す。 */
 function renderTime() {
   const text =
     finalTime !== null
       ? formatTime(finalTime, 1)
-      : formatTime(startedAt === null ? 0 : performance.now() - startedAt)
+      : formatTime(startedAt === null ? 0 : (helpOpenedAt ?? performance.now()) - startedAt)
   time.textContent = `時間: ${text}` + (best === null ? '' : `（最短 ${formatTime(best, 1)}）`)
 }
 

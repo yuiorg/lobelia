@@ -27,6 +27,10 @@ h1 {
   font-size: 1.25rem;
 }
 
+nav {
+  gap: 8px;
+}
+
 header a {
   font-size: 0.875rem;
 }
@@ -156,8 +160,8 @@ button {
 
 .stage {
   position: relative;
-  /* 説明の文まで画面の高さに収まる幅にする。盤面は正方形 */
-  width: min(100%, max(100dvh - 264px, 200px));
+  /* 画面の高さに収まる幅にする。盤面は正方形 */
+  width: min(100%, max(100dvh - 160px, 200px));
   margin: 0 auto;
 }
 
@@ -403,6 +407,10 @@ p {
 
 /* 幅の狭いスマホや、横向きのスマホでも、得点の行と、大きさの選択の行を、それぞれ1行に収める */
 @media (max-width: 380px), (orientation: landscape) and (max-height: 500px) {
+  h1 {
+    font-size: 1.125rem;
+  }
+
   fieldset label {
     padding-inline: 8px;
   }

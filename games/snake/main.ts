@@ -13,6 +13,7 @@ import { hitsWall, wallCells } from './stages.ts'
 import type { Stage } from './stages.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { swipeDirection } from '../../src/swipe.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 /** 1マスの大きさ。表示の大きさが変わっても、この座標で描く。 */
 const CELL = 24
@@ -148,6 +149,7 @@ function pauseIfPlaying() {
 
 // 別の画面やタブへ移ったら、見ていない間に進まないように止める
 window.addEventListener('blur', pauseIfPlaying)
+setUpHelp({ onOpen: pauseIfPlaying })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseIfPlaying()
 })

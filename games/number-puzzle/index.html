@@ -11,7 +11,10 @@
     <main>
       <header>
         <h1>数字合わせパズル</h1>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="scores">
         <p id="score">得点 0</p>
@@ -39,10 +42,15 @@
           </div>
         </div>
       </div>
-      <p class="mouse">矢印キーで、すべての数字をまとめて動かします。同じ数字がぶつかると、合わさって2倍になります。</p>
-      <p class="touch">スワイプで、すべての数字をまとめて動かします。同じ数字がぶつかると、合わさって2倍になります。</p>
-      <p id="goal"></p>
     </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p class="mouse">矢印キーで、すべての数字をまとめて動かします。</p>
+      <p class="touch">スワイプで、すべての数字をまとめて動かします。</p>
+      <p>同じ数字がぶつかると、合わさって2倍になります。</p>
+      <p id="goal"></p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

@@ -30,6 +30,17 @@ test('地雷のないマスをすべて開くとクリアになり、最短時�
   await expect(page.locator('#time')).toHaveText('時間: 0秒（最短 5.0秒）')
 })
 
+test('遊び方を読んでいる間は、時間を数えない', async ({ page }) => {
+  await cell(page, FIRST).click()
+  await page.clock.runFor(2000)
+  await page.locator('#help-button').click()
+  await page.clock.runFor(5000)
+  await expect(page.locator('#time')).toHaveText('時間: 2秒')
+  await page.keyboard.press('Escape')
+  await page.clock.runFor(1000)
+  await expect(page.locator('#time')).toHaveText('時間: 3秒')
+})
+
 test('地雷を開くと終わり、新しい盤面でやり直せる', async ({ page }) => {
   await cell(page, FIRST).click()
   await cell(page, MINE).click()

@@ -7,7 +7,7 @@ main {
     26px,
     min(
       (100vw - 50px) / var(--columns) - var(--gap),
-      (100dvh - 240px) / var(--rows) - var(--gap)
+      (100dvh - 187px) / var(--rows) - var(--gap)
     ),
     49px
   );
@@ -271,14 +271,36 @@ p {
   }
 }
 
-/* 幅320pxの画面でも、見出しとボタンを1行に収める */
-@media (max-width: 359px) {
-  header {
-    gap: 6px;
+/* 幅の狭いスマホでも、見出しとボタンを1行に収める */
+@media (max-width: 415px) {
+  header,
+  nav {
+    gap: 8px;
   }
 
   h1 {
     font-size: 1rem;
+  }
+
+  #sound {
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 359px) {
+  header,
+  nav {
+    gap: 6px;
+  }
+
+  h1 {
+    font-size: 0.875rem;
+  }
+
+  #sound,
+  header a,
+  #help-button {
+    font-size: 0.75rem;
   }
 
   #levels label {

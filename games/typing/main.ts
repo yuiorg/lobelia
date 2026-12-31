@@ -8,6 +8,7 @@ import { playSound } from './sound.ts'
 import type { Sound } from './sound.ts'
 import { LEVELS, WORDS } from './words.ts'
 import type { Level } from './words.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const scoreText = element('score')
@@ -328,6 +329,7 @@ window.addEventListener('keydown', (event) => {
 })
 
 document.addEventListener('visibilitychange', () => document.hidden && pause())
+setUpHelp({ onOpen: pause })
 
 render()
 showTime()

@@ -2,7 +2,7 @@
 
 main {
   /* 画面の高さに収まる幅にする。画面の縦横比は 3:4 */
-  width: min(100% - 32px, 480px, (100dvh - 132px) * 0.75);
+  width: min(100% - 32px, 480px, (100dvh - 102px) * 0.75);
   margin: 0 auto;
   padding: 16px 0;
 
@@ -23,7 +23,7 @@ header {
   /* 横向きのスマホなどで画面が細くなっても、見出しは1行のまま中央にそろえる */
   position: relative;
   left: 50%;
-  width: max(100%, 288px);
+  width: max(100%, min(344px, 100vw - 32px));
   transform: translateX(-50%);
   margin-bottom: 8px;
 }
@@ -61,13 +61,6 @@ canvas {
   background: var(--surface);
 }
 
-p {
-  margin: 8px 0 0;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
 .for-touch {
   display: none;
 }
@@ -79,5 +72,29 @@ p {
 
   .for-touch {
     display: block;
+  }
+}
+
+/* 幅の狭いスマホでも、見出しとボタンを1行に収める */
+@media (max-width: 380px) {
+  header,
+  nav {
+    gap: 8px;
+  }
+
+  #sound {
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 350px) {
+  h1 {
+    font-size: 1rem;
+  }
+
+  #sound,
+  header a,
+  #help-button {
+    font-size: 0.8125rem;
   }
 }

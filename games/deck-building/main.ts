@@ -12,6 +12,7 @@ import type { Game, Step } from './game.ts'
 import { describeRecord, formatGame, formatRecord, parseGame, parseRecord } from './saved.ts'
 import { playSound, soundOf } from './sound.ts'
 import type { Sound } from './sound.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const progressText = element('progress')
@@ -492,6 +493,8 @@ function begin(level: Level) {
 newButton.addEventListener('click', showChooser)
 closeButton.addEventListener('click', closeChooser)
 element('start').addEventListener('click', () => begin(LEVELS.find((level) => option(level).checked)!))
+
+setUpHelp()
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') return closeChooser()

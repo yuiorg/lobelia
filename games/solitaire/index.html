@@ -11,7 +11,10 @@
     <main>
       <header>
         <h1>ソリティア</h1>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="status">
         <p id="time">0秒</p>
@@ -28,16 +31,6 @@
         <button id="restart" type="button">新しく配る</button>
       </div>
       <p id="best"></p>
-      <details>
-        <summary>遊び方</summary>
-        <p class="mouse">カードはドラッグで動かします。クリックすると、置ける場所へ自動で動きます。矢印キーとEnterキーでも遊べます。</p>
-        <p class="touch">カードは指で動かします。軽く押すと、置ける場所へ自動で動きます。</p>
-        <p>
-          下の7列では、赤と黒を交互に、数字が1つずつ小さくなるように重ねます。空いた列に置けるのはKだけです。右上の4つに、マークごとにAからKまで重ねるとクリアです。
-        </p>
-        <p>左上の山札を押すと、カードをめくります。なくなったら、もう一度押すと山札に戻ります。</p>
-        <p>どの配り方も、最後まで解けます。行き詰まったら、1手戻して別の手を試してください。</p>
-      </details>
       <div class="stage">
         <div id="board" role="group" aria-label="盤面"></div>
         <button id="finish" type="button" hidden>残りを片付ける</button>
@@ -52,6 +45,17 @@
         </div>
       </div>
     </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p class="mouse">カードはドラッグで動かします。クリックすると、置ける場所へ自動で動きます。矢印キーとEnterキーでも遊べます。</p>
+      <p class="touch">カードは指で動かします。軽く押すと、置ける場所へ自動で動きます。</p>
+      <p>
+        下の7列では、赤と黒を交互に、数字が1つずつ小さくなるように重ねます。空いた列に置けるのはKだけです。右上の4つに、マークごとにAからKまで重ねるとクリアです。
+      </p>
+      <p>左上の山札を押すと、カードをめくります。なくなったら、もう一度押すと山札に戻ります。</p>
+      <p>どの配り方も、最後まで解けます。行き詰まったら、1手戻して別の手を試してください。</p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

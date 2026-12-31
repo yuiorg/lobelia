@@ -88,6 +88,25 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   expect(await drawnTexts(page)).not.toContain('ゲームオーバー')
 })
 
+test('遊び方を開いている間は止まり、キーを押してもゲームは進まない', async ({ page }) => {
+  await page.keyboard.press('Space')
+  await page.clock.runFor(100)
+  await page.locator('#help-button').click()
+  await page.keyboard.press('ArrowLeft')
+  await page.locator('#help h2').click()
+  await page.keyboard.press('Space')
+  await page.clock.runFor(100)
+  expect(await drawnTexts(page)).toContain('一時停止中')
+  await expect(page.locator('#help')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await page.clock.runFor(100)
+  expect(await drawnTexts(page), '閉じても、操作するまでは止まっている').toContain('一時停止中')
+  await page.keyboard.press('Space')
+  await page.clock.runFor(100)
+  expect(await drawnTexts(page)).not.toContain('一時停止中')
+})
+
 test('ボタンとPキーと、別のタブへ移ったときに、一時停止する', async ({ page }) => {
   const pause = page.locator('#pause')
   await expect(pause).toBeDisabled()

@@ -141,9 +141,12 @@ button:disabled {
   cursor: default;
 }
 
-/* 遊び方と同じ行の右に出す */
+#best:empty {
+  display: none;
+}
+
 #best {
-  height: 0;
+  margin-bottom: 8px;
   color: var(--text-muted);
   font-size: 0.875rem;
   text-align: right;
@@ -163,21 +166,6 @@ button:disabled {
   .touch {
     display: block;
   }
-}
-
-details {
-  margin-bottom: 8px;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-summary {
-  width: fit-content;
-  cursor: pointer;
-}
-
-details p {
-  margin-top: 4px;
 }
 
 .stage {
@@ -388,6 +376,14 @@ button[hidden] {
     justify-content: flex-start;
   }
 
+  h1 {
+    font-size: 1rem;
+  }
+
+  nav {
+    gap: 8px;
+  }
+
   fieldset {
     margin-left: 0;
   }
@@ -397,8 +393,4 @@ button[hidden] {
     font-size: calc(var(--w) * 0.32);
   }
 
-  details {
-    overflow-y: auto;
-    touch-action: pan-y;
-  }
 }

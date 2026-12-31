@@ -64,6 +64,25 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
   expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'クリックかスペースキーで発射']))
 })
 
+test('遊び方を開いている間は止まり、キーを押してもゲームは進まない', async ({ page }) => {
+  await page.keyboard.press('Space')
+  await page.clock.runFor(100)
+  await page.locator('#help-button').click()
+  await page.keyboard.press('ArrowLeft')
+  await page.locator('#help h2').click()
+  await page.keyboard.press('Space')
+  await page.clock.runFor(100)
+  expect(await drawnTexts(page)).toContain('一時停止中')
+  await expect(page.locator('#help')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await page.clock.runFor(100)
+  expect(await drawnTexts(page), '閉じても、操作するまでは止まっている').toContain('一時停止中')
+  await page.keyboard.press('Space')
+  await page.clock.runFor(100)
+  expect(await drawnTexts(page)).not.toContain('一時停止中')
+})
+
 test('別のタブへ移ると止まり、クリックで再開する', async ({ page }) => {
   await page.keyboard.press('Space')
   await page.clock.runFor(300)

@@ -97,6 +97,20 @@ test('別のタブへ移るか、やり直す画面を出すと時間が止ま�
   expect(await restKeys(page)).toBe(rest)
 })
 
+test('遊び方を開くと時間が止まり、開いている間のキーは打ったことにならない', async ({ page }) => {
+  await start(page, 'ふつう')
+  await page.keyboard.type((await restKeys(page))[0])
+  await page.clock.runFor(2000)
+  const rest = await restKeys(page)
+  await page.locator('#help-button').click()
+  await page.keyboard.type(rest[0])
+  await page.clock.runFor(5000)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#chooser')).toBeHidden()
+  await expect(page.locator('#time')).toHaveText('58秒')
+  expect(await restKeys(page)).toBe(rest)
+})
+
 test('日本語入力がオンのときに届くキーでも打てる', async ({ page }) => {
   await start(page, 'やさしい')
   const rest = await restKeys(page)

@@ -20,6 +20,7 @@ import { WALL } from './wall.ts'
 import type { Wall } from './wall.ts'
 import { load, save } from '../../src/storage.ts'
 import { unlockSound } from '../../src/sound.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
@@ -116,10 +117,15 @@ function update(next: Game) {
   game = next
 }
 
+function pauseIfPlaying() {
+  if (game.phase === 'playing') paused = true
+}
+
 // 戻ってきたときに、いきなりボールが動き出さないようにする
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && game.phase === 'playing') paused = true
+  if (document.hidden) pauseIfPlaying()
 })
+setUpHelp({ onOpen: pauseIfPlaying })
 
 function pressButton() {
   if (paused) {
@@ -142,8 +148,8 @@ window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === ' ') {
-    // 音のボタンをキーで選んでいるときは、ボタンの操作にする
-    if (event.target === soundButton) return
+    // ボタンをキーで選んでいるときは、ボタンの操作にする
+    if (event.target instanceof HTMLButtonElement) return
     // ページが下へ動かないようにする
     event.preventDefault()
     // 押しっぱなしで、終わった画面をすぐ飛ばさないようにする

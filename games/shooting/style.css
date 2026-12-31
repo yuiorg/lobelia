@@ -34,7 +34,7 @@ header,
   /* 画面が細くなっても、部品は1行のまま中央にそろえる */
   position: relative;
   left: 50%;
-  width: max(100%, 288px);
+  width: max(100%, min(352px, 100vw - 32px));
   transform: translateX(-50%);
   margin-bottom: 8px;
 }
@@ -142,19 +142,8 @@ canvas {
   cursor: none;
 }
 
-.help {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+.below {
   margin-top: 8px;
-}
-
-p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-  text-align: center;
 }
 
 /* 操作の説明とボムのボタンは、使っている端末に合うほうだけを出す */
@@ -171,11 +160,6 @@ p {
   .for-touch,
   #bomb {
     display: block;
-  }
-
-  .for-touch {
-    flex: 1;
-    text-align: left;
   }
 
   #bomb {
@@ -198,11 +182,44 @@ p {
   }
 }
 
+/* 幅の狭いスマホでも、見出しとボタンを1行に収める */
+@media (max-width: 380px), (orientation: landscape) and (max-height: 500px) {
+  header,
+  nav {
+    gap: 8px;
+  }
+
+  h1 {
+    font-size: 1.125rem;
+  }
+
+  #sound {
+    padding-inline: 6px;
+  }
+}
+
+@media (max-width: 350px) {
+  header,
+  nav {
+    gap: 6px;
+  }
+
+  h1 {
+    font-size: 1rem;
+  }
+
+  #sound,
+  header a,
+  #help-button {
+    font-size: 0.75rem;
+  }
+}
+
 /* 横向きのスマホでは、画面が小さくなりすぎないように、部品を左に置く */
 @media (orientation: landscape) and (max-height: 500px) {
   main {
     display: grid;
-    grid-template-columns: 288px calc((100dvh - 24px) * 2 / 3);
+    grid-template-columns: 352px calc((100dvh - 24px) * 2 / 3);
     grid-template-rows: auto auto 1fr;
     justify-content: center;
     column-gap: 24px;
@@ -213,7 +230,7 @@ p {
     grid-area: 1 / 2 / 4 / 3;
   }
 
-  .help {
+  .below {
     align-self: end;
     margin-bottom: 12px;
   }

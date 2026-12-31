@@ -13,7 +13,10 @@
         <h1>スネーク</h1>
         <p id="score">得点 0</p>
         <p id="best">最高 0</p>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="controls">
         <fieldset>
@@ -33,9 +36,14 @@
         <button id="sound" type="button" aria-pressed="true">音 オン</button>
       </div>
       <canvas id="game" aria-label="スネークの画面"></canvas>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p>エサを食べると、ヘビが伸びて速くなります。壁か自分の体に当たると終わりです。</p>
       <p class="mouse">矢印キーで動かします。スペースキーで一時停止できます。</p>
       <p class="touch">スワイプで動かします。</p>
-    </main>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

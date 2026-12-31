@@ -11,7 +11,10 @@
     <main>
       <header>
         <h1>デッキ構築カードゲーム</h1>
-        <a href="../../index.html">ゲーム一覧</a>
+        <nav>
+          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
+          <a href="../../index.html">ゲーム一覧</a>
+        </nav>
       </header>
       <div class="status">
         <p id="progress"></p>
@@ -19,13 +22,6 @@
         <button id="new" type="button">やり直す</button>
         <button id="sound" type="button" aria-pressed="true">音 オン</button>
       </div>
-      <details>
-        <summary>遊び方</summary>
-        <p>カードを押すと使えます。左上の数だけエネルギーを使い、エネルギーは自分の番のたびに3に戻ります。「番を終える」と、敵が上に出ている行動をします。</p>
-        <p>勝つたびにカードを1枚選び、デッキを強くしていきます。全部で9回戦い、3回ごとにボスが出ます。</p>
-        <p>力や毒などの印は、押すと説明が出ます。</p>
-        <p class="mouse">キーボードでは、1〜6でカードを使い、Eで番を終えます。</p>
-      </details>
       <div class="stage">
         <div id="battle">
           <div class="enemy">
@@ -72,6 +68,14 @@
         </div>
       </div>
     </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <p>カードを押すと使えます。左上の数だけエネルギーを使い、エネルギーは自分の番のたびに3に戻ります。「番を終える」と、敵が上に出ている行動をします。</p>
+      <p>勝つたびにカードを1枚選び、デッキを強くしていきます。全部で9回戦い、3回ごとにボスが出ます。</p>
+      <p>力や毒などの印は、押すと説明が出ます。</p>
+      <p class="mouse">キーボードでは、1〜6でカードを使い、Eで番を終えます。</p>
+      <form method="dialog"><button>閉じる</button></form>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

@@ -9,6 +9,7 @@ import { formatGame, parseGame } from './saved.ts'
 import type { Game } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const KEYS: Partial<Record<string, Direction>> = {
   ArrowUp: 'up',
@@ -300,6 +301,8 @@ sizeChoice.addEventListener('click', (event) => {
   // 指やマウスで選んだあとに焦点が残ると、次の矢印キーで大きさが変わってしまう
   if (event.detail > 0) (document.activeElement as HTMLElement | null)?.blur()
 })
+
+setUpHelp()
 
 window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない

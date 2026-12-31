@@ -12,6 +12,7 @@ import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } fr
 import type { GameEvent } from './game.ts'
 import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
+import { setUpHelp } from '../../src/help.ts'
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
@@ -159,6 +160,7 @@ function pauseIfPlaying() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseIfPlaying()
 })
+setUpHelp({ onOpen: pauseIfPlaying })
 window.addEventListener('blur', () => {
   // キーを押したまま移ると keyup が届かないので、離したことにする
   keys.clear()

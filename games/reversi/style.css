@@ -159,21 +159,6 @@ button:disabled {
   cursor: default;
 }
 
-details {
-  margin-bottom: 8px;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-summary {
-  width: fit-content;
-  cursor: pointer;
-}
-
-details p {
-  margin-top: 4px;
-}
-
 /* 操作の説明は、使っている端末に合う方だけを出す */
 .touch {
   display: none;
@@ -498,11 +483,6 @@ fieldset small {
 
   .controls {
     flex-wrap: wrap;
-  }
-
-  details {
-    overflow-y: auto;
-    touch-action: pan-y;
   }
 
   #panel,
