@@ -8,8 +8,8 @@ import { BULLET_RADIUS, bulletsOf } from './pattern.ts'
 import { MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
 import { STAGES } from './stages.ts'
 
-/** 1機ごとに使えるボムの数。 */
-export const BOMBS = 2
+/** 始めたときに持っているボムの数。 */
+export const BOMBS = 1
 /** ボムが、画面のすべての敵に与える傷。 */
 const BOMB_DAMAGE = 30
 const BOMB_SECONDS = 1.5
@@ -235,8 +235,8 @@ function removeDead(game: Game, events: GameEvent[]) {
     game.kills++
     events.push({ type: 'kill', kind, x, y })
     if (game.kills % KILLS_PER_ITEM === 0) {
-      // 3回に1回はボムにする
-      game.items.push({ kind: game.kills % (KILLS_PER_ITEM * 3) === 0 ? 'bomb' : 'power', x, y })
+      // 5回に1回はボムにする
+      game.items.push({ kind: game.kills % (KILLS_PER_ITEM * 5) === 0 ? 'bomb' : 'power', x, y })
     }
   }
   if (!boss) return
@@ -295,6 +295,8 @@ function hitPlayer(game: Game, events: GameEvent[]) {
     // 機体どうしは、角がかすっただけでは当たらないようにする
     game.enemies.some((enemy) => isNear(enemy, player, ENEMIES[enemy.kind].radius * 0.8 + PLAYER.radius))
   if (!isHit) return
+  // ボムがあれば、当たる代わりに自動で使う。弾をよけている指を離さなくても使えるようにするため
+  if (game.bombs > 0) return void events.push(...useBomb(game))
 
   game.lives--
   game.bullets = []
@@ -306,6 +308,5 @@ function hitPlayer(game: Game, events: GameEvent[]) {
     return
   }
   game.power = Math.max(game.power - 1, 1)
-  game.bombs = Math.max(game.bombs, BOMBS)
   game.safe = REVIVE_SECONDS
 }

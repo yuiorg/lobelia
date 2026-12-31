@@ -59,14 +59,12 @@ export type View = {
   effects: Effects
   /** 星が流れた秒数。 */
   sky: number
-  /** 指を置く場所の目印を出すか。 */
-  guide: boolean
   /** 動きを減らす設定か。 */
   still: boolean
   message: Message | null
 }
 
-export function draw(context: CanvasRenderingContext2D, { game, best, effects, sky, guide, still, message }: View) {
+export function draw(context: CanvasRenderingContext2D, { game, best, effects, sky, still, message }: View) {
   const { width, height } = context.canvas
   context.setTransform(width / FIELD.width, 0, 0, height / FIELD.height, 0, 0)
   context.clearRect(0, 0, FIELD.width, FIELD.height)
@@ -83,7 +81,6 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
   // よけるための物なので、ほかの何よりも手前に描く
   drawBullets(context, game.bullets)
   drawStatus(context, game, best)
-  if (guide) drawGuide(context, game.player)
   if (message) drawMessage(context, message)
 }
 
@@ -168,22 +165,6 @@ function drawEnemy(context: CanvasRenderingContext2D, { kind, x, y, age, flash }
 function shake({ phase, time }: Game, still: boolean): Point {
   if (phase !== 'dying' || still) return { x: 0, y: 0 }
   return { x: Math.sin(time * 47) * (1 + time * 1.5), y: Math.cos(time * 39) * (1 + time) }
-}
-
-/** 指が機体に重ならない場所に、目印を描く。機体が下にあるときは横にずらす。 */
-function drawGuide(context: CanvasRenderingContext2D, player: Point) {
-  const y = Math.min(player.y + 120, FIELD.height - 70)
-  const isLow = y - player.y < 90
-  const x = isLow ? player.x + (player.x < FIELD.width / 2 ? 120 : -120) : Math.min(Math.max(player.x, 120), FIELD.width - 120)
-  context.globalAlpha = 0.25
-  fillCircles(context, [{ x, y }], 34, '#ffffff')
-  context.globalAlpha = 1
-  context.strokeStyle = '#ffffff'
-  context.lineWidth = 3
-  context.beginPath()
-  context.arc(x, y, 34, 0, Math.PI * 2)
-  context.stroke()
-  drawText(context, 'ここに指を置いて動かす', x, y + 58, '600 19px', TEXT, 'center')
 }
 
 function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {

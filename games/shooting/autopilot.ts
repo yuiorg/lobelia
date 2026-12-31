@@ -54,6 +54,8 @@ export function autoplay(difficulty: Difficulty, thinkSteps: number, endless = f
       direction = DIRECTIONS.map((d) => ({ d, cost: cost(game, d, goal) })).reduce((a, b) => (b.cost < a.cost ? b : a)).d
     }
     movePlayer(game, keyMove(direction.x, direction.y, false, STEP))
+    // 当たったときに自動で使われないよう、拾ったボムも捨てる
+    game.bombs = 0
     if (step(game).some(({ type }) => type === 'hurt')) hurt++
     // 何回当たるかを最後まで数えるときは、残りを減らさない
     if (endless) game.lives = 3

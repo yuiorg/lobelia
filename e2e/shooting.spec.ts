@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { FIELD } from '../games/shooting/field.ts'
+import { BULLET_RADIUS } from '../games/shooting/pattern.ts'
 import { PLAYER, START } from '../games/shooting/player.ts'
 import { PHONE, centerOf, createFinger, drawn, drawnTexts, expect, hidePage, openGame, reload, test } from './support.ts'
 
@@ -67,7 +68,7 @@ test('敵を倒すと得点が入り、最高得点が難しさごとに残る',
 
 test('ボムは使うたびに減り、なくなると使えない', async ({ page }) => {
   await page.keyboard.press('Space')
-  for (const rest of ['ボム 1', 'ボム 0', 'ボム 0']) {
+  for (const rest of ['ボム 0', 'ボム 0']) {
     await page.keyboard.press('Space')
     await page.clock.runFor(100)
     expect(await drawnTexts(page)).toContain(rest)
@@ -84,7 +85,7 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await page.clock.runFor(1100)
   await page.keyboard.press('Space')
   await page.clock.runFor(50)
-  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 2']))
+  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 1']))
   expect(await drawnTexts(page)).not.toContain('ゲームオーバー')
 })
 
@@ -126,7 +127,7 @@ test('ボタンとPキーと、別のタブへ移ったときに、一時停止�
     await page.clock.runFor(50)
     expect(await drawnTexts(page)).not.toContain('一時停止中')
   }
-  expect(await drawnTexts(page), '再開の操作でボムを使わない').toContain('ボム 2')
+  expect(await drawnTexts(page), '再開の操作でボムを使わない').toContain('ボム 1')
 })
 
 test.describe('スマホ', () => {
@@ -151,55 +152,60 @@ test.describe('スマホ', () => {
     expect(y).toBeCloseTo(START.y - 30 * scale, 0)
   })
 
-  test('指を離している間は止まって目印が出て、同じ指でボムも押せる', async ({ page }) => {
+  test('指を離している間は止まり、機体の真下に目印が出る', async ({ page }) => {
     const finger = await createFinger(page)
     const center = await centerOf(page, '#game')
-    const guide = 'ここに指を置いて動かす'
+    const guide = page.locator('#guide')
+    await expect(guide).toBeHidden()
     await finger.down(center)
     await finger.up()
     await page.clock.runFor(50)
-    expect(await drawnTexts(page)).toContain(guide)
+    await expect(guide.getByText('ここに指を置いて動かす')).toBeVisible()
 
     await finger.down(center)
     await page.clock.runFor(6000)
-    expect(await drawnTexts(page)).not.toContain(guide)
+    await expect(guide).toBeHidden()
     await finger.up()
     await page.clock.runFor(50)
-    const circles = async () => (await drawn(page, 'arc')).filter(([, , radius]) => radius === 5 + 2)
-    const stopped = await circles()
+    const bullets = async () => (await drawn(page, 'arc')).filter(([, , radius]) => radius === BULLET_RADIUS + 2)
+    const stopped = await bullets()
     const status = await drawnTexts(page)
     await page.clock.runFor(10_000)
-    expect(await circles()).toEqual(stopped)
+    expect(await bullets()).toEqual(stopped)
     expect(await drawnTexts(page), '止まっている間に当たらない').toEqual(status)
 
-    await finger.down(await centerOf(page, '#bomb'))
-    await finger.up()
+    // ゲームの部品の外の余白に指を置いても動かせる
+    await finger.down({ x: 3, y: PHONE.viewport.height - 5 })
     await page.clock.runFor(50)
-    expect(await drawnTexts(page), '1回押したら1つだけ使う').toContain('ボム 1')
-    expect(await drawnTexts(page)).toContain(guide)
+    await expect(guide).toBeHidden()
+    await finger.up()
+
+    // 真ん中と、左右の下の隅。隅では、ゲームの画面の下の余白に出る
+    const canvas = (await page.locator('#game').boundingBox())!
+    for (const [dx, dy] of [[0, 0], [-400, 400], [400, 400]]) {
+      await finger.swipe(center, dx, dy)
+      await page.clock.runFor(50)
+      const { x, y } = await player(page)
+      const mark = (await guide.boundingBox())!
+      const scale = canvas.width / FIELD.width
+      expect(mark.x).toBeCloseTo(canvas.x + x * scale, 0)
+      expect(mark.y - (canvas.y + y * scale), '指が機体に重ならない距離').toBeGreaterThan(60)
+      const text = (await guide.locator('span').boundingBox())!
+      expect(text.x).toBeGreaterThanOrEqual(0)
+      expect(text.x + text.width).toBeLessThanOrEqual(PHONE.viewport.width)
+      expect(text.y + text.height).toBeLessThanOrEqual(PHONE.viewport.height)
+    }
   })
 
-  test('機体を動かしている指を離さずに、別の指でボムを使える', async ({ page }) => {
+  test('当たる瞬間に、指を離さなくてもボムが自動で使われる', async ({ page }) => {
     const finger = await createFinger(page)
     const center = await centerOf(page, '#game')
     await finger.down(center)
     await finger.up()
-    await page.clock.runFor(100)
-
-    const browser = await page.context().newCDPSession(page)
-    const first = { ...center, id: 0 }
-    const second = { ...(await centerOf(page, '#bomb')), id: 1 }
-    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: object[]) =>
-      browser.send('Input.dispatchTouchEvent', { type, touchPoints: touchPoints as never })
-    await send('touchStart', [first])
-    await send('touchStart', [first, second])
-    await page.clock.runFor(50)
-    await expect(page.locator('#bomb')).toHaveText('ボム 1')
-    await send('touchMove', [{ ...first, x: first.x - 40 }, second])
-    await page.clock.runFor(50)
-    expect((await player(page)).x).toBeLessThan(START.x - 30)
-    await send('touchEnd', [])
-    await page.clock.runFor(50)
-    expect(await drawnTexts(page)).toContain('ボム 1')
+    await finger.down(center)
+    await expect
+      .poll(async () => (await page.clock.runFor(200), drawnTexts(page)), { intervals: [0] })
+      .toContain('ボム 0')
+    expect(await drawnTexts(page)).toContain('残り 3')
   })
 })

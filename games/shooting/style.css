@@ -8,10 +8,9 @@ html {
   touch-action: pinch-zoom;
 }
 
-/* 指で動かしながら別の指でボムを押すと、拡大の操作とみなされるので、遊んでいる間だけ拡大も止める */
+/* 遊んでいるときに2本目の指が触れると、拡大の操作とみなされるので、遊んでいる間だけ拡大も止める */
 html.playing,
-.playing main,
-.playing main * {
+html.playing * {
   touch-action: none;
 }
 
@@ -142,13 +141,41 @@ canvas {
   cursor: none;
 }
 
-.below {
-  margin-top: 8px;
+/* 指を置く場所の目印。左上の角が円の中心に来る */
+#guide {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
-/* 操作の説明とボムのボタンは、使っている端末に合うほうだけを出す */
-.for-touch,
-#bomb {
+#guide::before {
+  content: '';
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: rgb(47 111 196 / 0.55);
+  box-shadow: 0 0 0 2px #22304a;
+  translate: -50% -50%;
+}
+
+#guide span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #22304a;
+}
+
+/* 操作の説明は、使っている端末に合うほうだけを出す */
+.for-touch {
   display: none;
 }
 
@@ -157,16 +184,8 @@ canvas {
     display: none;
   }
 
-  .for-touch,
-  #bomb {
+  .for-touch {
     display: block;
-  }
-
-  #bomb {
-    min-width: 150px;
-    min-height: 76px;
-    border-radius: 16px;
-    font-size: 1.125rem;
   }
 }
 
@@ -228,10 +247,5 @@ canvas {
 
   canvas {
     grid-area: 1 / 2 / 4 / 3;
-  }
-
-  .below {
-    align-self: end;
-    margin-bottom: 12px;
   }
 }

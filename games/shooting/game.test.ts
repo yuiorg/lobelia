@@ -36,11 +36,20 @@ describe('自機', () => {
     game.bombs = 0
     game.bullets = [bulletAt(game.player)]
     expect(step(game).map(({ type }) => type)).toEqual(['hurt'])
-    expect(game).toMatchObject({ lives: 2, power: 2, bombs: BOMBS, bullets: [] })
+    expect(game).toMatchObject({ lives: 2, power: 2, bombs: 0, bullets: [] })
 
     game.bullets = [bulletAt(game.player)]
     expect(step(game)).toEqual([])
     expect(game.lives).toBe(2)
+  })
+
+  it('ボムがあれば、当たる代わりに自動で使い、残りも強さも減らない', () => {
+    const game = createGame('normal')
+    game.power = 3
+    game.bullets = [bulletAt(game.player), bulletAt({ x: 10, y: 10 })]
+    expect(step(game).map(({ type }) => type)).toEqual(['bombed'])
+    expect(game).toMatchObject({ lives: 3, power: 3, bombs: BOMBS - 1, bullets: [] })
+    expect(game.safe).toBeGreaterThan(1)
   })
 
   it('弾が機体の端をかすめただけでは当たらない', () => {
@@ -53,6 +62,7 @@ describe('自機', () => {
   it('残りがなくなるとゲームオーバーになり、もう進まない', () => {
     const game = createGame('normal')
     game.lives = 1
+    game.bombs = 0
     game.bullets = [bulletAt(game.player)]
     expect(step(game).map(({ type }) => type)).toEqual(['hurt', 'over'])
     const { x } = game.player
@@ -70,7 +80,7 @@ describe('敵とアイテム', () => {
     expect(game.score).toBe(400)
   })
 
-  it('10機倒すごとにアイテムが落ち、30機目はボムになる', () => {
+  it('10機倒すごとにアイテムが落ち、50機目はボムになる', () => {
     const game = createGame('normal')
     const drop = (kills: number) => {
       game.kills = kills
@@ -81,7 +91,7 @@ describe('敵とアイテム', () => {
       step(game)
       return game.items.map(({ kind }) => kind)
     }
-    expect([drop(8), drop(9), drop(19), drop(29)]).toEqual([[], ['power'], ['power'], ['bomb']])
+    expect([drop(8), drop(9), drop(39), drop(49)]).toEqual([[], ['power'], ['power'], ['bomb']])
   })
 
   it('強化アイテムを取ると弾が強くなり、最大なら得点になる', () => {
@@ -165,10 +175,13 @@ describe('自動操縦で最後まで遊ぶ', () => {
   })
 
   it('反応の遅い自動操縦では、難しいほど多く当たる', () => {
-    const [easy, normal, hard] = levels.map((difficulty) => autoplay(difficulty, 48, true).hurt)
+    // 1回だけでは偶然の差が大きいので、反応の速さを変えた2回の合計で比べる
+    const [easy, normal, hard] = levels.map((difficulty) =>
+      [42, 50].reduce((sum, thinkSteps) => sum + autoplay(difficulty, thinkSteps, true).hurt, 0),
+    )
     expect(easy).toBeLessThan(normal)
     expect(normal).toBeLessThan(hard)
-  })
+  }, 20_000)
 
   it('何もしないと、どの難しさでもゲームオーバーになる', () => {
     for (const difficulty of levels) {
