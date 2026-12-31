@@ -98,3 +98,25 @@ canvas {
     font-size: 0.8125rem;
   }
 }
+
+.items {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.items canvas {
+  flex: none;
+  width: 40px;
+  aspect-ratio: 2 / 1;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}

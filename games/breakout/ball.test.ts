@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BALL, ballOnPaddle, isLost, launchBall, moveBall as moveAll } from './ball.ts'
+import { BALL, MAX_BOUNCE_ANGLE, ballOnPaddle, isLost, launchBall, moveBall as moveAll, splitBall } from './ball.ts'
 import type { Ball } from './ball.ts'
 import { BLOCK, createBlocks } from './blocks.ts'
 import type { Block } from './blocks.ts'
@@ -71,6 +71,29 @@ describe('バー', () => {
   })
 })
 
+describe('3つに分ける', () => {
+  it.each([-60, -45, -10, 0, 25, 60])('%s 度のとき、速さを変えずに、横へ傾きすぎない3つの向きに分かれる', (degrees) => {
+    for (const down of [1, -1]) {
+      const { vx, vy } = launchBall({ x: 0, y: 0, vx: 0, vy: 0 }, (degrees * Math.PI) / 180, SPEED)
+      const balls = splitBall({ x: 200, y: 300, vx, vy: vy * down })
+      expect(new Set(balls.map((ball) => ball.vx.toFixed(1))).size).toBe(3)
+      for (const ball of balls) {
+        expect(speedOf(ball)).toBeCloseTo(SPEED)
+        expect(Math.sign(ball.vy)).toBe(-down)
+        expect(Math.abs(Math.atan2(ball.vx, Math.abs(ball.vy)))).toBeLessThanOrEqual(MAX_BOUNCE_ANGLE + 1e-9)
+      }
+    }
+  })
+})
+
+it('突き抜けるボールは、向きを変えずに並んだブロックを続けて壊す', () => {
+  const column = [0, 1, 2].map((row): Block => ({ x: 200, y: 200 + row * 28, row, score: 10, item: null }))
+  const ball = { x: 220, y: 300, vx: 0, vy: -SPEED }
+  const result = moveAll(ball, paddle, column, 0.4, { pierce: true })
+  expect(result.blocks).toEqual([])
+  expect(result.ball).toMatchObject({ vx: 0, vy: -SPEED })
+})
+
 it('長く動かしても、壁の外へ出ず、速さも変わらない', () => {
   let ball = launchBall(ballOnPaddle(paddle), 0.4, SPEED)
   for (let i = 0; i < 60 * 120; i++) {
@@ -86,7 +109,7 @@ it('長く動かしても、壁の外へ出ず、速さも変わらない', () =
 })
 
 describe('ブロック', () => {
-  const block: Block = { x: 200, y: 200, row: 0, score: 10 }
+  const block: Block = { x: 200, y: 200, row: 0, score: 10, item: null }
   const middleX = block.x + BLOCK.width / 2
   const middleY = block.y + BLOCK.height / 2
   const v = SPEED
@@ -113,7 +136,7 @@ describe('ブロック', () => {
   })
 
   it('隣り合う2つの境目に当たっても、1つだけ消えて下へ戻る', () => {
-    const pair: Block[] = [block, { x: block.x + BLOCK.width + 8, y: block.y, row: 0, score: 10 }]
+    const pair: Block[] = [block, { x: block.x + BLOCK.width + 8, y: block.y, row: 0, score: 10, item: null }]
     const x = block.x + BLOCK.width + 3
     const result = moveAll({ x, y: block.y + BLOCK.height + 15, vx: 0, vy: -v }, paddle, pair, 0.04)
     expect(result.blocks).toEqual([pair[1]])

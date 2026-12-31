@@ -9,7 +9,7 @@ it('どの面のブロックにも音があり、上の段ほど高い', () => {
   for (const { rows } of STAGES) {
     // 同じ段のブロックは同じ音なので、段ごとに1つにまとめる
     const byRow = new Map(createBlocks(rows).map((block) => [block.row, block]))
-    const pitches = Array.from(byRow.values(), (block) => notesFor({ type: 'break', block })[0].frequency)
+    const pitches = Array.from(byRow.values(), (block) => notesFor({ type: 'break', block, combo: 1 })[0].frequency)
     expect(pitches).toEqual([...new Set(pitches)].sort((a, b) => b - a))
   }
 })
@@ -19,11 +19,12 @@ it('コンボが増えるほど、音が高くなる', () => {
   expect(pitches).toEqual([...new Set(pitches)].sort((a, b) => a - b))
 })
 
-const breaks = createBlocks(STAGES[0].rows).map((block) => [`break ${block.score}`, notesFor({ type: 'break', block })])
-const others = (['launch', 'bounce', 'wall', 'catch', 'shrink', 'lost', 'over', 'cleared', 'completed'] as const).map((type) => [
+const breaks = createBlocks(STAGES[0].rows).map((block) => [`break ${block.score}`, notesFor({ type: 'break', block, combo: 1 })])
+const others = (['launch', 'bounce', 'wall', 'shrink', 'lost', 'over', 'cleared', 'completed'] as const).map((type) => [
   type,
   notesFor({ type }),
 ])
-const defeat = ['defeat', notesFor({ type: 'defeat', enemy: createEnemy() })]
+const defeat = ['defeat', notesFor({ type: 'defeat', enemy: createEnemy(), combo: 1 })]
+const caught = ['catch', notesFor({ type: 'catch', kind: 'wide' })]
 const combos = [2, 5, 11].map((combo) => [`combo ${combo}`, notesFor({ type: 'combo', combo })])
-checkSounds(Object.fromEntries([...breaks, ...others, defeat, ...combos]))
+checkSounds(Object.fromEntries([...breaks, ...others, defeat, caught, ...combos]))

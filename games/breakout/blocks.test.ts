@@ -11,9 +11,13 @@ it('# の場所にだけ並べ、下の段から 10 点ずつ増やす', () => {
   expect(blocks.map((block) => block.score)).toEqual([20, 10])
 })
 
+it('文字のブロックには、その文字のアイテムが入る', () => {
+  expect(createBlocks(['#WM.PSL#']).map((block) => block.item)).toEqual([null, 'wide', 'multi', 'pierce', 'slow', 'life', null])
+})
+
 describe.each(STAGES.map((stage, i) => ({ ...stage, name: `${i + 1}面` })))('$name', ({ rows }) => {
   it('どの段も8列になっている', () => {
-    for (const row of rows) expect(row).toMatch(/^[#.]{8}$/)
+    for (const row of rows) expect(row).toMatch(/^[#.WMPSL]{8}$/)
   })
 
   it('画面の左右に余白があり、重ならず、バーから離れている', () => {

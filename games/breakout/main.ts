@@ -5,12 +5,11 @@ import { comboBonus } from './combo.ts'
 import { createComboView } from './comboView.ts'
 import { ENEMY, SHOT } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
-import { eventsBetween } from './events.ts'
 import type { GameEvent } from './events.ts'
 import { BONUS_PER_LIFE, advance, createGame, placePaddle, press } from './game.ts'
 import type { Game, Phase } from './game.ts'
-import { ITEM } from './item.ts'
-import type { Item } from './item.ts'
+import type { ItemKind } from './item.ts'
+import { ITEM_LOOKS, drawBlockMark, drawCapsule, drawItem } from './itemView.ts'
 import { FIELD, PADDLE, centerPaddle, directionFromKeys, dragPaddle } from './paddle.ts'
 import { PIECE, breakBlock, movePieces } from './pieces.ts'
 import type { Piece } from './pieces.ts'
@@ -30,20 +29,25 @@ const context = canvas.getContext('2d')!
 /** 上の段から順に使う色。 */
 const ROW_COLORS = ['#6a5acd', '#3d8fd6', '#1f9e96', '#6fa83a', '#d9a21b', '#c9557f']
 const PADDLE_COLOR = '#2f6fc4'
-/** アイテムと、伸びている間のバーの色。 */
-const WIDE = '#17804f'
+const BALL_COLOR = '#e8743b'
+/** 伸びている間のバーの色。 */
+const WIDE = ITEM_LOOKS.wide.color
 /** 敵の弾と、縮んでいる間のバーの色。 */
 const NARROW = '#c0392b'
 const TEXT = '#22304a'
 const TEXT_MUTED = '#5b6b86'
 const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif"
 
+type Popup = { text: string; x: number; y: number; life: number; color?: string }
+
 const keys = { left: false, right: false }
 let game = createGame()
 /** 飛び散っている途中のかけら。 */
 let pieces: Piece[] = []
 /** 壊した場所に浮かべる、ボーナスなどの文。life は 1 から始まり、0 になると消える。 */
-let popup: { text: string; x: number; y: number; life: number } | null = null
+let popup: Popup | null = null
+/** 取ったアイテムの効き目を、バーの上に知らせる文。 */
+let notice: Popup | null = null
 /** 別のタブやアプリへ移って、止めているところ。 */
 let paused = false
 /** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
@@ -81,33 +85,38 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 const comboView = createComboView(FONT, () => reducedMotion.matches)
 
-function popupFor(event: GameEvent, combo: number): typeof popup {
-  const bonus = comboBonus(combo)
+function popupFor(event: GameEvent): Popup | null {
   if (event.type === 'defeat') {
+    const bonus = comboBonus(event.combo)
     const { x, y } = event.enemy
     return { text: `撃破 +${ENEMY.score + bonus}`, x: x + ENEMY.width / 2, y, life: 1 }
   }
-  if (event.type !== 'break' || bonus === 0) return null
+  if (event.type !== 'break' || event.combo < 2) return null
   const { x, y } = event.block
-  return { text: `+${bonus}`, x: x + BLOCK.width / 2, y, life: 1 }
+  return { text: `+${comboBonus(event.combo)}`, x: x + BLOCK.width / 2, y, life: 1 }
+}
+
+function noticeFor(kind: ItemKind, { paddle }: Game): Popup {
+  const { text, color } = ITEM_LOOKS[kind]
+  return { text, color, x: paddle.x + paddle.width / 2, y: PADDLE.y - 24, life: 1.4 }
 }
 
 /** 次の状態に変え、その間に起きたことに音と演出を付ける。 */
 function update(next: Game) {
-  for (const event of eventsBetween(game, next)) {
+  for (const event of next.events) {
     if (soundOn) playSound(event)
-    popup = popupFor(event, next.combo) ?? popup
+    popup = popupFor(event) ?? popup
+    if (event.type === 'catch') notice = noticeFor(event.kind, next)
     if (event.type === 'break') {
-      comboView.hit(next.combo, event.block.x + BLOCK.width / 2, event.block.y + BLOCK.height / 2)
+      comboView.hit(event.combo, event.block.x + BLOCK.width / 2, event.block.y + BLOCK.height / 2)
     } else if (event.type === 'defeat') {
-      comboView.hit(next.combo, event.enemy.x + ENEMY.width / 2, event.enemy.y + ENEMY.height / 2)
+      comboView.hit(event.combo, event.enemy.x + ENEMY.width / 2, event.enemy.y + ENEMY.height / 2)
     }
     if (reducedMotion.matches) continue
     if (event.type === 'break') pieces.push(...breakBlock(event.block, Math.random))
-    if (event.type === 'defeat') pieces.push(...breakBlock({ ...event.enemy, row: 0, score: 0 }, Math.random))
+    if (event.type === 'defeat') pieces.push(...breakBlock({ ...event.enemy, row: 0, score: 0, item: null }, Math.random))
   }
   if (next.phase !== 'playing') comboView.clear()
-  else if (next.combo === 0) comboView.end()
   if (next.score !== game.score) {
     const previousBest = best.best
     best = updateBest(best, game.score, next.score)
@@ -234,33 +243,20 @@ function drawMessage(title: string | null, detail: string) {
   drawText(detail, x, 390, '18px', TEXT_MUTED, 'center')
 }
 
-/** 左右に伸びる矢印の付いたカプセル。 */
-function drawItem({ x, y }: Item) {
-  const middle = y + ITEM.height / 2
-  const [left, right] = [x + 9, x + ITEM.width - 9]
-  context.fillStyle = WIDE
-  context.beginPath()
-  context.roundRect(x, y, ITEM.width, ITEM.height, ITEM.height / 2)
-  context.fill()
-  context.strokeStyle = '#fff'
-  context.lineWidth = 2
-  context.beginPath()
-  context.moveTo(left + 4, middle - 4)
-  context.lineTo(left, middle)
-  context.lineTo(left + 4, middle + 4)
-  context.moveTo(left, middle)
-  context.lineTo(right, middle)
-  context.moveTo(right - 4, middle - 4)
-  context.lineTo(right, middle)
-  context.lineTo(right - 4, middle + 4)
-  context.stroke()
-}
-
 /** 伸びている間は色を変え、元に戻る前の3秒は、ゆっくり点滅して知らせる。 */
 function paddleColor({ wideSeconds, narrowSeconds }: Game): string {
-  const seconds = Math.max(wideSeconds, narrowSeconds)
-  if (seconds === 0 || (seconds < 3 && seconds % 0.6 < 0.3)) return PADDLE_COLOR
+  if (!isLit(Math.max(wideSeconds, narrowSeconds))) return PADDLE_COLOR
   return wideSeconds > 0 ? WIDE : NARROW
+}
+
+/** 効き目の残り seconds 秒のとき、色を付けるか。終わる前の3秒は点滅する。 */
+function isLit(seconds: number): boolean {
+  return seconds > 0 && (seconds >= 3 || seconds % 0.6 >= 0.3)
+}
+
+function ballColor({ pierceSeconds, slowSeconds }: Game): string {
+  if (isLit(pierceSeconds)) return ITEM_LOOKS.pierce.color
+  return isLit(slowSeconds) ? ITEM_LOOKS.slow.color : BALL_COLOR
 }
 
 /** ブロックと違って壊れないことが分かるように、びょうを付けた金属の板にする。 */
@@ -304,8 +300,7 @@ function drawEnemy({ x, y, vx }: Enemy) {
 }
 
 /** ブロックに重なっても読めるように、白くふちどる。 */
-function drawPopup({ text, x, y, life }: NonNullable<typeof popup>) {
-  const left = Math.min(Math.max(x, 64), FIELD.width - 64)
+function drawPopup({ text, x, y, life, color = TEXT }: Popup) {
   const top = y - (reducedMotion.matches ? 0 : (1 - life) * 24)
   context.globalAlpha = Math.min(life * 2, 1)
   context.lineWidth = 5
@@ -313,8 +308,11 @@ function drawPopup({ text, x, y, life }: NonNullable<typeof popup>) {
   context.strokeStyle = '#fff'
   context.font = `700 18px ${FONT}`
   context.textAlign = 'center'
+  // 画面の左右からはみ出さないようにする
+  const half = context.measureText(text).width / 2 + 8
+  const left = Math.min(Math.max(x, half), FIELD.width - half)
   context.strokeText(text, left, top)
-  drawText(text, left, top, '700 18px', TEXT, 'center')
+  drawText(text, left, top, '700 18px', color, 'center')
   context.globalAlpha = 1
 }
 
@@ -335,6 +333,7 @@ function draw() {
     context.beginPath()
     context.roundRect(block.x, block.y, BLOCK.width, BLOCK.height, 4)
     context.fill()
+    if (block.item) drawBlockMark(context, block, block.item)
   }
 
   for (const piece of pieces) {
@@ -351,7 +350,7 @@ function draw() {
   context.fill()
 
   if (game.phase === 'playing') {
-    game.items.forEach(drawItem)
+    for (const item of game.items) drawItem(context, item)
     context.fillStyle = NARROW
     for (const { x, y } of game.shots) {
       context.beginPath()
@@ -363,14 +362,17 @@ function draw() {
   if (game.phase === 'ready' || game.phase === 'playing') {
     game.walls.forEach(drawWall)
     if (game.enemy) drawEnemy(game.enemy)
-    context.fillStyle = '#e8743b'
-    context.beginPath()
-    context.arc(game.ball.x, game.ball.y, BALL.radius, 0, Math.PI * 2)
-    context.fill()
+    context.fillStyle = ballColor(game)
+    for (const { x, y } of game.balls) {
+      context.beginPath()
+      context.arc(x, y, BALL.radius, 0, Math.PI * 2)
+      context.fill()
+    }
   }
 
   comboView.drawFront(context)
   if (popup) drawPopup(popup)
+  if (notice) drawPopup(notice)
 
   const button = usesTouch ? 'タップ' : 'クリックかスペースキー'
   if (game.phase === 'ready') drawMessage(null, `${button}で発射`)
@@ -387,6 +389,17 @@ function draw() {
   if (paused) drawMessage('一時停止中', `${button}で再開`)
 }
 
+function fade(popup: Popup | null, seconds: number): Popup | null {
+  return popup && popup.life > seconds ? { ...popup, life: popup.life - seconds } : null
+}
+
+/** 「遊び方」のアイテムの絵を、ゲームの中と同じ形で描く。 */
+for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas[data-item]')) {
+  const context = canvas.getContext('2d')!
+  context.scale(canvas.width / 40, canvas.height / 20)
+  drawCapsule(context, canvas.dataset.item as ItemKind, 0, 0)
+}
+
 let previous = performance.now()
 
 function frame(now: number) {
@@ -394,9 +407,10 @@ function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
   pieces = movePieces(pieces, seconds)
-  if (popup) popup = popup.life > seconds ? { ...popup, life: popup.life - seconds } : null
+  popup = fade(popup, seconds)
+  notice = fade(notice, seconds)
   if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
-  if (!paused) comboView.move(seconds, game.phase === 'playing' ? game.ball : null)
+  if (!paused) comboView.move(seconds, game.phase === 'playing' ? game.balls : [])
   draw()
   requestAnimationFrame(frame)
 }

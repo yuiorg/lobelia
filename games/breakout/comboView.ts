@@ -1,7 +1,7 @@
 import { BALL } from './ball.ts'
-import type { Ball } from './ball.ts'
 import { burst, confetti, isMilestone, moveSparks, tierOf, totalBonus } from './combo.ts'
 import type { Spark, Tier } from './combo.ts'
+import type { GameBall } from './game.ts'
 import { FIELD } from './paddle.ts'
 
 /** 数字の下に出すほめ言葉と、大きさ。段階 4 の色は虹色に変わり続ける。 */
@@ -18,7 +18,7 @@ const CENTER = { x: FIELD.width / 2, y: 460 } as const
 
 /** 終わったコンボの合計を見せておく秒数。 */
 const RESULT_SECONDS = 1.1
-const TRAIL_LENGTH = 14
+const TRAIL_SECONDS = 0.24
 
 type Ring = { x: number; y: number; life: number; tier: Tier }
 
@@ -33,7 +33,7 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
   let time = 0
   let sparks: Spark[] = []
   let rings: Ring[] = []
-  let trail: { x: number; y: number }[] = []
+  let trail: { x: number; y: number; life: number; tier: Tier }[] = []
 
   const colorOf = (tier: Tier) => (tier === 4 ? `hsl(${(time * 240) % 360} 80% 45%)` : STYLES[tier].color)
 
@@ -53,10 +53,6 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
       if (isMilestone(combo)) sparks.push(...confetti(random))
     },
 
-    /** ボールがバーに戻った。何度呼んでもよい。 */
-    end() {
-      if (combo > 0 && result === 0) result = 1
-    },
 
     /** 面が終わったか、ボールを落とした。画面の中央に出る文と重ならないように、数字をすぐに消す。 */
     clear() {
@@ -64,7 +60,7 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
       result = 0
     },
 
-    move(seconds: number, ball: Ball | null) {
+    move(seconds: number, balls: readonly GameBall[]) {
       time += seconds
       pop = Math.max(pop - seconds / 0.25, 0)
       shake = Math.max(shake - seconds / 0.25, 0)
@@ -74,8 +70,13 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
         result = Math.max(result - seconds / RESULT_SECONDS, 0)
         if (result === 0) combo = 0
       }
-      const burning = ball && result === 0 && tierOf(combo) >= 2 && !reduced()
-      trail = burning ? [{ x: ball.x, y: ball.y }, ...trail].slice(0, TRAIL_LENGTH) : trail.slice(0, -1)
+      // 出している数字のボールがバーに戻るか落ちたら、そのコンボは終わり
+      if (combo > 0 && result === 0 && !balls.some((ball) => ball.combo === combo)) result = 1
+      for (const { x, y, combo } of balls) {
+        const tier = tierOf(combo)
+        if (tier >= 2 && !reduced()) trail.push({ x, y, life: 1, tier })
+      }
+      trail = trail.map((dot) => ({ ...dot, life: dot.life - seconds / TRAIL_SECONDS })).filter((dot) => dot.life > 0)
     },
 
     /** 画面をゆらす量。遊ぶじゃまにならないよう、数 px にとどめる。 */
@@ -112,14 +113,13 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
         context.restore()
       }
 
-      trail.forEach(({ x, y }, i) => {
-        const life = 1 - (i + 1) / (TRAIL_LENGTH + 1)
+      for (const { x, y, life, tier } of trail) {
         context.globalAlpha = life * 0.45
-        context.fillStyle = tier === 4 ? `hsl(${(time * 240 + i * 24) % 360} 85% 55%)` : colorOf(tier === 0 ? 2 : tier)
+        context.fillStyle = tier === 4 ? `hsl(${(time * 240 + life * 330) % 360} 85% 55%)` : colorOf(tier)
         context.beginPath()
         context.arc(x, y, BALL.radius * life, 0, Math.PI * 2)
         context.fill()
-      })
+      }
       context.globalAlpha = 1
     },
 

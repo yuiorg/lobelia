@@ -3,33 +3,45 @@ import { BLOCK } from './blocks.ts'
 import { FIELD, PADDLE } from './paddle.ts'
 import type { Paddle } from './paddle.ts'
 
-/** バーが伸びるアイテム。 */
-export const ITEM = { width: 40, height: 18, speed: 160 } as const
+export const ITEM = { width: 40, height: 20, speed: 160 } as const
 
-/** ブロックをこの数だけ壊すごとに、アイテムが1つ落ちる。 */
-export const BLOCKS_PER_ITEM = 8
+/** wide: バーが伸びる、multi: ボールが増える、pierce: ブロックを突き抜ける、slow: ボールが遅くなる、life: 残りのボールが1つ増える */
+export type ItemKind = 'wide' | 'multi' | 'pierce' | 'slow' | 'life'
 
-/** x と y は左上。 */
-export type Item = { x: number; y: number }
-
-/** 壊したブロックの中央から落とす。 */
-export function itemFrom(block: Block): Item {
-  return { x: block.x + (BLOCK.width - ITEM.width) / 2, y: block.y }
+/** 面の並びで、そのアイテムが出るブロックを表す文字。 */
+export const ITEM_LETTERS: Readonly<Record<string, ItemKind>> = {
+  W: 'wide',
+  M: 'multi',
+  P: 'pierce',
+  S: 'slow',
+  L: 'life',
 }
 
-/** アイテムや敵の弾を落とす。バーで取ったものと、画面の下へ出たものは、返す items から除く。 */
-export function dropItems(
-  items: readonly Item[],
+/** 落ちてくる物。x と y は左上。 */
+export type Falling = { x: number; y: number }
+export type Item = Falling & { kind: ItemKind }
+
+/** 壊したブロックの中央から落とす。アイテムの入っていないブロックなら null。 */
+export function itemFrom(block: Block): Item | null {
+  if (!block.item) return null
+  return { x: block.x + (BLOCK.width - ITEM.width) / 2, y: block.y, kind: block.item }
+}
+
+/** アイテムや敵の弾を落とす。バーで取ったものは caught に入れる。画面の下へ出たものは、どちらにも入れない。 */
+export function dropItems<T extends Falling>(
+  items: readonly T[],
   paddle: Paddle,
   seconds: number,
-  kind: { width: number; height: number; speed: number } = ITEM,
-): { items: readonly Item[]; caught: boolean } {
-  const moved = items.map((item) => ({ ...item, y: item.y + kind.speed * seconds }))
-  const rest = moved.filter((item) => !touchesPaddle(item, kind, paddle))
-  return { items: rest.filter((item) => item.y < FIELD.height), caught: rest.length < moved.length }
+  size: { width: number; height: number; speed: number } = ITEM,
+): { items: readonly T[]; caught: readonly T[] } {
+  const moved = items.map((item) => ({ ...item, y: item.y + size.speed * seconds }))
+  return {
+    items: moved.filter((item) => item.y < FIELD.height && !touchesPaddle(item, size, paddle)),
+    caught: moved.filter((item) => touchesPaddle(item, size, paddle)),
+  }
 }
 
-function touchesPaddle(item: Item, size: { width: number; height: number }, paddle: Paddle): boolean {
+function touchesPaddle(item: Falling, size: { width: number; height: number }, paddle: Paddle): boolean {
   return (
     item.x < paddle.x + paddle.width &&
     item.x + size.width > paddle.x &&

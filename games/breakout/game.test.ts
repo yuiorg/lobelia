@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { ballOnPaddle } from './ball.ts'
-import { BLOCK } from './blocks.ts'
+import { BLOCK, createBlocks } from './blocks.ts'
 import { comboBonus } from './combo.ts'
 import { ENEMY, ENEMY_WAIT, SHOT, createEnemy } from './enemy.ts'
 import {
   BONUS_PER_LIFE,
   LIVES,
   NARROW_SECONDS,
+  MAX_BALLS,
+  PIERCE_SECONDS,
   WIDE_SECONDS,
   advance,
   createGame,
@@ -14,7 +16,8 @@ import {
   press,
 } from './game.ts'
 import type { Game } from './game.ts'
-import { BLOCKS_PER_ITEM, ITEM } from './item.ts'
+import { ITEM } from './item.ts'
+import type { ItemKind } from './item.ts'
 import { FIELD, PADDLE, centerPaddle } from './paddle.ts'
 import { STAGES } from './stages.ts'
 
@@ -23,26 +26,26 @@ const paddleAt50 = { x: 50, width: PADDLE.width }
 
 /** ボールを画面の下へ落とす。 */
 const drop = (game: Game) =>
-  advance({ ...press(game, 0), ball: { x: 20, y: FIELD.height + 5, vx: 0, vy: SPEED } }, 0, 0.05)
+  advance({ ...press(game, 0), balls: [{ x: 20, y: FIELD.height + 5, vx: 0, vy: SPEED, combo: 0 }] }, 0, 0.05)
 
 /** 残りのブロックを1つにし、その真下からボールを当てる。 */
-const hitOnly = (game: Game, index: number) => {
+const hitOnly = (game: Game, index: number, combo = 0) => {
   const block = game.blocks[index]
-  const ball = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -SPEED }
-  return advance({ ...game, phase: 'playing', blocks: [block], ball }, 0, 0.05)
+  const ball = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -SPEED, combo }
+  return advance({ ...game, phase: 'playing', blocks: [block], balls: [ball] }, 0, 0.05)
 }
 
 describe('発射', () => {
   it('発射するまでは、ボールがバーと一緒に動く', () => {
     const game = placePaddle(createGame(), paddleAt50)
-    expect(game.ball).toEqual(ballOnPaddle(paddleAt50))
-    expect(advance(game, 1, 0.1).ball.x).toBeGreaterThan(game.ball.x)
+    expect(game.balls).toEqual([{ ...ballOnPaddle(paddleAt50), combo: 0 }])
+    expect(advance(game, 1, 0.1).balls[0].x).toBeGreaterThan(game.balls[0].x)
   })
 
   it('動いている間に押しても、何も変わらない', () => {
     const playing = press(createGame(), 0.3)
     expect(playing.phase).toBe('playing')
-    expect(press(playing, 0)).toBe(playing)
+    expect(press(playing, 0)).toEqual({ ...playing, events: [] })
   })
 })
 
@@ -58,7 +61,7 @@ describe('残り数', () => {
   it('落とすと1つ減り、得点と残りのブロックはそのままで、発射待ちに戻る', () => {
     const start = { ...createGame(), score: 120, blocks: createGame().blocks.slice(0, 7) }
     const game = drop(start)
-    expect(game).toMatchObject({ phase: 'ready', lives: LIVES - 1, score: 120, ball: ballOnPaddle(start.paddle) })
+    expect(game).toMatchObject({ phase: 'ready', lives: LIVES - 1, score: 120, balls: [ballOnPaddle(start.paddle)] })
     expect(game.blocks).toHaveLength(7)
   })
 
@@ -84,7 +87,7 @@ describe('面', () => {
 
   it('面が進むほど、ボールが速くなる', () => {
     const speeds = STAGES.map((_, stage) => {
-      const { ball } = press({ ...createGame(), stage }, 0.3)
+      const [ball] = press({ ...createGame(), stage }, 0.3).balls
       return Math.hypot(ball.vx, ball.vy)
     })
     expect(speeds).toEqual([...speeds].sort((a, b) => a - b))
@@ -113,28 +116,58 @@ describe('面', () => {
 
 describe('アイテム', () => {
   /** ボールが上で跳ねている間に、アイテムがバーの真上まで落ちてきたところ。 */
-  const aboutToCatch = (): Game => {
+  const aboutToCatch = (kind: ItemKind = 'wide'): Game => {
     const game = createGame()
-    const items = [{ x: game.paddle.x, y: PADDLE.y - ITEM.height - 1 }]
-    return { ...game, phase: 'playing', ball: { x: 20, y: 400, vx: 0, vy: 0 }, items }
+    const items = [{ x: game.paddle.x, y: PADDLE.y - ITEM.height - 1, kind }]
+    return { ...game, phase: 'playing', balls: [{ x: 20, y: 400, vx: 0, vy: 0, combo: 0 }], items }
   }
   const run = (game: Game, seconds: number) => {
     for (let i = 0; i < seconds * 20; i++) game = advance(game, 0, 1 / 20)
     return game
   }
 
-  it('決まった数を壊すごとに、最後に壊したブロックから落ちる', () => {
-    const hitWith = (broken: number) => {
-      const blocks = createGame().blocks.slice(0, createGame().blocks.length - broken)
-      const block = blocks[blocks.length - 1]
-      const ball = { x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height + 15, vx: 0, vy: -SPEED }
-      return { block, game: advance({ ...createGame(), phase: 'playing', blocks, ball }, 0, 0.05) }
+  it('アイテムの入ったブロックを壊すと、そのアイテムが落ちる。ほかのブロックからは落ちない', () => {
+    const { blocks } = createGame()
+    const index = blocks.findIndex((block) => block.item === 'multi')
+    const { items } = hitOnly(createGame(), index)
+    expect(items).toHaveLength(1)
+    expect(items[0].kind).toBe('multi')
+    expect(items[0].x + ITEM.width / 2).toBeCloseTo(blocks[index].x + BLOCK.width / 2)
+    expect(hitOnly(createGame(), 0).items).toEqual([])
+  })
+
+  it('どの面にもアイテムがあり、5種類すべてがどこかの面に出る', () => {
+    const kinds = STAGES.map(({ rows }) => createBlocks(rows).flatMap((block) => block.item ?? []))
+    for (const items of kinds) expect(items.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(kinds.flat()).size).toBe(5)
+  })
+
+  it('ボールが増えるアイテムは、2つ足す。上限より多くはならない', () => {
+    const game = aboutToCatch('multi')
+    const moving = { ...game, balls: [{ x: 200, y: 400, vx: 0, vy: -SPEED, combo: 3 }] }
+    const { balls } = advance(moving, 0, 0.05)
+    expect(balls.map((ball) => ball.combo)).toEqual([3, 0, 0])
+    const many = { ...moving, balls: Array.from({ length: MAX_BALLS - 1 }, () => moving.balls[0]) }
+    expect(advance(many, 0, 0.05).balls).toHaveLength(MAX_BALLS)
+  })
+
+  it('ゆっくりのアイテムを取っている間は、進む距離が短くなる', () => {
+    const moved = (kind: ItemKind) => {
+      const game = { ...aboutToCatch(kind), balls: [{ x: 200, y: 400, vx: 0, vy: -SPEED, combo: 0 }] }
+      return 400 - advance(game, 0, 0.05).balls[0].y
     }
-    expect(hitWith(BLOCKS_PER_ITEM - 2).game.items).toHaveLength(0)
-    const { block, game } = hitWith(BLOCKS_PER_ITEM - 1)
-    expect(game.items).toHaveLength(1)
-    expect(game.items[0].x + ITEM.width / 2).toBeCloseTo(block.x + BLOCK.width / 2)
-    expect(hitWith(BLOCKS_PER_ITEM).game.items).toHaveLength(0)
+    expect(moved('slow')).toBeGreaterThan(0)
+    expect(moved('slow')).toBeLessThan(moved('wide') * 0.8)
+  })
+
+  it('突き抜けるアイテムは、決まった時間で終わる', () => {
+    const game = advance(aboutToCatch('pierce'), 0, 0.05)
+    expect(game.pierceSeconds).toBe(PIERCE_SECONDS)
+    expect(run(game, PIERCE_SECONDS + 0.5).pierceSeconds).toBe(0)
+  })
+
+  it('残りが増えるアイテムは、1つ増やす', () => {
+    expect(advance(aboutToCatch('life'), 0, 0.05).lives).toBe(LIVES + 1)
   })
 
   it('取ると、中央の位置を変えずにバーが伸び、時間がたつと元に戻る', () => {
@@ -152,8 +185,8 @@ describe('アイテム', () => {
   })
 
   it('ボールを落とすか、次の面へ進むと、バーは元の長さに戻り、アイテムは消える', () => {
-    const wide = { ...advance(aboutToCatch(), 0, 0.05), items: [{ x: 0, y: 100 }] }
-    const reset = { phase: 'ready', items: [], wideSeconds: 0, paddle: { width: PADDLE.width } }
+    const wide = { ...advance(aboutToCatch(), 0, 0.05), items: [{ x: 0, y: 100, kind: 'wide' as const }], pierceSeconds: 3, slowSeconds: 3 }
+    const reset = { phase: 'ready', items: [], wideSeconds: 0, pierceSeconds: 0, slowSeconds: 0, paddle: { width: PADDLE.width } }
     expect(drop(wide)).toMatchObject(reset)
     expect(press({ ...wide, phase: 'cleared' }, 0)).toMatchObject(reset)
   })
@@ -161,20 +194,21 @@ describe('アイテム', () => {
 
 describe('コンボ', () => {
   it('続けて壊すと、ボーナスが付く', () => {
-    const game = hitOnly({ ...createGame(), combo: 2 }, createGame().blocks.length - 1)
-    expect(game).toMatchObject({ combo: 3, score: 10 + 20 })
+    const game = hitOnly(createGame(), createGame().blocks.length - 1, 2)
+    expect(game).toMatchObject({ balls: [{ combo: 3 }], score: 10 + 20 })
   })
 
-  it('バーで跳ね返すか、ボールを落とすと、最初から数え直す', () => {
-    const ball = { x: FIELD.width / 2, y: PADDLE.y - 15, vx: 0, vy: SPEED }
-    expect(advance({ ...createGame(), phase: 'playing', combo: 5, ball }, 0, 0.05).combo).toBe(0)
-    expect(drop({ ...createGame(), combo: 5 }).combo).toBe(0)
+  it('バーで跳ね返すと、そのボールだけ最初から数え直す', () => {
+    const ball = { x: FIELD.width / 2, y: PADDLE.y - 15, vx: 0, vy: SPEED, combo: 5 }
+    const other = { x: 20, y: 400, vx: 0, vy: 0, combo: 4 }
+    const { balls } = advance({ ...createGame(), phase: 'playing', balls: [ball, other] }, 0, 0.05)
+    expect(balls.map(({ combo }) => combo)).toEqual([0, 4])
   })
 })
 
 describe('敵', () => {
-  const still = { x: 20, y: 450, vx: 0, vy: 0 }
-  const playing = (changes: Partial<Game>): Game => ({ ...createGame(), phase: 'playing', ball: still, ...changes })
+  const still = { x: 20, y: 450, vx: 0, vy: 0, combo: 0 }
+  const playing = (changes: Partial<Game>): Game => ({ ...createGame(), phase: 'playing', balls: [still], ...changes })
   const enemy = { ...createEnemy(), x: 200 }
 
   it('待つ時間が過ぎると1体ずつ出て、決まった数で終わる', () => {
@@ -196,10 +230,10 @@ describe('敵', () => {
   })
 
   it('ボールを当てると倒せて、得点が入り、ボールは跳ね返る', () => {
-    const ball = { x: enemy.x + 24, y: enemy.y + ENEMY.height + 15, vx: 0, vy: -SPEED }
-    const game = advance(playing({ enemy, ball, combo: 1 }), 0, 0.05)
-    expect(game).toMatchObject({ enemy: null, score: ENEMY.score + comboBonus(2), combo: 2 })
-    expect(game.ball.vy).toBe(SPEED)
+    const ball = { x: enemy.x + 24, y: enemy.y + ENEMY.height + 15, vx: 0, vy: -SPEED, combo: 1 }
+    const game = advance(playing({ enemy, balls: [ball] }), 0, 0.05)
+    expect(game).toMatchObject({ enemy: null, score: ENEMY.score + comboBonus(2), balls: [{ combo: 2 }] })
+    expect(game.balls[0].vy).toBe(SPEED)
   })
 
   it('弾がバーに当たると縮み、時間がたつと戻る。残り数は減らない', () => {
@@ -213,7 +247,7 @@ describe('敵', () => {
   })
 
   it('縮んでいる間にアイテムを取ると、すぐに伸びる', () => {
-    const items = [{ x: createGame().paddle.x + 20, y: PADDLE.y - ITEM.height - 1 }]
+    const items = [{ x: createGame().paddle.x + 20, y: PADDLE.y - ITEM.height - 1, kind: 'wide' as const }]
     const game = advance(playing({ items, narrowSeconds: 5 }), 0, 0.05)
     expect(game).toMatchObject({ narrowSeconds: 0, paddle: { width: PADDLE.wideWidth } })
   })
@@ -226,12 +260,16 @@ it.each([0.1, 0.25, 0.4, 0.6, -0.3, -0.5])('角度 %s で発射しても、全�
     game = press(game, angle)
     const { speed } = STAGES[stage]
     for (let frame = 0; game.phase === 'playing' && frame < 60 * 600; frame++) {
-      const aim = game.ball.x + Math.sin(frame / 50) * (game.paddle.width * 0.4)
+      // 落ちてくるボールのうち、いちばん下のものを追う
+      const target = game.balls.toSorted((a, b) => Number(b.vy > 0) - Number(a.vy > 0) || b.y - a.y)[0]
+      const aim = target.x + Math.sin(frame / 50) * (game.paddle.width * 0.4)
       game = advance(placePaddle(game, centerPaddle(game.paddle, aim)), 0, 1 / 60)
-      expect(Math.hypot(game.ball.vx, game.ball.vy)).toBeCloseTo(speed)
-      expect(Math.abs(game.ball.vy)).toBeGreaterThan(1)
+      for (const ball of game.balls) {
+        expect(Math.hypot(ball.vx, ball.vy)).toBeCloseTo(speed)
+        expect(Math.abs(ball.vy)).toBeGreaterThan(1)
+      }
     }
-    expect(game.lives).toBe(LIVES)
+    expect(game.lives).toBeGreaterThanOrEqual(LIVES)
     expect(game.phase).toBe(stage === STAGES.length - 1 ? 'completed' : 'cleared')
     game = press(game, 0)
   }

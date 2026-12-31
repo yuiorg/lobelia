@@ -1,3 +1,5 @@
+import { ITEM_LETTERS } from './item.ts'
+import type { ItemKind } from './item.ts'
 import { FIELD } from './paddle.ts'
 
 const LAYOUT = { columns: 8, top: 72, side: 16, gap: 8, height: 20 } as const
@@ -7,19 +9,20 @@ export const BLOCK = {
   height: LAYOUT.height,
 } as const
 
-/** x と y は左上。row は上から数えた段で、色分けに使う。 */
-export type Block = { x: number; y: number; row: number; score: number }
+/** x と y は左上。row は上から数えた段で、色分けに使う。item は、壊すと落ちてくるアイテム。 */
+export type Block = { x: number; y: number; row: number; score: number; item: ItemKind | null }
 
 /** 得点は、いちばん下の段が 10 点で、1段上がるごとに 10 点増える。 */
 export function createBlocks(rows: readonly string[]): Block[] {
   return rows.flatMap((cells, row) =>
     Array.from(cells).flatMap((cell, column) =>
-      cell === '#'
+      cell !== '.'
         ? {
             x: LAYOUT.side + column * (BLOCK.width + LAYOUT.gap),
             y: LAYOUT.top + row * (BLOCK.height + LAYOUT.gap),
             row,
             score: (rows.length - row) * 10,
+            item: ITEM_LETTERS[cell] ?? null,
           }
         : [],
     ),

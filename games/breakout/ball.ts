@@ -31,40 +31,69 @@ export function isLost(ball: Ball): boolean {
   return ball.y - BALL.radius > FIELD.height
 }
 
-/** 前と後を比べて、バーで跳ね返したかを調べる。動く壁や敵はバーよりずっと上にあるので、高さで見分けられる。 */
-export function bouncedOnPaddle(before: Ball, after: Ball): boolean {
-  return before.vy > 0 && after.vy < 0 && after.y > PADDLE.y - 60
+/** 分かれたボールどうしの、向きの差。 */
+const SPLIT_ANGLE = Math.PI / 6
+
+/**
+ * ボールを3つに分ける。1つ目は元のまま進む。
+ * 横へ傾きすぎるとなかなか戻ってこないので、バーで跳ね返せる角度の中に収め、3つとも違う向きにする。
+ */
+export function splitBall(ball: Ball): Ball[] {
+  const speed = Math.hypot(ball.vx, ball.vy)
+  const angle = Math.atan2(ball.vx, Math.abs(ball.vy))
+  const turns = [-SPLIT_ANGLE, SPLIT_ANGLE]
+  if (angle - SPLIT_ANGLE < -MAX_BOUNCE_ANGLE) turns[0] = SPLIT_ANGLE * 2
+  if (angle + SPLIT_ANGLE > MAX_BOUNCE_ANGLE) turns[1] = -SPLIT_ANGLE * 2
+  const others = turns.map((turn) => ({
+    ...ball,
+    vx: speed * Math.sin(angle + turn),
+    vy: Math.sign(ball.vy) * speed * Math.cos(angle + turn),
+  }))
+  return [ball, ...others]
 }
 
-/** ボールを進める。当たったブロックは、返す blocks から除く。敵に当たったときは、返す enemy を null にする。 */
+/**
+ * ボールを進める。当たったブロックは、返す blocks から除く。敵に当たったときは、返す enemy を null にする。
+ * pierce なら、ブロックと敵を跳ね返らずに突き抜ける。
+ */
 export function moveBall(
   ball: Ball,
   paddle: Paddle,
   blocks: readonly Block[],
   seconds: number,
-  { walls = [], enemy = null }: { walls?: readonly Wall[]; enemy?: Enemy | null } = {},
-): { ball: Ball; blocks: readonly Block[]; enemy: Enemy | null } {
+  { walls = [], enemy = null, pierce = false }: { walls?: readonly Wall[]; enemy?: Enemy | null; pierce?: boolean } = {},
+): { ball: Ball; blocks: readonly Block[]; enemy: Enemy | null; hitPaddle: boolean; hitWall: boolean } {
   const steps = Math.ceil(seconds / MAX_STEP)
   let next = ball
   let rest = blocks
   let foe = enemy
+  let hitPaddle = false
+  let hitWall = false
   for (let i = 0; i < steps; i++) {
-    next = step(next, paddle, seconds / steps)
-    for (const wall of walls) next = bounceOnWall(next, wall)
+    next = step(next, seconds / steps)
+    if (hitsPaddle(next, paddle)) {
+      next = bounceOnPaddle(next, paddle)
+      hitPaddle = true
+    }
+    for (const wall of walls) {
+      const bounced = bounceOnWall(next, wall)
+      if (bounced !== next) hitWall = true
+      next = bounced
+    }
     if (foe) {
       const offset = offsetFrom(next.x, next.y, foe, ENEMY)
       if (Math.hypot(offset.dx, offset.dy) < BALL.radius) {
-        next = bounce(next, offset)
+        if (!pierce) next = bounce(next, offset)
         foe = null
       }
     }
     const hit = nearestHit(next, rest)
     if (hit) {
-      next = bounce(next, offsetFrom(next.x, next.y, hit, BLOCK))
+      if (!pierce) next = bounce(next, offsetFrom(next.x, next.y, hit, BLOCK))
       rest = rest.filter((block) => block !== hit)
     }
   }
-  return { ball: next, blocks: rest, enemy: foe }
+  return { ball: next, blocks: rest, enemy: foe, hitPaddle, hitWall }
 }
 
 /** 同時に2つ以上に触れたときは、いちばん近い1つだけに当てる。 */
@@ -104,7 +133,7 @@ function bounceOnWall(ball: Ball, wall: Wall): Ball {
   return bounce({ ...ball, x: ball.x + dx * push, y: ball.y + dy * push }, { dx, dy })
 }
 
-function step(ball: Ball, paddle: Paddle, seconds: number): Ball {
+function step(ball: Ball, seconds: number): Ball {
   let { vx, vy } = ball
   let x = ball.x + vx * seconds
   let y = ball.y + vy * seconds
@@ -122,8 +151,7 @@ function step(ball: Ball, paddle: Paddle, seconds: number): Ball {
     vy = Math.abs(vy)
   }
 
-  const next = { x, y, vx, vy }
-  return hitsPaddle(next, paddle) ? bounceOnPaddle(next, paddle) : next
+  return { x, y, vx, vy }
 }
 
 function hitsPaddle(ball: Ball, paddle: Paddle): boolean {
