@@ -38,4 +38,4 @@ pnpm dev
 - `src/`: 全体で使う見た目と処理
 - `e2e/`: 主な操作を、ブラウザで確かめるテスト
 
-`main`に入った変更は、テストを通るとGitHub Pagesに公開される。
+pull requestでは、Lint、テスト、ビルドが動く。`main`に入った変更は、テストを通るとGitHub Pagesに公開される。

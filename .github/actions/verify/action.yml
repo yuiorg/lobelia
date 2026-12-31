@@ -1,0 +1,31 @@
+name: Verify
+description: 依存を入れて、Lint、テスト、ビルド、ブラウザでのテストを動かす。ビルドしたファイルはdist/に残る
+
+runs:
+  using: composite
+  steps:
+    # Chromeは最初の起動に20秒ほどかかるので、ほかの手順の間に一度起動しておく
+    - name: Warm up Chrome
+      shell: bash
+      run: nohup google-chrome --headless --dump-dom about:blank > /dev/null 2>&1 &
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 26.15.1
+    - name: Enable corepack
+      shell: bash
+      run: corepack enable
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    - name: Lint
+      shell: bash
+      run: pnpm lint
+    - name: Test
+      shell: bash
+      run: pnpm test
+    - name: Build
+      shell: bash
+      run: pnpm build
+    - name: Browser test
+      shell: bash
+      run: pnpm test:e2e
