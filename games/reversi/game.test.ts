@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createGame, play, replay, undo } from './game.ts'
 import { BLACK, WHITE, count } from './rules.ts'
-import { describeRecord, formatMatch, formatRecord, parseMatch, parseRecord } from './saved.ts'
+import { describeRecord, formatMatch, formatRecord, markRecord, parseMatch, parseRecord } from './saved.ts'
 
 const gameOf = (moves: string) => parseMatch(`easy black ${moves}`)!.game
 /** 8手目のあと、黒に置ける場所がなくなる対局。 */
@@ -57,6 +57,7 @@ describe('保存', () => {
     expect(formatRecord(parseRecord('3-1-2'))).toBe('3-1-2')
     expect(describeRecord(parseRecord('3-1-2'))).toBe('3勝1敗2分け')
     expect(describeRecord(parseRecord('0-1-0'))).toBe('0勝1敗')
+    expect([markRecord(parseRecord('3-1-2')), markRecord(parseRecord('0-1-0')), markRecord(parseRecord(null))]).toEqual(['○3 ×1 △2', '○0 ×1', ''])
     for (const saved of [null, '3', '-1-0-0', 'a-b-c']) expect(describeRecord(parseRecord(saved))).toBe('')
   })
 })

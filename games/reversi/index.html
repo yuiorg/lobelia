@@ -12,18 +12,18 @@
       <header>
         <h1>リバーシ</h1>
         <nav>
-          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
-          <a href="../../index.html">ゲーム一覧</a>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
       <div class="status">
-        <p id="mine" class="score"><span class="stone"></span>あなた <b></b></p>
-        <p id="theirs" class="score"><span class="stone"></span>相手 <b></b></p>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
+        <p id="mine" class="score"><span class="stone"></span><span data-icon="person"></span><span class="spoken">あなた</span><b></b></p>
+        <p id="theirs" class="score"><span class="stone"></span><span data-icon="robot"></span><span class="spoken">相手</span><b></b></p>
       </div>
       <div class="controls">
-        <button id="undo" type="button">1手戻す</button>
-        <button id="new" type="button">新しい対局</button>
+        <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
+        <button id="new" type="button" aria-label="新しい対局" data-icon="retry"></button>
       </div>
       <div class="info">
         <p id="message" role="status"></p>
@@ -32,43 +32,49 @@
       <div class="stage">
         <div id="board" role="group" aria-label="リバーシの盤面"></div>
         <!-- 読み上げでは #message が同じことを伝える -->
-        <div id="pass" aria-hidden="true" hidden><span class="stone"></span><b></b><small>置ける場所がありません</small></div>
+        <div id="pass" aria-hidden="true" hidden></div>
         <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-score panel-record" hidden>
           <h2 id="panel-title"></h2>
           <p id="panel-score"></p>
           <p id="panel-record"></p>
           <div class="actions">
-            <button id="again" type="button">もう一度</button>
-            <button id="change" type="button">強さを変える</button>
-            <button id="look" type="button">盤面を見る</button>
+            <button id="again" type="button" aria-label="もう一度" data-icon="retry"></button>
+            <button id="change" type="button" aria-label="強さを変える" data-icon="robot level2"></button>
+            <button id="look" type="button" aria-label="盤面を見る" data-icon="eye"></button>
           </div>
         </div>
         <div id="chooser" role="dialog" aria-labelledby="chooser-title" hidden>
-          <h2 id="chooser-title">新しい対局</h2>
+          <h2 id="chooser-title" class="spoken">新しい対局</h2>
           <fieldset id="levels">
-            <legend>相手の強さ</legend>
-            <label><input type="radio" name="level" value="easy" autocomplete="off" />やさしい<small></small></label>
-            <label><input type="radio" name="level" value="normal" autocomplete="off" />ふつう<small></small></label>
-            <label><input type="radio" name="level" value="hard" autocomplete="off" />つよい<small></small></label>
+            <legend><span data-icon="robot"></span><span class="spoken">相手の強さ</span></legend>
+            <label><input type="radio" name="level" value="easy" autocomplete="off" /><span data-icon="level1"></span><span class="spoken">やさしい</span><small></small></label>
+            <label><input type="radio" name="level" value="normal" autocomplete="off" /><span data-icon="level2"></span><span class="spoken">ふつう</span><small></small></label>
+            <label><input type="radio" name="level" value="hard" autocomplete="off" /><span data-icon="level3"></span><span class="spoken">つよい</span><small></small></label>
           </fieldset>
           <fieldset id="colors">
-            <legend>あなたの石</legend>
-            <label><input type="radio" name="color" value="black" autocomplete="off" />黒<small>先に置く</small></label>
-            <label><input type="radio" name="color" value="white" autocomplete="off" />白<small>後に置く</small></label>
+            <legend><span data-icon="person"></span><span class="spoken">あなたの石</span></legend>
+            <label><input type="radio" name="color" value="black" autocomplete="off" /><span class="pick" data-disc="black"><span class="stone"></span>1</span><span class="spoken">黒、先に置く</span></label>
+            <label><input type="radio" name="color" value="white" autocomplete="off" /><span class="pick" data-disc="white"><span class="stone"></span>2</span><span class="spoken">白、後に置く</span></label>
           </fieldset>
           <div class="actions">
-            <button id="start" type="button">始める</button>
-            <button id="close" type="button">閉じる</button>
+            <button id="start" type="button" aria-label="始める" data-icon="play"></button>
+            <button id="close" type="button" aria-label="閉じる" data-icon="close"></button>
           </div>
         </div>
       </div>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>相手の石を自分の石で挟むと、裏返って自分の石になります。小さな点のあるマスに置けます。最後に石が多いほうの勝ちです。</p>
-      <p>置ける場所がないときは、自動でパスになります。「1手戻す」で、自分が前に置くところまで戻れます。</p>
-      <p class="mouse">キーボードでは、矢印キーで移動し、スペースキーで置きます。</p>
-      <form method="dialog"><button>閉じる</button></form>
+      <ul class="items">
+        <li><span><i data-disc="black"><i class="stone"></i></i><i data-disc="white"><i class="stone"></i></i><i data-disc="black"><i class="stone"></i></i></span>挟むと、裏返って自分の石になる</li>
+        <li><span><i class="spot"></i></span>ここに置ける</li>
+        <li class="for-mouse"><span data-icon="arrows"></span>移動。スペースキーで置く</li>
+        <li><span data-icon="pass"></span>置ける場所がないと、自動でパス</li>
+        <li><span data-icon="trophy"></span>最後に石が多いほうの勝ち</li>
+        <li><span data-icon="undo"></span>自分が前に置くところまで戻る</li>
+        <li><span><b>○ × △</b></span>勝ち、負け、引き分けの数</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

@@ -34,6 +34,16 @@ for (const game of games) {
 }
 
 for (const game of games) {
+  test(`${game}: 絵だけのボタンにも、読み上げの名前がある`, async ({ page }) => {
+    await page.goto(`games/${game}/index.html`)
+    const nameless = await page.locator('button:has(.icon), a:has(.icon)').evaluateAll((all) =>
+      all.filter((element) => !element.getAttribute('aria-label')).map((element) => element.outerHTML),
+    )
+    expect(nameless).toEqual([])
+  })
+}
+
+for (const game of games) {
   test(`${game}: 遊び方はダイアログで出し、閉じるとゲームに戻る`, async ({ page }) => {
     await page.goto(`games/${game}/index.html`)
     const help = page.getByRole('dialog', { name: '遊び方' })

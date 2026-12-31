@@ -38,13 +38,17 @@ export type Battle = {
   discard: Card[]
 }
 
+/** 名前の付いた状態 */
+export type Status = 'power' | 'weak' | 'expose' | 'poison' | 'thorns' | 'blockEachTurn' | 'poisonEachTurn' | 'drawEachTurn'
+
 /** 画面の動きと音に使う、起きたことの1つ。hp と block は、それが起きた直後の値。 */
 export type BattleEvent = {
   type: 'hit' | 'poison' | 'guard' | 'heal' | 'good' | 'bad'
   who: Side
   /** 減った体力や、増えた守りの数。状態なら付いた数。 */
   amount: number
-  label?: string
+  /** 付いた状態 */
+  status?: Status
   hp: number
   block: number
 }
@@ -163,13 +167,11 @@ function recover(battle: Battle, who: Side, heal: number, events: BattleEvent[])
   events.push({ type: 'heal', who, amount, hp: target.hp, block: target.block })
 }
 
-const STATUS_NAMES = { power: '力', weak: '脱力', expose: 'すき', poison: '毒', thorns: 'とげ' }
-
-function addStatus(battle: Battle, who: Side, status: keyof typeof STATUS_NAMES, amount: number, events: BattleEvent[]) {
+function addStatus(battle: Battle, who: Side, status: 'power' | 'weak' | 'expose' | 'poison' | 'thorns', amount: number, events: BattleEvent[]) {
   const target = battle[who]
   target[status] += amount
   const type = status === 'power' || status === 'thorns' ? 'good' : 'bad'
-  events.push({ type, who, amount, label: STATUS_NAMES[status], hp: target.hp, block: target.block })
+  events.push({ type, who, amount, status, hp: target.hp, block: target.block })
 }
 
 function suffer(battle: Battle, who: Side, events: BattleEvent[]) {
@@ -204,15 +206,11 @@ export function useCard(battle: Battle, index: number, random: Random): BattleEv
   for (const status of ['power', 'thorns'] as const) {
     if (effect[status]) addStatus(battle, 'player', status, effect[status], events)
   }
-  for (const [key, label] of [
-    ['blockEachTurn', '見切り'],
-    ['poisonEachTurn', '毒の霧'],
-    ['drawEachTurn', '集中'],
-  ] as const) {
-    const amount = effect[key]
+  for (const status of ['blockEachTurn', 'poisonEachTurn', 'drawEachTurn'] as const) {
+    const amount = effect[status]
     if (!amount) continue
-    battle[key] += amount
-    events.push({ type: 'good', who: 'player', amount, label, hp: battle.player.hp, block: battle.player.block })
+    battle[status] += amount
+    events.push({ type: 'good', who: 'player', amount, status, hp: battle.player.hp, block: battle.player.block })
   }
   // 使ったカードを捨てる前に引くので、同じカードをすぐには引き直せない
   if (effect.draw) drawCards(battle, effect.draw, random)

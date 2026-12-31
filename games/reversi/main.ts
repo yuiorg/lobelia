@@ -6,11 +6,15 @@ import { createGame, play, undo } from './game.ts'
 import type { Game } from './game.ts'
 import { BLACK, CELLS, SIZE, WHITE, canPlace, count } from './rules.ts'
 import type { Color } from './rules.ts'
-import { LEVELS, describeRecord, formatMatch, formatRecord, parseMatch, parseRecord } from './saved.ts'
+import { LEVELS, describeRecord, formatMatch, formatRecord, markRecord, parseMatch, parseRecord } from './saved.ts'
 import type { Match } from './saved.ts'
 import { TURN_MS, playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon, levelIcon } from '../../src/icons.ts'
+import { fillIcons, showSign, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const boardElement = element('board')
@@ -42,15 +46,11 @@ const LEVEL_NAMES: Record<Level, string> = { easy: 'やさしい', normal: 'ふ�
 const SOUND_KEY = 'reversi-sound'
 let soundOn = load(SOUND_KEY) !== 'off'
 
-function showSound() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   save(SOUND_KEY, soundOn ? 'on' : 'off')
 })
@@ -131,10 +131,25 @@ function render() {
     text.classList.toggle('turn', turn === side)
     text.querySelector('b')!.textContent = String(count(board, side))
   }
-  messageText.textContent = describeTurn(match)
+  showSign(messageText, pictureOfTurn(match), describeTurn(match))
   messageText.classList.toggle('passed', game.passed)
-  recordText.textContent = `${LEVEL_NAMES[level]} ${describeRecord(recordOf(level))}`
+  showRecord(recordText, level)
   undoButton.disabled = !turn || !chooser.hidden || !undo(game, color)
+}
+
+/** ある強さの相手との成績。○が勝ち、×が負け、△が引き分け。 */
+function showRecord(target: HTMLElement, level: Level) {
+  const record = recordOf(level)
+  const text = describeRecord(record)
+  const marks = text === '' ? '' : `<span>${markRecord(record)}</span>`
+  showSign(target, levelIcon(LEVELS.indexOf(level)) + marks, `${LEVEL_NAMES[level]} ${text}`.trim())
+}
+
+/** 今の番の人と、その人がすること。前の人がパスしたら、先にそれを見せる。 */
+function pictureOfTurn({ color, game: { turn, passed, board } }: Match): string {
+  if (!turn) return resultOf(color, board).picture
+  const [me, other] = turn === color ? ['person', 'robot'] as const : ['robot', 'person'] as const
+  return `${passed ? icon(other) + icon('pass') : ''}${icon(me)}${icon(turn === color ? 'tap' : 'dots')}`
 }
 
 function describeTurn({ color, game: { turn, passed, board } }: Match): string {
@@ -143,13 +158,13 @@ function describeTurn({ color, game: { turn, passed, board } }: Match): string {
   return passed ? 'あなたは置けないのでパスです' : '相手が考えています'
 }
 
-type Result = { title: string; field: 'wins' | 'losses' | 'draws'; sound: SoundEvent }
+type Result = { title: string; picture: string; field: 'wins' | 'losses' | 'draws'; sound: SoundEvent }
 
 function resultOf(color: Color, board: Game['board']): Result {
   const difference = count(board, color) - count(board, -color as Color)
-  if (difference > 0) return { title: 'あなたの勝ち！', field: 'wins', sound: { type: 'won' } }
-  if (difference < 0) return { title: '相手の勝ち', field: 'losses', sound: { type: 'lost' } }
-  return { title: '引き分け', field: 'draws', sound: { type: 'draw' } }
+  if (difference > 0) return { title: 'あなたの勝ち！', picture: icon('trophy') + icon('person'), field: 'wins', sound: { type: 'won' } }
+  if (difference < 0) return { title: '相手の勝ち', picture: icon('trophy') + icon('robot'), field: 'losses', sound: { type: 'lost' } }
+  return { title: '引き分け', picture: `${icon('person')}＝${icon('robot')}`, field: 'draws', sound: { type: 'draw' } }
 }
 
 let replyTimer = 0
@@ -203,7 +218,8 @@ function announcePass() {
   if (!game.passed) return
   const side = -game.turn! as Color
   pass.dataset.disc = side === BLACK ? 'black' : 'white'
-  pass.querySelector('b')!.textContent = side === color ? 'あなたはパス' : '相手はパス'
+  pass.dataset.side = side === color ? 'mine' : 'theirs'
+  pass.innerHTML = `<span class="stone"></span>${icon(side === color ? 'person' : 'robot')}${icon('pass')}`
   passTimer = window.setTimeout(() => {
     pass.hidden = false
     passTimer = window.setTimeout(() => (pass.hidden = true), PASS_MS - PASS_SHOW_MS)
@@ -215,18 +231,21 @@ function reply() {
   put(chooseMove(game.board, game.turn!, level, Math.random))
 }
 
+const stone = (color: Color) => `<span data-disc="${color === BLACK ? 'black' : 'white'}"><span class="stone"></span></span>`
+
 function finish(byPlayer: boolean) {
   const { level, color, game } = match
-  const { title, field, sound: event } = resultOf(color, game.board)
+  const { title, picture, field, sound: event } = resultOf(color, game.board)
   const record = recordOf(level)
   record[field]++
   records.set(level, formatRecord(record))
   save(recordKey(level), formatRecord(record))
   render()
   sound(event, byPlayer)
-  panelTitle.textContent = title
-  panelScore.textContent = `${count(game.board, color)}対${count(game.board, -color as Color)}`
-  panelRecord.textContent = `${LEVEL_NAMES[level]}の相手に ${describeRecord(record)}`
+  showSign(panelTitle, picture, title)
+  const [mine, theirs] = [count(game.board, color), count(game.board, -color as Color)]
+  showSign(panelScore, `${stone(color)}${mine} − ${theirs}${stone(-color as Color)}`, `${mine}対${theirs}`)
+  showRecord(panelRecord, level)
   panelTimer = window.setTimeout(() => {
     panel.hidden = false
     if (chooser.hidden) againButton.focus({ preventScroll: true })
@@ -242,7 +261,7 @@ function jump(game: Game) {
 const option = (value: string) => chooser.querySelector<HTMLInputElement>(`input[value="${value}"]`)!
 
 function showChooser() {
-  for (const level of LEVELS) option(level).parentElement!.querySelector('small')!.textContent = describeRecord(recordOf(level))
+  for (const level of LEVELS) option(level).parentElement!.querySelector('small')!.textContent = markRecord(recordOf(level))
   option(match.level).checked = true
   option(match.color === BLACK ? 'black' : 'white').checked = true
   chooser.hidden = false

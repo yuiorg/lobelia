@@ -11,32 +11,36 @@
     <main>
       <header>
         <h1>シューティング</h1>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
         <nav>
-          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
-          <a href="../../index.html">ゲーム一覧</a>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
       <div class="controls">
         <fieldset>
           <legend>難しさ</legend>
-          <label><input type="radio" name="difficulty" value="easy" />やさしい</label>
-          <label><input type="radio" name="difficulty" value="normal" checked />ふつう</label>
-          <label><input type="radio" name="difficulty" value="hard" />むずかしい</label>
+          <label><input type="radio" name="difficulty" value="easy" /><span data-icon="level1"></span><span class="spoken">やさしい</span></label>
+          <label><input type="radio" name="difficulty" value="normal" checked /><span data-icon="level2"></span><span class="spoken">ふつう</span></label>
+          <label><input type="radio" name="difficulty" value="hard" /><span data-icon="level3"></span><span class="spoken">むずかしい</span></label>
         </fieldset>
-        <button id="pause" type="button" disabled>一時停止</button>
+        <button id="pause" type="button" disabled></button>
       </div>
-      <canvas id="game" aria-label="シューティングの画面"></canvas>
+      <canvas id="game" role="img" aria-label="シューティングの画面"></canvas>
     </main>
-    <div id="guide" aria-hidden="true" hidden><span>ここに指を置いて動かす</span></div>
+    <div id="guide" aria-hidden="true" hidden><span data-icon="drag"></span></div>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>弾は自動で出ます。敵や敵の弾が、機体の真ん中の緑の点に当たると、残りが1つ減ります。</p>
-      <p class="for-mouse">矢印キーかマウスで動かします。Shiftキーを押している間は、ゆっくり動きます。</p>
-      <p class="for-touch">指をすべらせて動かします。指を離している間は止まります。</p>
-      <p>ボムを持っていると、当たる瞬間に自動で使って機体を守り、敵の弾をすべて消します。青い「B」を取ると1つ増えます。</p>
-      <p class="for-mouse">スペースキーかクリックで、先にボムを使うこともできます。Pキーで一時停止します。</p>
-      <form method="dialog"><button>閉じる</button></form>
+      <ul class="items">
+        <li class="for-mouse"><span><i data-icon="arrows"></i>／<i data-icon="move"></i></span>動かす。Shiftキーで、ゆっくり</li>
+        <li class="for-touch"><span data-icon="drag"></span>動かす。指を離すと止まる</li>
+        <li><span><i class="core"></i></span>弾がこの点に当たると、残りが1つ減る</li>
+        <li><span><i class="item bomb" data-icon="bomb"></i></span>当たる瞬間に、自動で守ってくれる</li>
+        <li class="for-mouse"><span data-icon="click"></span>ボムを先に使う。スペースキーでも使える</li>
+        <li><span><i class="item" data-icon="up"></i></span>弾が強くなる</li>
+        <li class="for-mouse"><span data-icon="pause"></span>Pキーで一時停止</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

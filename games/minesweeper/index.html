@@ -11,20 +11,20 @@
     <main>
       <header>
         <h1>マインスイーパー</h1>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
         <nav>
-          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
-          <a href="../../index.html">ゲーム一覧</a>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
       <div class="controls">
         <fieldset id="levels">
           <legend>難しさ</legend>
-          <label><input type="radio" name="level" value="beginner" checked />初級</label>
-          <label><input type="radio" name="level" value="intermediate" />中級</label>
-          <label><input type="radio" name="level" value="expert" />上級</label>
+          <label><input type="radio" name="level" value="beginner" checked /><span data-icon="level1"></span><span class="spoken">初級</span></label>
+          <label><input type="radio" name="level" value="intermediate" /><span data-icon="level2"></span><span class="spoken">中級</span></label>
+          <label><input type="radio" name="level" value="expert" /><span data-icon="level3"></span><span class="spoken">上級</span></label>
         </fieldset>
-        <button id="restart" type="button">新しい盤面</button>
+        <button id="restart" type="button" aria-label="新しい盤面" data-icon="retry"></button>
       </div>
       <div id="board" role="group" aria-label="マインスイーパーの盤面"></div>
       <div class="status">
@@ -34,11 +34,17 @@
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>地雷のないマスを、すべて開くとクリアです。数字は、周りの8マスにある地雷の数です。</p>
-      <p class="mouse">クリックでマスを開き、右クリックで旗を立てます。</p>
-      <p class="mouse">キーボードでは、矢印キーで移動、スペースキーで開く、Fキーで旗です。</p>
-      <p class="touch">タップでマスを開き、長押しで旗を立てます。</p>
-      <form method="dialog"><button>閉じる</button></form>
+      <ul class="items">
+        <li class="for-mouse"><span data-icon="click"></span>マスを開く</li>
+        <li class="for-mouse"><span data-icon="rightClick"></span>旗を立てる</li>
+        <li class="for-mouse"><span data-icon="arrows"></span>移動。スペースで開き、Fで旗</li>
+        <li class="for-touch"><span data-icon="tap"></span>マスを開く</li>
+        <li class="for-touch"><span><i data-icon="tap clock"></i></span>長押しで、旗を立てる</li>
+        <li><span><b class="cell">3</b></span>周りの8マスにある地雷の数</li>
+        <li><span data-icon="mine"></span>開くと、終わり</li>
+        <li><span data-icon="trophy"></span>地雷のないマスを、全部開く</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

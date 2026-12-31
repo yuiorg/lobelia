@@ -36,8 +36,14 @@ export function parseRecord(saved: string | null): Record {
 
 export const formatRecord = ({ wins, losses, draws }: Record) => `${wins}-${losses}-${draws}`
 
-/** 画面に出す成績。まだ1回も終えていなければ空にする。 */
+/** 読み上げる成績。まだ1回も終えていなければ空にする。 */
 export function describeRecord({ wins, losses, draws }: Record): string {
   if (wins + losses + draws === 0) return ''
   return `${wins}勝${losses}敗${draws > 0 ? `${draws}分け` : ''}`
+}
+
+/** 画面に出す成績。○が勝ち、×が負け、△が引き分け。まだ1回も終えていなければ空にする。 */
+export function markRecord({ wins, losses, draws }: Record): string {
+  if (wins + losses + draws === 0) return ''
+  return `○${wins} ×${losses}${draws > 0 ? ` △${draws}` : ''}`
 }

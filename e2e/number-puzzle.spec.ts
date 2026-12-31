@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { addTile, createBoard, hasReachedGoal, isStuck, slide } from '../games/number-puzzle/board.ts'
 import type { Board } from '../games/number-puzzle/board.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, reload, seededRandom, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, reload, seededRandom, spoken, test } from './support.ts'
 
 /** 動きがすべて終わるまでの時間。 */
 const MOTION_MS = 300
@@ -126,7 +126,7 @@ test('同じ数字が合わさると、元の2つは消えて、2倍の数字が
 test('合わさると、増えた得点が浮かんで消える', async ({ page }) => {
   // 浮かぶ動きは実際の時間で進むので、消える前に、押した直後の表示をまとめて調べる
   const moves = await page.evaluate(() => {
-    const score = () => Number(document.querySelector('#score')!.textContent!.replace('得点 ', ''))
+    const score = () => Number(document.querySelector('#score .spoken')!.textContent!.replace('得点 ', ''))
     return Array.from({ length: 20 }, (_, i) => {
       const before = score()
       window.dispatchEvent(new KeyboardEvent('keydown', { key: i % 2 ? 'ArrowDown' : 'ArrowLeft' }))
@@ -147,7 +147,7 @@ test('2048を作ると達成を知らせ、そのまま続けられる', async (
   await expect(panel).toBeHidden()
   await pressAll(page, keys.slice(-1))
   await expect(panel).toContainText(`得点 ${score}`)
-  await expect(page.locator('#score')).toHaveText(`得点 ${score}`)
+  await expect(spoken(page, '#score')).toHaveText(`得点 ${score}`)
 
   const reached = await tiles(page)
   await pressAll(page, Object.values(KEYS))
@@ -164,11 +164,11 @@ test('2048を作ると達成を知らせ、そのまま続けられる', async (
 test('閉じて開き直しても、同じ盤面と得点の続きから遊べる', async ({ page }) => {
   await pressAll(page, Array.from({ length: 30 }, (_, i) => DIRECTIONS[i % 3]).map((direction) => KEYS[direction]))
   const before = await tiles(page)
-  const score = (await page.locator('#score').textContent())!
+  const score = (await spoken(page, '#score').textContent())!
   expect(score).not.toBe('得点 0')
   await reload(page)
   expect(await tiles(page)).toEqual(before)
-  await expect(page.locator('#score')).toHaveText(score)
+  await expect(spoken(page, '#score')).toHaveText(score)
   await pressAll(page, Object.values(KEYS))
   expect(await tiles(page)).not.toEqual(before)
 
@@ -186,7 +186,7 @@ test('閉じて開き直しても、同じ盤面と得点の続きから遊べ�
   const restarted = await tiles(page)
   await reload(page)
   expect(await tiles(page), 'やり直したあとは、新しい盤面の続きになる').toEqual(restarted)
-  await expect(page.locator('#score')).toHaveText('得点 0')
+  await expect(spoken(page, '#score')).toHaveText('得点 0')
 })
 
 test('大きさを選べて、大きさごとに続きが残る', async ({ page }) => {
@@ -219,14 +219,14 @@ test('大きさを選べて、大きさごとに続きが残る', async ({ page 
 })
 
 test('最高得点が大きさごとに残る', async ({ page }) => {
-  const best = page.locator('#best')
+  const best = spoken(page, '#best')
   const { keys, score } = simulate(isStuck, 4, clumsy)
   await pressAll(page, keys)
   await expect(best).toHaveText(`最高 ${score}`)
   await expect(page.getByRole('dialog')).toContainText('最高得点！')
 
   await page.keyboard.press('Enter')
-  await expect(page.locator('#score')).toHaveText('得点 0')
+  await expect(spoken(page, '#score')).toHaveText('得点 0')
   await reload(page)
   await expect(best, 'やり直しても、開き直しても残る').toHaveText(`最高 ${score}`)
 
@@ -241,7 +241,7 @@ test('最高得点に届かずに終わったら、最高得点とは知らせ�
   await pressAll(page, simulate(isStuck, 4, clumsy).keys)
   await expect(page.getByRole('dialog')).toContainText('もう動かせません')
   await expect(page.getByText('最高得点！')).toBeHidden()
-  await expect(page.locator('#best')).toHaveText('最高 99999')
+  await expect(spoken(page, '#best')).toHaveText('最高 99999')
 })
 
 test('保存が禁止されていても遊べる', async ({ page }) => {
@@ -270,7 +270,7 @@ test('動かせなくなると終わりを知らせ、はじめからやり直�
   await expect(panel, '開き直しても、終わった結果が見える').toContainText(`得点 ${score}`)
   await page.keyboard.press('Enter')
   await expect(panel).toBeHidden()
-  await expect(page.locator('#score')).toHaveText('得点 0')
+  await expect(spoken(page, '#score')).toHaveText('得点 0')
   expect(await tiles(page)).toHaveLength(2)
 })
 

@@ -19,7 +19,6 @@ main {
   padding: 12px 0;
 }
 
-header,
 .status,
 .controls {
   display: flex;
@@ -27,21 +26,6 @@ header,
   gap: 8px;
   margin-bottom: 8px;
   white-space: nowrap;
-}
-
-header {
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-header a {
-  font-size: 0.875rem;
 }
 
 p {
@@ -62,7 +46,7 @@ p {
 }
 
 button {
-  padding: 6px 12px;
+  padding: 6px 20px;
   border: 0;
   border-radius: 8px;
   color: #fff;
@@ -78,18 +62,6 @@ button {
   min-height: 42px;
 }
 
-#sound {
-  margin-left: auto;
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-weight: 400;
-  background: var(--surface);
-}
-
-#sound[aria-pressed='false'] {
-  color: var(--text-muted);
-}
-
 #restart,
 #choose,
 #again,
@@ -102,21 +74,6 @@ button {
 button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-/* 操作の説明は、使っている端末に合う方だけを出す */
-.touch {
-  display: none;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .mouse {
-    display: none;
-  }
-
-  .touch {
-    display: block;
-  }
 }
 
 .stage {
@@ -268,20 +225,31 @@ h2 {
   font-size: 1.5rem;
 }
 
+#panel h2 {
+  color: #1f6b42;
+  font-size: 2.5rem;
+  line-height: 1.2;
+}
+
 #panel-best {
-  color: #b4511d;
-  font-weight: 700;
+  color: #c98a06;
+  font-size: 1.75rem;
+}
+
+.status .icon,
+#panel-result .icon {
+  color: var(--accent);
+}
+
+#fewest .icon,
+#panel-result .icon[data-name='star'] {
+  color: #c98a06;
 }
 
 .actions {
   display: flex;
   gap: 12px;
   margin-top: 8px;
-}
-
-#chooser p {
-  color: var(--text-muted);
-  font-size: 0.875rem;
 }
 
 #levels {
@@ -310,7 +278,8 @@ h2 {
 #levels span {
   height: 1.2em;
   color: #1f6b42;
-  font-size: 0.8125rem;
+  font-size: 0.6875rem;
+  line-height: 1;
 }
 
 /* 横向きのスマホでは、盤面が小さくなりすぎないように、ほかの部品を左に置く */
@@ -339,10 +308,6 @@ h2 {
     font-size: 1rem;
   }
 
-  nav {
-    gap: 8px;
-  }
-
   .controls {
     flex-wrap: wrap;
   }
@@ -363,4 +328,34 @@ h2 {
   #levels button {
     height: 44px;
   }
+}
+
+#levels .icon[data-name='star'] {
+  color: #c98a06;
+}
+
+/* 遊び方の、人と荷物と置き場 */
+.items [data-piece] {
+  --wood: #d79a4b;
+  --edge: #8f5a1e;
+
+  width: 24px;
+}
+
+.items [data-piece] svg {
+  display: block;
+}
+
+.items [data-piece] .check {
+  display: none;
+}
+
+.items .goal::after {
+  position: static;
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #d9534f;
+  border-radius: 50%;
+  content: '';
 }

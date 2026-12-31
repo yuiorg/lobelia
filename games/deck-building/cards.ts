@@ -1,3 +1,6 @@
+import { icon } from '../../src/icons.ts'
+import type { Icon } from '../../src/icons.ts'
+
 /** カードを使ったときに起きること。書いてある順ではなく、守り、攻撃、状態、引く、の順に起きる。 */
 export type Effect = {
   damage?: number
@@ -83,26 +86,39 @@ export const starterDeck = (): Card[] => [
   card('opening'),
 ]
 
-/** カードに書く文。damageOf に戦いの計算を渡すと、今の状態で実際に与えるダメージになる。 */
-export function describe(card: Card, damageOf = (base: number) => base, block?: number): string[] {
+/** カードの効き目の1つ。picture はカードに描く絵と数字、text は読み上げる文。 */
+export type Line = { picture: string; text: string }
+
+/** カードに書く効き目。damageOf に戦いの計算を渡すと、今の状態で実際に与えるダメージになる。 */
+export function describe(card: Card, damageOf = (base: number) => base, block?: number): Line[] {
   const { effect: e } = specOf(card)
-  const lines: string[] = []
-  if (e.block) lines.push(`守り${e.block}`)
-  if (e.damageByBlock) lines.push(...(block === undefined ? ['守りと同じダメージ'] : [`${damageOf(block)}ダメージ`, '（守りと同じ）']))
-  if (e.damage) lines.push(`${damageOf(e.damage)}ダメージ${e.times ? `×${e.times}回` : ''}`)
-  if (e.heal) lines.push(`体力${e.heal}回復`)
-  if (e.poison) lines.push(`毒${e.poison}`)
-  if (e.doublePoison) lines.push('敵の毒が2倍')
-  if (e.weak) lines.push(`脱力${e.weak}`)
-  if (e.expose) lines.push(`すき${e.expose}`)
-  if (e.power) lines.push(`力${e.power}`)
-  if (e.thorns) lines.push(`とげ${e.thorns}`)
-  if (e.blockEachTurn) lines.push(`毎ターン守り${e.blockEachTurn}`)
-  if (e.poisonEachTurn) lines.push(`毎ターン毒${e.poisonEachTurn}`)
-  if (e.drawEachTurn) lines.push(`毎ターン＋${e.drawEachTurn}枚`)
-  if (e.energy) lines.push(`エネルギー＋${e.energy}`)
-  if (e.energyIfExposed) lines.push('すきがあれば', `エネルギー＋${e.energyIfExposed}`)
-  if (e.draw) lines.push(`${e.draw}枚引く`)
-  if (definitionOf(card).once) lines.push('使い切り')
+  const lines: Line[] = []
+  const add = (icons: Icon | readonly Icon[], number: number | string, text: string) =>
+    lines.push({ picture: [icons].flat().map((name) => icon(name)).join('') + number, text })
+  if (e.block) add('shield', e.block, `守り${e.block}`)
+  if (e.damageByBlock) {
+    const damage = block === undefined ? '' : damageOf(block)
+    lines.push({
+      picture: `${icon('shield')}→${icon('sword')}${damage}`,
+      text: block === undefined ? '守りと同じダメージ' : `${damage}ダメージ（守りと同じ）`,
+    })
+  }
+  if (e.damage) add('sword', `${damageOf(e.damage)}${e.times ? `×${e.times}` : ''}`, `${damageOf(e.damage)}ダメージ${e.times ? `×${e.times}回` : ''}`)
+  if (e.heal) add('heart', `+${e.heal}`, `体力${e.heal}回復`)
+  if (e.poison) add('poison', e.poison, `毒${e.poison}`)
+  if (e.doublePoison) add('poison', '×2', '敵の毒が2倍')
+  if (e.weak) add('weak', e.weak, `脱力${e.weak}`)
+  if (e.expose) add('expose', e.expose, `すき${e.expose}`)
+  if (e.power) add('power', e.power, `力${e.power}`)
+  if (e.thorns) add('thorns', e.thorns, `とげ${e.thorns}`)
+  if (e.blockEachTurn) add(['cycle', 'shield'], e.blockEachTurn, `毎ターン守り${e.blockEachTurn}`)
+  if (e.poisonEachTurn) add(['cycle', 'poison'], e.poisonEachTurn, `毎ターン毒${e.poisonEachTurn}`)
+  if (e.drawEachTurn) add(['cycle', 'draw'], `+${e.drawEachTurn}`, `毎ターン＋${e.drawEachTurn}枚`)
+  if (e.energy) add('bolt', `+${e.energy}`, `エネルギー＋${e.energy}`)
+  if (e.energyIfExposed) {
+    lines.push({ picture: `${icon('expose')}→${icon('bolt')}+${e.energyIfExposed}`, text: `すきがあれば、エネルギー＋${e.energyIfExposed}` })
+  }
+  if (e.draw) add('draw', e.draw, `${e.draw}枚引く`)
+  if (definitionOf(card).once) add('once', '', '使い切り')
   return lines
 }

@@ -12,20 +12,20 @@
       <header>
         <h1>荷物運びパズル</h1>
         <nav>
-          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
-          <a href="../../index.html">ゲーム一覧</a>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
       <div class="status">
         <p id="level"></p>
         <p id="moves"></p>
         <p id="fewest"></p>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
       </div>
       <div class="controls">
-        <button id="undo" type="button">1手戻す</button>
-        <button id="restart" type="button">やり直す</button>
-        <button id="choose" type="button">面を選ぶ</button>
+        <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
+        <button id="restart" type="button" aria-label="やり直す" data-icon="retry"></button>
+        <button id="choose" type="button" aria-label="面を選ぶ" data-icon="grid"></button>
       </div>
       <div class="stage">
         <div id="board" role="img"></div>
@@ -34,25 +34,31 @@
           <p id="panel-result"></p>
           <p id="panel-best"></p>
           <div class="actions">
-            <button id="next" type="button">次の面へ</button>
-            <button id="again" type="button">もう一度</button>
+            <button id="next" type="button"></button>
+            <button id="again" type="button" aria-label="もう一度" data-icon="retry"></button>
           </div>
         </div>
         <div id="chooser" role="dialog" aria-labelledby="chooser-title" hidden>
-          <h2 id="chooser-title">面を選ぶ</h2>
+          <h2 id="chooser-title"><span class="spoken">面を選ぶ</span></h2>
           <div id="levels"></div>
-          <p>✓ クリア　★ 最短の手数でクリア</p>
-          <button id="close" type="button">閉じる</button>
+          <button id="close" type="button" aria-label="閉じる" data-icon="close"></button>
         </div>
       </div>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>荷物を押して、すべての置き場（丸い印）に運ぶとクリアです。荷物は1個ずつしか押せず、引くことはできません。</p>
-      <p class="mouse">矢印キーで動きます。床をクリックするとそこまで歩き、隣の荷物をクリックすると押します。Zキーで1手戻します。</p>
-      <p class="touch">スワイプで1歩動き、指を離さずにいると歩き続けます。床を押すとそこまで歩き、隣の荷物を押すと荷物が動きます。</p>
-      <p>「1手戻す」は押し続けると続けて戻ります。「やり直す」を押したあとも、「1手戻す」で元に戻せます。</p>
-      <form method="dialog"><button>閉じる</button></form>
+      <ul class="items">
+        <li><span><i data-piece="player"></i><i data-piece="box"></i>→<i class="goal"></i></span>荷物を押して、丸い印に運ぶ。引くことはできない</li>
+        <li class="for-mouse"><span data-icon="arrows"></span>1歩動く。Zキーで1手戻す</li>
+        <li class="for-mouse"><span data-icon="click"></span>床へ歩く。隣の荷物は押す</li>
+        <li class="for-touch"><span><i data-icon="tap arrows"></i></span>スワイプで1歩。離さずにいると、歩き続ける</li>
+        <li class="for-touch"><span data-icon="tap"></span>床へ歩く。隣の荷物は押す</li>
+        <li><span data-icon="undo"></span>1手戻す。押し続けると、続けて戻る</li>
+        <li><span data-icon="retry"></span>はじめから。押したあとも、戻せる</li>
+        <li><span data-icon="check"></span>クリアした面</li>
+        <li><span data-icon="star"></span>最短の歩数でクリアした面</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

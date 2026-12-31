@@ -2,7 +2,7 @@ import { parseBest } from '../../src/best.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import type { Direction } from '../../src/swipe.ts'
-import { formatTime } from '../../src/time.ts'
+import { clockTime, formatTime } from '../../src/time.ts'
 import { autoMove, finishMoves } from './auto.ts'
 import { cardName, isRed, rankLabel, rankOf, suitMark, suitOf } from './cards.ts'
 import type { Card } from './cards.ts'
@@ -18,6 +18,10 @@ import { shuffleSolvable } from './solver.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon } from '../../src/icons.ts'
+import { fillIcons, showSign, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const boardElement = element('board')
@@ -82,15 +86,11 @@ boardElement.append(...pileElements, ...cardElements)
 const SOUND_KEY = 'solitaire-sound'
 let soundOn = load(SOUND_KEY) !== 'off'
 
-function showSound() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 function toggleSound() {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   save(SOUND_KEY, soundOn ? 'on' : 'off')
 }
@@ -123,7 +123,8 @@ function updateClock() {
 }
 
 function showTime() {
-  timeText.textContent = formatTime(elapsedNow())
+  const elapsed = elapsedNow()
+  showSign(timeText, `${icon('clock')}${clockTime(elapsed)}`, formatTime(elapsed))
 }
 
 function moveTo(element: HTMLElement, x: number, y: number) {
@@ -205,7 +206,7 @@ function render(motion: Motion = 'still', returning: readonly Card[] = []) {
   stockButton.textContent = stock.length === 0 && waste.length > 0 ? '↻' : ''
   stockButton.setAttribute('aria-label', stock.length > 0 ? `山札をめくる。残り${stock.length}枚` : 'めくった札を山札に戻す')
 
-  movesText.textContent = `${game.moves.length}手`
+  showSign(movesText, `${icon('tap')}${game.moves.length}`, `${game.moves.length}手`)
   undoButton.disabled = game.moves.length === 0 || isCleared(table)
   finishButton.hidden = finishing || !finishMoves(table, game.drawCount)
   renderPanel()
@@ -233,11 +234,14 @@ function recordBest() {
 function renderPanel() {
   const cleared = isCleared(tableOf(game))
   const best = bests[game.drawCount]
-  bestText.textContent = best > 0 ? `最短 ${formatTime(best)}` : ''
+  showSign(bestText, `${icon('crown')}${clockTime(best)}`, best > 0 ? `最短 ${formatTime(best)}` : '')
   panel.hidden = !cleared && !asking
   if (panel.hidden) return
-  panelTitle.textContent = cleared ? 'クリア！' : '新しく配りますか？'
-  panelResult.textContent = cleared ? `時間 ${formatTime(elapsed)}、${game.moves.length}手` : '今のゲームには戻れなくなります。'
+  showSign(panelTitle, cleared ? icon('trophy') : `${icon('retry')}？`, cleared ? 'クリア！' : '新しく配りますか？')
+  panelTitle.classList.toggle('cleared', cleared)
+  const { length } = game.moves
+  if (cleared) showSign(panelResult, `${icon('clock')}${clockTime(elapsed)} ${icon('tap')}${length}`, `時間 ${formatTime(elapsed)}、${length}手`)
+  else showSign(panelResult, '', '今のゲームには戻れなくなります。')
   panelBest.hidden = !cleared || elapsed !== best
   continueButton.hidden = cleared
 }

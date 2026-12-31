@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { FIELD } from '../games/shooting/field.ts'
 import { BULLET_RADIUS } from '../games/shooting/pattern.ts'
 import { PLAYER, START } from '../games/shooting/player.ts'
-import { PHONE, centerOf, createFinger, drawn, drawnTexts, expect, hidePage, openGame, reload, test } from './support.ts'
+import { PHONE, centerOf, createFinger, drawn, expect, hidePage, openGame, reload, test } from './support.ts'
 
 /** 自機の位置。当たり判定の丸から読む。 */
 async function player(page: Page) {
@@ -10,19 +10,22 @@ async function player(page: Page) {
   return { x, y }
 }
 
+/** 画面の絵と同じことを伝える、読み上げの文。1つずつに分ける。 */
+const described = async (page: Page) => (await page.locator('#game').getAttribute('aria-label'))!.split(/[。、]/)
+
 const scoreOf = (texts: string[]) => Number(texts.find((text) => text.startsWith('得点'))!.slice(3))
 
 /** 何もせずに、ゲームオーバーになるまで進める。 */
 async function lose(page: Page) {
   await expect
-    .poll(async () => (await page.clock.runFor(4000), drawnTexts(page)), { intervals: [0] })
+    .poll(async () => (await page.clock.runFor(4000), described(page)), { intervals: [0] })
     .toContain('ゲームオーバー')
 }
 
 test.beforeEach(({ page }) => openGame(page, 'shooting'))
 
 test('スペースキーで始まり、矢印キーとマウスで動く', async ({ page }) => {
-  expect(await drawnTexts(page)).toContain('スペースキーかクリックでスタート')
+  expect(await described(page)).toContain('開始待ち')
   await page.keyboard.press('ArrowLeft')
   await page.clock.runFor(500)
   expect(await player(page), '始めるまでは動かない').toEqual(START)
@@ -53,15 +56,15 @@ test('敵を倒すと得点が入り、最高得点が難しさごとに残る',
   await page.clock.runFor(400)
   await page.keyboard.up('ArrowLeft')
   await page.clock.runFor(3600)
-  const score = scoreOf(await drawnTexts(page))
+  const score = scoreOf(await described(page))
   expect(score).toBeGreaterThan(0)
-  expect(await drawnTexts(page)).toContain(`最高 ${score}`)
+  expect(await described(page)).toContain(`最高 ${score}`)
 
   await reload(page)
-  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', `最高 ${score}`]))
-  await page.getByText('むずかしい', { exact: true }).click()
+  expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', `最高 ${score}`]))
+  await page.locator('fieldset label', { hasText: 'むずかしい' }).click()
   await page.clock.runFor(50)
-  expect(await drawnTexts(page)).toContain('最高 0')
+  expect(await described(page)).toContain('最高 0')
   await reload(page)
   await expect(page.locator('[value=hard]')).toBeChecked()
 })
@@ -71,7 +74,7 @@ test('ボムは使うたびに減り、なくなると使えない', async ({ pa
   for (const rest of ['ボム 0', 'ボム 0']) {
     await page.keyboard.press('Space')
     await page.clock.runFor(100)
-    expect(await drawnTexts(page)).toContain(rest)
+    expect(await described(page)).toContain(rest)
   }
 })
 
@@ -79,14 +82,14 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await page.keyboard.press('Space')
   await expect(page.locator('[value=easy]')).toBeDisabled()
   await lose(page)
-  expect(await drawnTexts(page)).toContain('残り 0')
+  expect(await described(page)).toContain('残り 0')
   await expect(page.locator('[value=easy]')).toBeEnabled()
 
   await page.clock.runFor(1100)
   await page.keyboard.press('Space')
   await page.clock.runFor(50)
-  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 1']))
-  expect(await drawnTexts(page)).not.toContain('ゲームオーバー')
+  expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 1']))
+  expect(await described(page)).not.toContain('ゲームオーバー')
 })
 
 test('遊び方を開いている間は止まり、キーを押してもゲームは進まない', async ({ page }) => {
@@ -97,15 +100,15 @@ test('遊び方を開いている間は止まり、キーを押してもゲー�
   await page.locator('#help h2').click()
   await page.keyboard.press('Space')
   await page.clock.runFor(100)
-  expect(await drawnTexts(page)).toContain('一時停止中')
+  expect(await described(page)).toContain('一時停止中')
   await expect(page.locator('#help')).toBeVisible()
 
   await page.keyboard.press('Escape')
   await page.clock.runFor(100)
-  expect(await drawnTexts(page), '閉じても、操作するまでは止まっている').toContain('一時停止中')
+  expect(await described(page), '閉じても、操作するまでは止まっている').toContain('一時停止中')
   await page.keyboard.press('Space')
   await page.clock.runFor(100)
-  expect(await drawnTexts(page)).not.toContain('一時停止中')
+  expect(await described(page)).not.toContain('一時停止中')
 })
 
 test('ボタンとPキーと、別のタブへ移ったときに、一時停止する', async ({ page }) => {
@@ -121,13 +124,13 @@ test('ボタンとPキーと、別のタブへ移ったときに、一時停止�
     await page.clock.runFor(1000)
     await page.keyboard.up('ArrowLeft')
     expect(await player(page)).toEqual(stopped)
-    expect(await drawnTexts(page)).toContain('一時停止中')
-    await expect(pause).toHaveText('再開')
+    expect(await described(page)).toContain('一時停止中')
+    await expect(pause).toHaveAccessibleName('再開')
     await page.keyboard.press('Space')
     await page.clock.runFor(50)
-    expect(await drawnTexts(page)).not.toContain('一時停止中')
+    expect(await described(page)).not.toContain('一時停止中')
   }
-  expect(await drawnTexts(page), '再開の操作でボムを使わない').toContain('ボム 1')
+  expect(await described(page), '再開の操作でボムを使わない').toContain('ボム 1')
 })
 
 test.describe('スマホ', () => {
@@ -138,7 +141,7 @@ test.describe('スマホ', () => {
     const center = await centerOf(page, '#game')
     await finger.swipe(center, -60, 0)
     await page.clock.runFor(50)
-    expect(await drawnTexts(page), 'すべらせただけでは始まらない').toContain('タップでスタート')
+    expect(await described(page), 'すべらせただけでは始まらない').toContain('開始待ち')
 
     await finger.down(center)
     await finger.up()
@@ -160,7 +163,7 @@ test.describe('スマホ', () => {
     await finger.down(center)
     await finger.up()
     await page.clock.runFor(50)
-    await expect(guide.getByText('ここに指を置いて動かす')).toBeVisible()
+    await expect(guide.locator('.icon')).toBeVisible()
 
     await finger.down(center)
     await page.clock.runFor(6000)
@@ -169,10 +172,10 @@ test.describe('スマホ', () => {
     await page.clock.runFor(50)
     const bullets = async () => (await drawn(page, 'arc')).filter(([, , radius]) => radius === BULLET_RADIUS + 2)
     const stopped = await bullets()
-    const status = await drawnTexts(page)
+    const status = await described(page)
     await page.clock.runFor(10_000)
     expect(await bullets()).toEqual(stopped)
-    expect(await drawnTexts(page), '止まっている間に当たらない').toEqual(status)
+    expect(await described(page), '止まっている間に当たらない').toEqual(status)
 
     // ゲームの部品の外の余白に指を置いても動かせる
     await finger.down({ x: 3, y: PHONE.viewport.height - 5 })
@@ -204,8 +207,8 @@ test.describe('スマホ', () => {
     await finger.up()
     await finger.down(center)
     await expect
-      .poll(async () => (await page.clock.runFor(200), drawnTexts(page)), { intervals: [0] })
+      .poll(async () => (await page.clock.runFor(200), described(page)), { intervals: [0] })
       .toContain('ボム 0')
-    expect(await drawnTexts(page)).toContain('残り 3')
+    expect(await described(page)).toContain('残り 3')
   })
 })

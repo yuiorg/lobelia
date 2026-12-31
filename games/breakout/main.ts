@@ -8,8 +8,7 @@ import type { Enemy } from './enemy.ts'
 import type { GameEvent } from './events.ts'
 import { BONUS_PER_LIFE, advance, createGame, placePaddle, press } from './game.ts'
 import type { Game, Phase } from './game.ts'
-import { ITEM_COLORS, drawBadge, drawCapsule, drawIcon, drawMystery } from './icons.ts'
-import type { Icon } from './icons.ts'
+import { ITEM_COLORS, drawCapsule, drawMystery } from './icons.ts'
 import { ITEM } from './item.ts'
 import type { ItemKind } from './item.ts'
 import { FIELD, PADDLE, centerPaddle, directionFromKeys, dragPaddle } from './paddle.ts'
@@ -22,6 +21,11 @@ import type { Wall } from './wall.ts'
 import { load, save } from '../../src/storage.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { drawBadge, drawIcon } from '../../src/icons.ts'
+import type { Icon } from '../../src/icons.ts'
+import { fillIcons, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
@@ -63,15 +67,11 @@ const BEST_KEY = 'breakout-best'
 let soundOn = load(SOUND_KEY) !== 'off'
 let best = createBest(load(BEST_KEY))
 
-function showSound() {
-  soundButton.setAttribute('aria-label', soundOn ? '音 オン' : '音 オフ')
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 soundButton.addEventListener('click', (event) => {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   // マウスや指で押したあとは選択を外し、スペースキーをゲームの操作に戻す。キーで押したときは detail が 0 になる
   if (event.detail > 0) soundButton.blur()
@@ -466,20 +466,19 @@ function fade<T extends { life: number }>(shown: T | null, seconds: number): T |
   return shown && shown.life > seconds ? { ...shown, life: shown.life - seconds } : null
 }
 
-/** 「遊び方」の絵を、ゲームの中と同じ形で描く。 */
-for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas[data-icon]')) {
+/** 「遊び方」のアイテムの絵を、ゲームの中と同じ形で描く。 */
+for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas[data-item]')) {
   const context = canvas.getContext('2d')!
   context.scale(canvas.width / BLOCK.width, canvas.width / BLOCK.width)
   const [x, y] = [BLOCK.width / 2, (BLOCK.width * canvas.height) / canvas.width / 2]
-  const icon = canvas.dataset.icon!
-  if (icon in ITEM_COLORS) drawCapsule(context, icon as ItemKind, x, y)
-  else if (icon === 'mystery') {
+  const item = canvas.dataset.item!
+  if (item === 'mystery') {
     context.fillStyle = rowColor(0)
     context.beginPath()
     context.roundRect(0, y - BLOCK.height / 2, BLOCK.width, BLOCK.height, 4)
     context.fill()
     drawMystery(context, 0, y - BLOCK.height / 2, rowColor(0))
-  } else drawIcon(context, icon as Icon, x, y, TEXT)
+  } else drawCapsule(context, item as ItemKind, x, y)
 }
 
 let previous = performance.now()

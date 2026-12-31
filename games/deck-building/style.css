@@ -23,7 +23,6 @@ main {
   padding: 10px 0;
 }
 
-header,
 .status,
 .controls,
 .actions,
@@ -34,18 +33,16 @@ header,
 }
 
 header {
-  align-items: baseline;
-  justify-content: space-between;
-  white-space: nowrap;
+  gap: 6px;
+  margin-bottom: 0;
+}
+
+header nav {
+  gap: 4px;
 }
 
 h1 {
-  margin: 0;
   font-size: 1.125rem;
-}
-
-header a {
-  font-size: 0.875rem;
 }
 
 p {
@@ -54,7 +51,7 @@ p {
 
 button {
   min-height: 42px;
-  padding: 6px 12px;
+  padding: 6px 16px;
   border: 0;
   border-radius: 8px;
   color: #fff;
@@ -66,11 +63,6 @@ button {
 
 .status {
   margin: 4px 0;
-}
-
-#progress span {
-  display: inline-block;
-  white-space: nowrap;
 }
 
 #progress {
@@ -99,15 +91,6 @@ button {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-#sound[aria-pressed='false'] {
-  color: var(--text-muted);
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .mouse {
-    display: none;
-  }
-}
 
 .stage {
   position: relative;
@@ -143,6 +126,16 @@ button {
 
 #intent[data-attack='true'] {
   color: var(--attack);
+}
+
+#intent .sign {
+  gap: 12px;
+}
+
+#intent .sign > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
 }
 
 .fighter {
@@ -225,7 +218,11 @@ button {
   min-height: 26px;
   padding: 0 8px;
   border-radius: 13px;
-  font-size: 0.8125rem;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.875rem;
+  line-height: 1;
   background: #8a3d6b;
 }
 
@@ -306,8 +303,54 @@ button {
 
 .text {
   display: grid;
-  font-size: 0.75rem;
-  font-weight: 500;
+  justify-items: start;
+  gap: 1px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.text > span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.text .icon {
+  width: 1.35em;
+  height: 1.35em;
+}
+
+/* 絵の色。どこに出ても、同じ物は同じ色にする */
+#battle .icon[data-name='heart'],
+#choice .sign .icon[data-name='heart'] {
+  color: #d1495b;
+}
+
+.text .icon:is([data-name='sword'], [data-name='power'], [data-name='heart']) {
+  color: var(--attack);
+}
+
+.text .icon[data-name='shield'] {
+  color: var(--guard);
+}
+
+.icon[data-name='poison'] {
+  color: #8a3d6b;
+}
+
+.icon[data-name='bolt'] {
+  color: #c98a06;
+}
+
+.chip .icon,
+.float .icon {
+  color: inherit !important;
+}
+
+#choice-cards:empty + .actions button {
+  font-size: 1.125rem;
 }
 
 #hand .card[aria-disabled='true'] {
@@ -361,6 +404,10 @@ button {
   padding: 6px 10px;
 }
 
+#energy.short {
+  animation: struck 250ms;
+}
+
 .controls #end.ready {
   box-shadow: 0 0 0 3px #f2b630;
 }
@@ -377,6 +424,9 @@ button {
   padding: 0 8px;
   border-radius: 8px;
   color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 2px;
   font-weight: 700;
   white-space: nowrap;
   background: #23744a;
@@ -505,11 +555,43 @@ button {
 
 h2 {
   margin: 0;
-  font-size: 1.375rem;
+}
+
+.cover h2 {
+  font-size: 2.5rem;
+  line-height: 1.2;
+}
+
+.cover h2 .icon {
+  color: #c98a06;
+}
+
+.cover h2 .icon[data-name='dizzy'] {
+  color: var(--attack);
+}
+
+.cover h2 .icon:is([data-name='cards'], [data-name='draw'], [data-name='discard'], [data-name='trash'], [data-name='cardUp'], [data-name='cardPlus']) {
+  color: var(--accent);
 }
 
 #choice-text {
-  white-space: pre-line;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+#choice-text .sign {
+  gap: 16px;
+}
+
+#choice-text .sign,
+#choice-text .sign > span {
+  display: inline-flex;
+  align-items: center;
+}
+
+#choice-text .sign > span,
+#choice-text .sign:not(:has(> span)) {
+  gap: 4px;
 }
 
 #choice-cards {
@@ -557,12 +639,6 @@ fieldset {
   border: 0;
 }
 
-legend {
-  padding: 0 0 4px;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
 /* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
 fieldset input {
   position: absolute;
@@ -577,6 +653,7 @@ fieldset label {
   position: relative;
   flex: 1;
   display: grid;
+  justify-items: center;
   align-content: center;
   min-height: 60px;
   border: 1px solid var(--border);
@@ -643,16 +720,8 @@ fieldset small {
     font-size: 0.9375rem;
   }
 
-  nav {
-    gap: 8px;
-  }
-
   .card b {
     font-size: 0.8125rem;
-  }
-
-  .controls {
-    font-size: 0.75rem;
   }
 
   .controls button {
@@ -732,11 +801,27 @@ fieldset small {
   #player .chips {
     position: absolute;
     top: 0;
-    left: 4.5em;
+    left: 2.5em;
   }
 
   .cover {
     gap: 8px;
     padding: 4px 8px;
   }
+}
+
+/* 遊び方。絵の意味は、2列に並べる */
+.two {
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+}
+
+.two li {
+  grid-template-columns: 28px 1fr;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
+.two .wide {
+  grid-column: 1 / -1;
 }

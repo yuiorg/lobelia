@@ -19,7 +19,6 @@ main {
   padding: 12px 0;
 }
 
-header,
 .status,
 .controls {
   display: flex;
@@ -27,21 +26,6 @@ header,
   gap: 8px;
   margin-bottom: 8px;
   white-space: nowrap;
-}
-
-header {
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-header a {
-  font-size: 0.875rem;
 }
 
 p {
@@ -61,7 +45,7 @@ p {
 }
 
 button {
-  padding: 6px 12px;
+  padding: 6px 20px;
   border: 0;
   border-radius: 8px;
   color: #fff;
@@ -82,14 +66,8 @@ fieldset {
   font-weight: 400;
 }
 
-legend {
-  float: left;
-  padding: 0 4px 0 0;
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-}
-
 /* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
+fieldset legend,
 fieldset input {
   position: absolute;
   width: 1px;
@@ -117,17 +95,6 @@ fieldset label:has(:focus-visible) {
   outline-offset: 2px;
 }
 
-#sound {
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-weight: 400;
-  background: var(--surface);
-}
-
-#sound[aria-pressed='false'] {
-  color: var(--text-muted);
-}
-
 /* 続けるボタンと並んだときは、続けるほうを目立たせる */
 #continue:not([hidden]) + #again,
 #restart {
@@ -146,26 +113,8 @@ button:disabled {
 }
 
 #best {
-  margin-bottom: 8px;
   color: var(--text-muted);
   font-size: 0.875rem;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 操作の説明は、使っている端末に合う方だけを出す */
-.touch {
-  display: none;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .mouse {
-    display: none;
-  }
-
-  .touch {
-    display: block;
-  }
 }
 
 .stage {
@@ -338,9 +287,13 @@ button[hidden] {
   display: none;
 }
 
+#panel-best,
+#panel h2.cleared {
+  color: #c98a06;
+}
+
 #panel-best {
-  color: #b4511d;
-  font-weight: 700;
+  font-size: 1.5rem;
 }
 
 .actions {
@@ -351,7 +304,8 @@ button[hidden] {
 
 #panel h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 2.5rem;
+  line-height: 1.2;
 }
 
 /* 横向きのスマホでは、盤面が小さくなりすぎないように、ほかの部品を左に置く */
@@ -359,7 +313,7 @@ button[hidden] {
   main {
     display: grid;
     grid-template-columns: 216px minmax(0, 1fr);
-    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
+    grid-template-rows: repeat(3, auto) minmax(0, 1fr);
     column-gap: 16px;
     min-height: 0;
     width: min(100% - 24px, 900px);
@@ -380,10 +334,6 @@ button[hidden] {
     font-size: 1rem;
   }
 
-  nav {
-    gap: 8px;
-  }
-
   fieldset {
     margin-left: 0;
   }
@@ -393,4 +343,14 @@ button[hidden] {
     font-size: calc(var(--w) * 0.32);
   }
 
+}
+
+.items .red {
+  color: #c3202f;
+}
+
+/* 遊び方の、カードの絵 */
+.items li > :first-child {
+  flex-wrap: wrap;
+  color: #1c2740;
 }

@@ -5,7 +5,7 @@ import { parseLevel } from '../games/warehouse/rules.ts'
 import type { State } from '../games/warehouse/rules.ts'
 import { solve } from '../games/warehouse/solver.ts'
 import type { Direction } from '../src/swipe.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, reload, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, reload, spoken, test } from './support.ts'
 
 const KEYS: Record<Direction, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
 /** クリアの知らせが出るまでの時間。 */
@@ -53,15 +53,15 @@ test('矢印キーで荷物を押し、クリアすると次の面へ進める',
   await expect(page.locator('.box.placed')).toHaveCount(1)
   await expect(page.locator('#panel')).toBeHidden()
   await page.clock.runFor(PANEL_MS)
-  await expect(page.locator('#panel-title')).toHaveText('クリア！')
-  await expect(page.locator('#panel-result')).toHaveText('3手（最短は3手）')
-  await expect(page.locator('#panel-best')).toHaveText('最短の手数でクリア！')
+  await expect(spoken(page, '#panel-title')).toHaveText('クリア！')
+  await expect(spoken(page, '#panel-result')).toHaveText('3手（最短は3手）')
+  await expect(spoken(page, '#panel-best')).toHaveText('最短の手数でクリア！')
   // クリアしたあとは動かない
   await page.keyboard.press('ArrowLeft')
-  await expect(page.locator('#moves')).toHaveText('3手')
+  await expect(spoken(page, '#moves')).toHaveText('3手')
   await page.keyboard.press('Enter')
   await expect(page.locator('#panel')).toBeHidden()
-  await expect(page.locator('#level')).toHaveText('2面')
+  await expect(spoken(page, '#level')).toHaveText('2面')
   expect(await shown(page, 2)).toEqual(level(2).start)
 })
 
@@ -72,7 +72,7 @@ test('1手ずつ最初まで戻せて、やり直しも取り消せる', async (
   await page.keyboard.press('ArrowUp')
   await page.locator('#restart').click()
   expect(await shown(page, 1)).toEqual(level(1).start)
-  await expect(page.locator('#moves')).toHaveText('0手')
+  await expect(spoken(page, '#moves')).toHaveText('0手')
   await undo.click()
   expect(await shown(page, 1)).toEqual(after(1, ['right', 'up']))
   await undo.click()
@@ -87,12 +87,12 @@ test('「1手戻す」を押し続けると、続けて戻る', async ({ page })
   const { x, y } = await centerOf(page, '#undo')
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await expect(page.locator('#moves')).toHaveText('4手')
+  await expect(spoken(page, '#moves')).toHaveText('4手')
   await page.clock.runFor(HOLD_MS + STEP_MS)
-  await expect(page.locator('#moves')).toHaveText('2手')
+  await expect(spoken(page, '#moves')).toHaveText('2手')
   await page.mouse.up()
   await page.clock.runFor(1000)
-  await expect(page.locator('#moves')).toHaveText('2手')
+  await expect(spoken(page, '#moves')).toHaveText('2手')
 })
 
 test('床を押すとそこまで歩き、隣の荷物を押すと動く', async ({ page }) => {
@@ -105,15 +105,15 @@ test('床を押すとそこまで歩き、隣の荷物を押すと動く', async
   // 荷物の向こう側へ回り込む
   await click(start.boxes[0] + 1)
   expect(await shown(page, 1)).toEqual({ player: start.boxes[0] + 1, boxes: start.boxes })
-  await expect(page.locator('#moves')).toHaveText('5手')
+  await expect(spoken(page, '#moves')).toHaveText('5手')
   await click(start.boxes[0])
   expect(await shown(page, 1)).toEqual({ player: start.boxes[0], boxes: [start.boxes[0] - 1] })
   // 隣にない荷物と、壁は、押しても何も起きない
   await click(start.boxes[0] + width)
-  const moves = await page.locator('#moves').textContent()
+  const moves = await spoken(page, '#moves').textContent()
   await click(start.boxes[0] - 1)
   await click(0)
-  await expect(page.locator('#moves')).toHaveText(moves!)
+  await expect(spoken(page, '#moves')).toHaveText(moves!)
 })
 
 test('閉じても、面と途中の操作が残り、1手戻せる', async ({ page }) => {
@@ -122,7 +122,7 @@ test('閉じても、面と途中の操作が残り、1手戻せる', async ({ p
   const moves = solve(level(2))!.slice(0, 4)
   for (const direction of moves) await page.keyboard.press(KEYS[direction])
   await reload(page)
-  await expect(page.locator('#level')).toHaveText('2面')
+  await expect(spoken(page, '#level')).toHaveText('2面')
   expect(await shown(page, 2)).toEqual(after(2, moves))
   await page.locator('#undo').click()
   expect(await shown(page, 2)).toEqual(after(2, moves.slice(0, -1)))
@@ -137,30 +137,30 @@ test('面を並べ替える前の記録と途中の操作が、同じ面に残�
     localStorage.setItem('warehouse-best-11', '39')
   })
   await reload(page)
-  await expect(page.locator('#level')).toHaveText(`${number}面`)
+  await expect(spoken(page, '#level')).toHaveText(`${number}面`)
   expect(await shown(page, number)).toEqual(after(number, ['down', 'left']))
   await page.locator('#choose').click()
-  await expect(page.locator('#levels button').nth(number - 1)).toHaveText(`${number}★`)
+  await expect(page.locator('#levels button').nth(number - 1)).toHaveAttribute('aria-label', `${number}面、最短の手数でクリア済み`)
 })
 
 test('面を選べて、クリアした面には印が付く', async ({ page }) => {
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowDown')
   await solveLevel(page, 1)
-  await expect(page.locator('#panel-result')).toHaveText('5手（最短は3手）')
+  await expect(spoken(page, '#panel-result')).toHaveText('5手（最短は3手）')
   await expect(page.locator('#panel-best')).toBeHidden()
   await page.locator('#choose').click()
   const buttons = page.locator('#levels button')
   await expect(buttons).toHaveCount(LEVELS.length)
-  await expect(buttons.nth(0)).toHaveText('1✓')
+  await expect(buttons.nth(0)).toHaveAttribute('aria-label', '1面、5手でクリア済み')
   // 選んでいる間は、後ろの人を動かさない
   await buttons.nth(0).click()
   await solveLevel(page, 1)
   await page.locator('#choose').click()
-  await expect(buttons.nth(0)).toHaveText('1★')
-  await expect(buttons.nth(1)).toHaveText('2')
+  await expect(buttons.nth(0)).toHaveAttribute('aria-label', '1面、最短の手数でクリア済み')
+  await expect(buttons.nth(1)).toHaveAttribute('aria-label', '2面')
   await buttons.nth(19).click()
-  await expect(page.locator('#level')).toHaveText('20面')
+  await expect(spoken(page, '#level')).toHaveText('20面')
   expect(await shown(page, 20)).toEqual(level(20).start)
   await page.locator('#choose').click()
   await page.keyboard.press('ArrowRight')
@@ -173,7 +173,7 @@ test('最後の1面をクリアすると、全部のクリアを知らせる', a
     for (let i = 2; i <= count; i++) localStorage.setItem(`warehouse-best-${i}`, '999')
   }, LEVELS.length)
   await solveLevel(page, 1)
-  await expect(page.locator('#panel-title')).toHaveText(`全${LEVELS.length}面クリア！`)
+  await expect(spoken(page, '#panel-title')).toHaveText(`全${LEVELS.length}面クリア！`)
 })
 
 test.describe('スマホ', () => {
@@ -189,15 +189,15 @@ test.describe('スマホ', () => {
     await finger.down(from)
     await finger.move({ x: from.x, y: from.y - 40 })
     // 続けて送った動きは1つにまとめて届くことがあるので、1つずつ届くのを待つ
-    await expect(page.locator('#moves')).toHaveText('2手')
+    await expect(spoken(page, '#moves')).toHaveText('2手')
     await finger.move({ x: from.x + 40, y: from.y - 40 })
-    await expect(page.locator('#moves')).toHaveText('3手')
+    await expect(spoken(page, '#moves')).toHaveText('3手')
     expect(await shown(page, 1)).toEqual(after(1, ['right', 'up', 'right']))
     await page.clock.runFor(HOLD_MS + STEP_MS)
     expect(await shown(page, 1)).toEqual(after(1, ['right', 'up', 'right', 'right', 'right']))
     await finger.up()
     await page.clock.runFor(1000)
-    await expect(page.locator('#moves')).toHaveText('5手')
+    await expect(spoken(page, '#moves')).toHaveText('5手')
   })
 
   test('指で床とボタンを押せて', async ({ page }) => {
@@ -209,8 +209,8 @@ test.describe('スマホ', () => {
     expect(await shown(page, 1)).toEqual(start)
     await page.locator('#choose').tap()
     await page.locator('#levels button').nth(2).tap()
-    await expect(page.locator('#level')).toHaveText('3面')
+    await expect(spoken(page, '#level')).toHaveText('3面')
     await page.clock.runFor(1000)
-    await expect(page.locator('#moves')).toHaveText('0手')
+    await expect(spoken(page, '#moves')).toHaveText('0手')
   })
 })

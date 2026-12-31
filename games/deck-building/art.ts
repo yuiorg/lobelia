@@ -1,4 +1,3 @@
-import type { Kind } from './cards.ts'
 import type { EnemyId } from './enemies.ts'
 
 const svg = (size: number, body: string) => `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">${body}</svg>`
@@ -61,10 +60,3 @@ const ENEMY_ART: Record<EnemyId, string> = {
 }
 
 export const enemyArt = (id: EnemyId) => svg(120, ENEMY_ART[id])
-
-const ICONS: Record<Kind, string> = {
-  attack: '<path d="M20 3l1 5-10 10-4-4L17 4zM6 13l6 6M3 21l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  guard: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-  skill: '<path d="M12 3l2.500 6.500L21 12l-6.500 2.500L12 21l-2.500-6.500L3 12l6.500-2.500z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-}
-export const icon = (kind: Kind) => svg(24, ICONS[kind])

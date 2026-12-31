@@ -12,49 +12,52 @@
       <header>
         <h1>ソリティア</h1>
         <nav>
-          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
-          <a href="../../index.html">ゲーム一覧</a>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
       <div class="status">
-        <p id="time">0秒</p>
-        <p id="moves">0手</p>
+        <p id="time"></p>
+        <p id="moves"></p>
+        <p id="best"></p>
         <fieldset id="draw-count">
           <legend>めくる枚数</legend>
-          <label><input type="radio" name="draw-count" value="1" autocomplete="off" checked />1枚</label>
-          <label><input type="radio" name="draw-count" value="3" autocomplete="off" />3枚</label>
+          <label><input type="radio" name="draw-count" value="1" autocomplete="off" checked /><span data-icon="card"></span><span class="spoken">1枚</span></label>
+          <label><input type="radio" name="draw-count" value="3" autocomplete="off" /><span data-icon="card3"></span><span class="spoken">3枚</span></label>
         </fieldset>
       </div>
       <div class="controls">
-        <button id="undo" type="button">1手戻す</button>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
-        <button id="restart" type="button">新しく配る</button>
+        <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
+        <button id="restart" type="button" aria-label="新しく配る" data-icon="retry"></button>
       </div>
-      <p id="best"></p>
       <div class="stage">
         <div id="board" role="group" aria-label="盤面"></div>
-        <button id="finish" type="button" hidden>残りを片付ける</button>
+        <button id="finish" type="button" aria-label="残りを片付ける" data-icon="cards fast" hidden></button>
         <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-result panel-best" hidden>
           <h2 id="panel-title"></h2>
           <p id="panel-result"></p>
-          <p id="panel-best">最短時間！</p>
+          <p id="panel-best"><span class="spoken">最短時間！</span><span data-icon="crown"></span></p>
           <div class="actions">
-            <button id="continue" type="button">続ける</button>
-            <button id="again" type="button">新しく配る</button>
+            <button id="continue" type="button" aria-label="続ける" data-icon="play"></button>
+            <button id="again" type="button" aria-label="新しく配る" data-icon="retry"></button>
           </div>
         </div>
       </div>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p class="mouse">カードはドラッグで動かします。クリックすると、置ける場所へ自動で動きます。矢印キーとEnterキーでも遊べます。</p>
-      <p class="touch">カードは指で動かします。軽く押すと、置ける場所へ自動で動きます。</p>
-      <p>
-        下の7列では、赤と黒を交互に、数字が1つずつ小さくなるように重ねます。空いた列に置けるのはKだけです。右上の4つに、マークごとにAからKまで重ねるとクリアです。
-      </p>
-      <p>左上の山札を押すと、カードをめくります。なくなったら、もう一度押すと山札に戻ります。</p>
-      <p>どの配り方も、最後まで解けます。行き詰まったら、1手戻して別の手を試してください。</p>
-      <form method="dialog"><button>閉じる</button></form>
+      <ul class="items">
+        <li><span data-icon="drag"></span>カードを動かす</li>
+        <li class="for-mouse"><span data-icon="click"></span>置ける場所へ、自動で動く</li>
+        <li class="for-touch"><span data-icon="tap"></span>置ける場所へ、自動で動く</li>
+        <li><span><b>8♠</b><b class="red">7♥</b><b>6♣</b></span>下の列は、赤と黒を交互に、1つずつ小さく</li>
+        <li><span><b>K</b></span>空いた列に置けるのは、Kだけ</li>
+        <li><span><b>A♠</b>→<b>K♠</b></span>右上に、マークごとに重ねると、クリア</li>
+        <li><span><i data-icon="card"></i>／<i data-icon="card3"></i></span>左上の山札から、めくる枚数</li>
+        <li><span data-icon="undo"></span>どの配り方も解ける。行き詰まったら戻す</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

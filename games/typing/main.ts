@@ -13,6 +13,10 @@ import type { Sound } from './sound.ts'
 import { LEVELS, WORDS } from './words.ts'
 import type { Level } from './words.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon, levelIcon } from '../../src/icons.ts'
+import { fillIcons, showButton, showSign, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const scoreText = element('score')
@@ -55,9 +59,8 @@ let soundOn = load(SOUND_KEY) !== 'off'
 let guideOn = load(GUIDE_KEY) !== 'off'
 
 function showSettings() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-  guideButton.textContent = guideOn ? '案内 オン' : '案内 オフ'
+  showSound(soundButton, soundOn)
+  showButton(guideButton, icon('bulb'), guideOn ? '案内 オン' : '案内 オフ')
   guideButton.setAttribute('aria-pressed', String(guideOn))
 }
 showSettings()
@@ -132,7 +135,7 @@ function count() {
 function run() {
   countedAt = performance.now()
   ticker = window.setInterval(count, TICK_MS)
-  messageText.textContent = ''
+  showSign(messageText, '', '')
 }
 
 function stop() {
@@ -146,7 +149,7 @@ function pause() {
   count()
   if (countedAt === null) return
   stop()
-  messageText.textContent = '止めています。続きを打つと動き出します'
+  showSign(messageText, `${icon('pause')}→${icon('keyboard')}${icon('play')}`, '止めています。続きを打つと動き出します')
 }
 
 /** 最初の1打で時間が動き出すので、落ち着いて始められる。 */
@@ -164,7 +167,7 @@ function type(key: string) {
     restartAnimation(wordBox, 'missed')
     sound('miss')
   } else if (pressed.result === 'clear') {
-    gainText.textContent = pressed.clean ? `ノーミス ＋${pressed.gained}` : `＋${pressed.gained}`
+    gainText.innerHTML = `${pressed.clean ? `${icon('check')}×2 ` : ''}+${pressed.gained}`
     restartAnimation(gainText, 'pop')
     sound(pressed.clean ? 'perfect' : 'clear')
   } else sound('hit')
@@ -189,23 +192,32 @@ function finish() {
     bests.set(key, game.score)
     save(key, String(game.score))
   }
-  messageText.textContent = 'そこまで！'
+  showSign(messageText, icon('flag'), 'そこまで！')
   sound('finish')
   resultTimer = window.setTimeout(() => showResult(best, isBest), RESULT_MS)
 }
 
 function showResult(best: number, isBest: boolean) {
   const { perSecond, accuracy, weak } = summarize(game)
-  element('result-title').textContent = `${LEVEL_NAMES[level]}${game.method === 'flick' ? '（フリック）' : ''}の結果`
-  element('result-score').textContent = `${game.score}点`
+  const flicking = game.method === 'flick'
+  showSign(
+    element('result-title'),
+    `${icon(flicking ? 'tap' : 'keyboard')}${levelIcon(LEVELS.indexOf(level))}`,
+    `${LEVEL_NAMES[level]}${flicking ? '（フリック）' : ''}の結果`,
+  )
+  showSign(element('result-score'), `${icon('star')}${game.score}`, `${game.score}点`)
   const bestText = element('result-best')
-  bestText.textContent = isBest ? '最高得点です！' : `最高得点 ${best}点`
+  showSign(bestText, `${icon('crown')}${isBest ? '' : best}`, isBest ? '最高得点です！' : `最高得点 ${best}点`)
   bestText.classList.toggle('new', isBest)
-  element('result-words').textContent = `${game.cleared}個`
-  element('result-speed').textContent = `${perSecond}打/秒`
+  showSign(element('result-words'), String(game.cleared), `${game.cleared}個`)
+  showSign(element('result-speed'), `${perSecond}/s`, `${perSecond}打/秒`)
   element('result-accuracy').textContent = `${accuracy}%`
-  element('result-weak').textContent =
-    weak.length > 0 ? `まちがえやすかったキー: ${weak.map(keyLabel).join('、')}` : ''
+  const missed = weak.map(keyLabel)
+  showSign(
+    element('result-weak'),
+    `${icon('close')}${missed.map((key) => `<kbd>${key}</kbd>`).join('')}`,
+    missed.length > 0 ? `まちがえやすかったキー: ${missed.join('、')}` : '',
+  )
   result.hidden = false
   play.inert = true
   if (isBest) sound('best')
@@ -225,7 +237,7 @@ function begin(next: Level, method: Method) {
   play.inert = result.inert = false
   gainText.textContent = ''
   wordBox.classList.remove('missed')
-  messageText.textContent = '打ち始めると、60秒を数えます'
+  showSign(messageText, `${icon('keyboard')}→${icon('clock')}`, '打ち始めると、60秒を数えます')
   render()
   showTime()
 }
@@ -234,7 +246,8 @@ function begin(next: Level, method: Method) {
 
 function showTime() {
   bar.style.transform = `scaleX(${game.remaining / LIMIT_MS})`
-  timeText.textContent = `${Math.ceil(game.remaining / 1000)}秒`
+  const seconds = Math.ceil(game.remaining / 1000)
+  showSign(timeText, `${icon('clock')}${seconds}`, `${seconds}秒`)
   play.classList.toggle('hurry', game.remaining <= HURRY_MS)
 }
 
@@ -392,7 +405,7 @@ const chosenMethod = (): Method => (option('flick').checked ? 'flick' : 'romaji'
 function showBests() {
   for (const level of LEVELS) {
     const best = bestOf(level, chosenMethod())
-    option(level).parentElement!.querySelector('.best')!.textContent = best > 0 ? `最高 ${best}点` : ''
+    showSign(option(level).parentElement!.querySelector('.best')!, `${icon('crown')}${best}`, best > 0 ? `最高 ${best}点` : '')
   }
 }
 element('methods').addEventListener('change', showBests)

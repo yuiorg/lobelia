@@ -12,15 +12,15 @@
       <header>
         <h1>タイピング</h1>
         <nav>
-          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
-          <a href="../../index.html">ゲーム一覧</a>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
       <div class="status">
-        <p>得点 <b id="score">0</b></p>
-        <button id="new" type="button">やり直す</button>
-        <button id="guide" type="button" aria-pressed="true">案内 オン</button>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
+        <p><span data-icon="star"></span><span class="spoken">得点</span><b id="score">0</b></p>
+        <button id="new" type="button" aria-label="やり直す" data-icon="retry"></button>
+        <button id="guide" type="button" ></button>
       </div>
       <div class="stage">
         <div id="play">
@@ -43,53 +43,56 @@
           <p id="result-score"></p>
           <p id="result-best"></p>
           <dl>
-            <div><dt>打った言葉</dt><dd id="result-words"></dd></div>
-            <div><dt>速さ</dt><dd id="result-speed"></dd></div>
-            <div><dt>正確さ</dt><dd id="result-accuracy"></dd></div>
+            <div><dt><span data-icon="check"></span><span class="spoken">打った言葉</span></dt><dd id="result-words"></dd></div>
+            <div><dt><span data-icon="speed"></span><span class="spoken">速さ</span></dt><dd id="result-speed"></dd></div>
+            <div><dt><span data-icon="target"></span><span class="spoken">正確さ</span></dt><dd id="result-accuracy"></dd></div>
           </dl>
           <p id="result-weak"></p>
           <div class="actions">
-            <button id="again" type="button">もう一度</button>
-            <button id="change" type="button" class="sub">難しさを変える</button>
+            <button id="again" type="button" aria-label="もう一度" data-icon="retry"></button>
+            <button id="change" type="button" class="sub" aria-label="難しさを変える" data-icon="level2"></button>
           </div>
         </div>
         <div id="chooser" class="cover" role="dialog" aria-labelledby="chooser-title" hidden>
-          <h2 id="chooser-title">60秒タイピング</h2>
+          <h2 id="chooser-title"><span class="sign" aria-hidden="true"><span data-icon="keyboard clock"></span>60</span><span class="spoken">60秒タイピング</span></h2>
           <fieldset id="methods">
-            <legend>打ち方</legend>
+            <legend class="spoken">打ち方</legend>
             <label>
               <input type="radio" name="method" value="flick" autocomplete="off" />
               <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24 1l5 5H19zM24 31l5-5H19zM5 16l5-5v10zM43 16l-5-5v10z" /><text x="24" y="21">あ</text></svg>
-              フリック
+              <span class="spoken">フリック</span>
             </label>
             <label>
               <input type="radio" name="method" value="romaji" autocomplete="off" />
-              <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M3 5h12v10H3zM18 5h12v10H18zM33 5h12v10H33zM10 18h12v10H10zM26 18h12v10H26z" /></svg>
-              ローマ字
+              <svg viewBox="0 0 48 32" aria-hidden="true"><text x="24" y="22">ABC</text></svg>
+              <span class="spoken">ローマ字</span>
             </label>
           </fieldset>
           <fieldset id="levels">
-            <legend>難しさ</legend>
-            <label><input type="radio" name="level" value="easy" autocomplete="off" />やさしい<small>短い言葉</small><small class="best"></small></label>
-            <label><input type="radio" name="level" value="normal" autocomplete="off" />ふつう<small>長めの言葉</small><small class="best"></small></label>
-            <label><input type="radio" name="level" value="hard" autocomplete="off" />むずかしい<small>短い文</small><small class="best"></small></label>
+            <legend class="spoken">難しさ</legend>
+            <label><input type="radio" name="level" value="easy" autocomplete="off" /><span data-icon="level1"></span><span class="spoken">やさしい、短い言葉</span><small class="best"></small></label>
+            <label><input type="radio" name="level" value="normal" autocomplete="off" /><span data-icon="level2"></span><span class="spoken">ふつう、長めの言葉</span><small class="best"></small></label>
+            <label><input type="radio" name="level" value="hard" autocomplete="off" /><span data-icon="level3"></span><span class="spoken">むずかしい、短い文</span><small class="best"></small></label>
           </fieldset>
           <div class="actions">
-            <button id="start" type="button">始める</button>
-            <button id="close" type="button" class="sub">続きに戻る</button>
+            <button id="start" type="button" aria-label="始める" data-icon="play"></button>
+            <button id="close" type="button" class="sub" aria-label="続きに戻る" data-icon="back"></button>
           </div>
         </div>
       </div>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>出てきた言葉を打ちます。60秒で何点取れるかを競います。</p>
-      <p>かな1文字で10点です。1回もまちがえずに打ち切ると、その言葉の点が2倍になります。</p>
-      <p>スマホでは、始める前に「フリック」と「ローマ字」を選べます。最高得点は別々に残ります。</p>
-      <p>フリックは、キーに触れて、打ちたい字の向きへ指をすべらせて離します。「が」や「っ」は、「か」や「つ」のあとに「小゛゜」を押します。</p>
-      <p>ローマ字は、「shi」と「si」のように打ち方がいくつかある字を、どれでも打てます。</p>
-      <p>「案内」をオフにすると、次のキーの色が消えます。</p>
-      <form method="dialog"><button>閉じる</button></form>
+      <ul class="items">
+        <li><span><i data-icon="clock"></i>60</span>60秒で、出てきた言葉を打つ</li>
+        <li><span><b>あ</b>→<i data-icon="star"></i>10</span>かな1文字で10点</li>
+        <li><span><i data-icon="check"></i>→×2</span>まちがえずに打ち切ると、2倍</li>
+        <li><span><b>し</b>=shi, si</span>どの打ち方でも打てる</li>
+        <li><span><b>か</b>→<i data-icon="arrows"></i></span>フリックは、打ちたい字の向きへ指をすべらせる</li>
+        <li><span><b>か゛</b>→<b>が</b></span>フリックでは、「小゛゜」のキーを後に押す</li>
+        <li><span data-icon="bulb"></span>次のキーの色を、出すか消すか</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

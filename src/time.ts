@@ -8,3 +8,11 @@ export function formatTime(milliseconds: number, digits: 0 | 1 = 0): string {
   if (minutes === 0) return `${seconds}秒`
   return `${minutes}分${seconds.padStart(digits === 0 ? 2 : 4, '0')}秒`
 }
+
+/** 時計の絵と並べる、「1:05」の形。 */
+export function clockTime(milliseconds: number, digits: 0 | 1 = 0): string {
+  const unit = 10 ** digits
+  const total = Math.floor((milliseconds * unit) / 1000)
+  const seconds = ((total % (60 * unit)) / unit).toFixed(digits)
+  return `${Math.floor(total / (60 * unit))}:${seconds.padStart(digits === 0 ? 2 : 4, '0')}`
+}

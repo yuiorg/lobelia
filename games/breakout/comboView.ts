@@ -2,7 +2,7 @@ import { BALL } from './ball.ts'
 import { burst, confetti, isMilestone, moveSparks, tierOf, totalBonus } from './combo.ts'
 import type { Spark, Tier } from './combo.ts'
 import type { GameBall } from './game.ts'
-import { drawIcon } from './icons.ts'
+import { drawIcon } from '../../src/icons.ts'
 import { FIELD } from './paddle.ts'
 
 /** 数字の大きさと、下に並べる炎の数。段階 4 の色は虹色に変わり続ける。 */

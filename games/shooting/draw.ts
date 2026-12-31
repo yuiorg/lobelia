@@ -1,3 +1,5 @@
+import { drawBadge, drawIcon } from '../../src/icons.ts'
+import type { Icon } from '../../src/icons.ts'
 import { drawBoss } from './bossArt.ts'
 import { ENEMIES } from './enemies.ts'
 import type { Enemy, Kind } from './enemies.ts'
@@ -13,6 +15,7 @@ const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sa
 const TEXT = '#f2f6ff'
 const TEXT_MUTED = '#b3c1dc'
 const GOOD = '#a8f0c0'
+const GOLD = '#f2c14e'
 const LINE = '#0d1630'
 
 /** 面ごとの、空の上と下の色。 */
@@ -51,7 +54,15 @@ const STARS = Array.from({ length: 50 }, (_, i) => ({
 }))
 
 /** 画面の中央に出す知らせ。 */
-export type Message = { title: string; lines: string[]; good?: string }
+export type Message = {
+  sign: Icon
+  score?: number
+  /** 残った機体の分のボーナス。 */
+  bonus?: { lives: number; points: number }
+  newBest?: number
+  /** 押す操作と、押すと起きること。 */
+  prompt?: [action: Icon, result: Icon]
+}
 
 export type View = {
   game: Game
@@ -170,7 +181,7 @@ function shake({ phase, time }: Game, still: boolean): Point {
 function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
   fillCircles(context, [{ x, y }], 15, '#ffffff')
   fillCircles(context, [{ x, y }], 13, kind === 'power' ? '#17804f' : '#2f6fc4')
-  if (kind === 'bomb') return drawText(context, 'B', x, y + 6, '700 17px', '#ffffff', 'center')
+  if (kind === 'bomb') return drawIcon(context, 'bomb', x, y, '#ffffff', 0.8)
   context.strokeStyle = '#ffffff'
   context.lineWidth = 3
   context.beginPath()
@@ -215,11 +226,13 @@ function drawText(
 }
 
 function drawStatus(context: CanvasRenderingContext2D, { score, stage, lives, bombs, boss }: Game, best: number) {
-  drawText(context, `得点 ${score}`, 16, 32, '600 20px', TEXT, 'left')
-  drawText(context, `最高 ${best}`, 16, 54, '15px', TEXT_MUTED, 'left')
-  drawText(context, `${stage + 1} / ${STAGES.length} 面`, FIELD.width / 2, 32, '600 20px', TEXT, 'center')
-  drawText(context, `残り ${lives}`, FIELD.width - 16, 32, '600 20px', TEXT, 'right')
-  drawText(context, `ボム ${bombs}`, FIELD.width - 16, 54, '15px', TEXT_MUTED, 'right')
+  drawIcon(context, 'star', 26, 25, GOLD, 0.85)
+  drawText(context, String(score), 42, 32, '600 20px', TEXT, 'left')
+  drawIcon(context, 'crown', 26, 49, TEXT_MUTED, 0.65)
+  drawText(context, String(best), 42, 54, '15px', TEXT_MUTED, 'left')
+  drawStages(context, stage)
+  drawCount(context, 'ship', lives, 25, TEXT)
+  drawCount(context, 'bomb', bombs, 49, '#8fc0ff')
   if (boss) drawBossHealth(context, stage, boss.hp / boss.maxHp)
 }
 
@@ -247,15 +260,50 @@ function drawBossHealth(context: CanvasRenderingContext2D, stage: number, health
   }
 }
 
-function drawMessage(context: CanvasRenderingContext2D, { title, lines, good }: Message) {
+/** 面の数だけ点を並べ、終えた面は塗り、今の面は大きくする。 */
+function drawStages(context: CanvasRenderingContext2D, stage: number) {
+  STAGES.forEach((_, i) => {
+    const x = FIELD.width / 2 + (i - (STAGES.length - 1) / 2) * 20
+    fillCircles(context, [{ x, y: 25 }], i === stage ? 7 : 4, i <= stage ? '#8fd3ff' : '#6b7fa8')
+  })
+}
+
+/** 右上に、数だけ絵を並べる。多いときと 0 のときは、絵1つと数字にする。 */
+function drawCount(context: CanvasRenderingContext2D, icon: Icon, count: number, y: number, color: string) {
+  const right = FIELD.width - 16
+  const many = count > 4
+  if (many) drawText(context, `×${count}`, right, y + 6, '600 17px', color, 'right')
+  const left = many ? right - context.measureText(`×${count}`).width - 14 : right - 10
+  context.globalAlpha = count === 0 ? 0.3 : 1
+  for (let i = 0; i < (many ? 1 : Math.max(count, 1)); i++) drawIcon(context, icon, left - i * 23, y, color, 0.8)
+  context.globalAlpha = 1
+}
+
+const SIGN_COLORS: Partial<Record<Icon, string>> = { ship: '#2f6fc4', check: '#17804f', trophy: '#c98a06', skull: '#b8323f', dizzy: '#b8323f' }
+
+function drawMessage(context: CanvasRenderingContext2D, { sign, score, bonus, newBest, prompt }: Message) {
   const x = FIELD.width / 2
-  const top = 300
-  // 後ろの敵や弾と重なっても読めるように、板を敷く
+  const lines = Number(score !== undefined) + Number(bonus !== undefined) + Number(newBest !== undefined)
+  let y = 270
+  // 後ろの敵や弾と重なっても見えるように、板を敷く
   context.fillStyle = 'rgb(13 22 48 / 0.82)'
   context.beginPath()
-  context.roundRect(40, top - 56, FIELD.width - 80, 84 + (lines.length + (good ? 1 : 0)) * 32, 16)
+  context.roundRect(x - 130, y - 64, 260, 128 + lines * 38 + (prompt ? 64 : 0), 16)
   context.fill()
-  drawText(context, title, x, top, '700 34px', TEXT, 'center')
-  lines.forEach((line, i) => drawText(context, line, x, top + 42 + i * 32, '19px', TEXT_MUTED, 'center'))
-  if (good) drawText(context, good, x, top + 42 + lines.length * 32, '600 20px', GOOD, 'center')
+  if (sign === 'dizzy') drawIcon(context, sign, x, y, SIGN_COLORS.dizzy!, 3.8)
+  else drawBadge(context, sign, x, y, SIGN_COLORS[sign] ?? '#5b6b86', 42)
+  y += 74
+  const row = (icon: Icon, text: string, color: string) => {
+    context.font = `700 24px ${FONT}`
+    const width = context.measureText(text).width + 34
+    drawIcon(context, icon, x - width / 2 + 12, y, color, 1.1)
+    drawText(context, text, x - width / 2 + 34, y + 8, '700 24px', color, 'left')
+    y += 38
+  }
+  if (score !== undefined) row('star', String(score), TEXT)
+  if (bonus) row('ship', `×${bonus.lives}  +${bonus.points}`, TEXT_MUTED)
+  if (newBest !== undefined) row('crown', String(newBest), GOLD)
+  if (!prompt) return
+  drawIcon(context, prompt[0], x - 28, y + 14, TEXT, 1.5)
+  drawIcon(context, prompt[1], x + 28, y + 14, GOOD, 1.3)
 }

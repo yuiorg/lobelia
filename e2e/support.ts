@@ -107,3 +107,6 @@ export async function hidePage(page: Page) {
     document.dispatchEvent(new Event('visibilitychange'))
   })
 }
+
+/** 絵で見せている所の、読み上げの文。画面の絵と同じことを伝えている。 */
+export const spoken = (page: Page, selector: string) => page.locator(`${selector} .spoken`)

@@ -1,11 +1,11 @@
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
-import { enemyArt, icon } from './art.ts'
+import { enemyArt } from './art.ts'
 import { canPlay, damageOf, nextMove } from './battle.ts'
-import type { Battle, BattleEvent, Fighter, Side } from './battle.ts'
+import type { Battle, BattleEvent, Fighter, Side, Status } from './battle.ts'
 import { definitionOf, describe, nameOf, specOf } from './cards.ts'
-import type { Card } from './cards.ts'
-import { FIGHTS, LEVELS, enemyOf } from './enemies.ts'
+import type { Card, Kind, Line } from './cards.ts'
+import { FIGHTS, FIGHTS_PER_PLACE, LEVELS, enemyOf } from './enemies.ts'
 import type { Level } from './enemies.ts'
 import { MAX_HP, REST_HEAL, choose, discard, endTurn, isBoss, placeOf, play, rest, startGame, toSeed, upgrade } from './game.ts'
 import type { Game, Step } from './game.ts'
@@ -13,6 +13,11 @@ import { describeRecord, formatGame, formatRecord, parseGame, parseRecord } from
 import { playSound, soundOf } from './sound.ts'
 import type { Sound } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon, levelIcon } from '../../src/icons.ts'
+import type { Icon } from '../../src/icons.ts'
+import { fillIcons, showButton, showSign, showSound, sign } from '../../src/signs.ts'
+
+fillIcons()
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const progressText = element('progress')
@@ -47,15 +52,11 @@ const LEVEL_NAMES: Record<Level, string> = { easy: 'やさしい', normal: 'ふ�
 const SOUND_KEY = 'deck-building-sound'
 let soundOn = load(SOUND_KEY) !== 'off'
 
-function showSound() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   save(SOUND_KEY, soundOn ? 'on' : 'off')
 })
@@ -92,6 +93,8 @@ const covered = () => !choice.hidden || !chooser.hidden
 
 // ---- カード ----
 
+const KIND_ICONS: Record<Kind, Icon> = { attack: 'sword', guard: 'shield', skill: 'sparkle' }
+
 function cardButton(card: Card, lines = describe(card)): HTMLButtonElement {
   const button = document.createElement('button')
   const { kind } = definitionOf(card)
@@ -99,8 +102,10 @@ function cardButton(card: Card, lines = describe(card)): HTMLButtonElement {
   button.type = 'button'
   button.className = 'card'
   button.dataset.kind = kind
-  button.innerHTML = `<span class="top"><span class="cost">${cost}</span>${icon(kind)}</span><b>${nameOf(card)}</b><span class="text">${lines.map((line) => `<span>${line}</span>`).join('')}</span>`
-  button.setAttribute('aria-label', `${nameOf(card)}、エネルギー${cost}、${lines.join('、')}`)
+  button.innerHTML = `<span class="top"><span class="cost">${cost}</span>${icon(KIND_ICONS[kind])}</span><b>${nameOf(card)}</b><span class="text">${lines.map(({ picture }) => `<span>${picture}</span>`).join('')}</span>`
+  // マウスを重ねたときにも、絵の意味を文で読めるようにする
+  button.title = `${nameOf(card)}、エネルギー${cost}、${lines.map(({ text }) => text).join('、')}`
+  button.setAttribute('aria-label', button.title)
   return button
 }
 
@@ -130,25 +135,37 @@ function renderHand(battle: Battle) {
 
 // ---- 戦い ----
 
-type Chip = { label: string; good: boolean; help: string }
+const STATUS_PICTURES: Record<Status, string> = {
+  power: icon('power'),
+  thorns: icon('thorns'),
+  blockEachTurn: icon('cycle') + icon('shield'),
+  poisonEachTurn: icon('cycle') + icon('poison'),
+  drawEachTurn: icon('cycle') + icon('draw'),
+  weak: icon('weak'),
+  expose: icon('expose'),
+  poison: icon('poison'),
+}
+
+type Chip = { status: Status; amount: number; good: boolean; help: string }
 
 function chipsOf(fighter: Fighter, battle: Battle | null): Chip[] {
   const chips: (Chip | false)[] = [
-    fighter.power > 0 && { label: `力${fighter.power}`, good: true, help: `力: 1回の攻撃のダメージが${fighter.power}増えます` },
-    fighter.thorns > 0 && { label: `とげ${fighter.thorns}`, good: true, help: `とげ: 攻撃されるたびに${fighter.thorns}ダメージを返します` },
-    battle !== null && battle.blockEachTurn > 0 && { label: `見切り${battle.blockEachTurn}`, good: true, help: `見切り: 番のはじめに守りが${battle.blockEachTurn}付きます` },
-    battle !== null && battle.poisonEachTurn > 0 && { label: `毒の霧${battle.poisonEachTurn}`, good: true, help: `毒の霧: 番のはじめに敵に毒が${battle.poisonEachTurn}付きます` },
-    battle !== null && battle.drawEachTurn > 0 && { label: `集中${battle.drawEachTurn}`, good: true, help: `集中: 番のはじめに${battle.drawEachTurn}枚多く引きます（手札は6枚まで）` },
-    fighter.weak > 0 && { label: `脱力${fighter.weak}`, good: false, help: `脱力: 与えるダメージが25%減ります。あと${fighter.weak}ターン` },
-    fighter.expose > 0 && { label: `すき${fighter.expose}`, good: false, help: `すき: 受けるダメージが50%増えます。あと${fighter.expose}ターン` },
-    fighter.poison > 0 && { label: `毒${fighter.poison}`, good: false, help: `毒: 番のはじめに${fighter.poison}ダメージを受け、毒が1減ります` },
+    fighter.power > 0 && { status: 'power', amount: fighter.power, good: true, help: `力: 1回の攻撃のダメージが${fighter.power}増えます` },
+    fighter.thorns > 0 && { status: 'thorns', amount: fighter.thorns, good: true, help: `とげ: 攻撃されるたびに${fighter.thorns}ダメージを返します` },
+    battle !== null && battle.blockEachTurn > 0 && { status: 'blockEachTurn', amount: battle.blockEachTurn, good: true, help: `見切り: 番のはじめに守りが${battle.blockEachTurn}付きます` },
+    battle !== null && battle.poisonEachTurn > 0 && { status: 'poisonEachTurn', amount: battle.poisonEachTurn, good: true, help: `毒の霧: 番のはじめに敵に毒が${battle.poisonEachTurn}付きます` },
+    battle !== null && battle.drawEachTurn > 0 && { status: 'drawEachTurn', amount: battle.drawEachTurn, good: true, help: `集中: 番のはじめに${battle.drawEachTurn}枚多く引きます（手札は6枚まで）` },
+    fighter.weak > 0 && { status: 'weak', amount: fighter.weak, good: false, help: `脱力: 与えるダメージが25%減ります。あと${fighter.weak}ターン` },
+    fighter.expose > 0 && { status: 'expose', amount: fighter.expose, good: false, help: `すき: 受けるダメージが50%増えます。あと${fighter.expose}ターン` },
+    fighter.poison > 0 && { status: 'poison', amount: fighter.poison, good: false, help: `毒: 番のはじめに${fighter.poison}ダメージを受け、毒が1減ります` },
   ]
   return chips.filter((chip) => chip !== false)
 }
 
 function showLife(who: Side, hp: number, maxHp: number, block: number) {
   const box = element(who)
-  box.querySelector('.hp')!.innerHTML = `${block > 0 ? `<span class="block">守り${block}</span>` : ''}体力 <b>${hp}</b>/${maxHp}`
+  const guard = block > 0 ? `<span class="block">${sign(`${icon('shield')}${block}`, `守り${block}`)}</span>` : ''
+  box.querySelector('.hp')!.innerHTML = guard + sign(`${icon('heart')}<b>${hp}</b>/${maxHp}`, `体力 ${hp}/${maxHp}`)
   box.querySelector<HTMLElement>('.bar i')!.style.width = `${(hp / maxHp) * 100}%`
   box.classList.toggle('guarded', block > 0)
 }
@@ -156,65 +173,92 @@ function showLife(who: Side, hp: number, maxHp: number, block: number) {
 function renderFighter(who: Side, battle: Battle) {
   const fighter = battle[who]
   showLife(who, fighter.hp, fighter.maxHp, fighter.block)
-  const chips = chipsOf(fighter, who === 'player' ? battle : null).map(({ label, good, help }) => {
+  const chips = chipsOf(fighter, who === 'player' ? battle : null).map(({ status, amount, good, help }) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = good ? 'chip good' : 'chip'
-    button.textContent = label
-    button.setAttribute('aria-label', help)
-    button.addEventListener('click', () => (messageText.textContent = help))
+    showButton(button, `${STATUS_PICTURES[status]}${amount}`, help)
+    button.addEventListener('click', () => say('', help))
     return button
   })
   element(who).querySelector('.chips')!.replaceChildren(...chips)
 }
 
-function describeMove(battle: Battle): string {
+/** 敵の次の行動。人の絵の右にある物は、自分に付く。 */
+function describeMove(battle: Battle): Line {
   const move = nextMove(battle)
-  const parts: string[] = []
-  if (move.attack) {
-    parts.push(`${damageOf(move.attack, battle.enemy, battle.player)}ダメージ${move.times ? `×${move.times}回` : ''}`)
+  const pictures: string[] = []
+  const texts: string[] = []
+  const add = (picture: string, text: string) => {
+    pictures.push(picture)
+    texts.push(text)
   }
-  if (move.block) parts.push(`守り${move.block}`)
-  if (move.heal) parts.push(`体力${move.heal}回復`)
-  if (move.power) parts.push(`力${move.power}`)
-  const bad = [move.poison && `毒${move.poison}`, move.weak && `脱力${move.weak}`, move.expose && `すき${move.expose}`].filter(Boolean)
-  if (bad.length > 0) parts.push(`あなたに${bad.join('と')}`)
-  return parts.join('、')
+  if (move.attack) {
+    const damage = damageOf(move.attack, battle.enemy, battle.player)
+    add(`${icon('sword')}${damage}${move.times ? `×${move.times}` : ''}`, `${damage}ダメージ${move.times ? `×${move.times}回` : ''}`)
+  }
+  if (move.block) add(`${icon('shield')}${move.block}`, `守り${move.block}`)
+  if (move.heal) add(`${icon('heart')}+${move.heal}`, `体力${move.heal}回復`)
+  if (move.power) add(`${icon('power')}${move.power}`, `力${move.power}`)
+  const bad = ([['poison', '毒'], ['weak', '脱力'], ['expose', 'すき']] as const).filter(([status]) => move[status])
+  if (bad.length > 0) {
+    add(
+      `${icon('person')}${bad.map(([status]) => `${icon(status)}${move[status]}`).join('')}`,
+      `あなたに${bad.map(([status, name]) => `${name}${move[status]}`).join('と')}`,
+    )
+  }
+  return { picture: pictures.map((picture) => `<span>${picture}</span>`).join(''), text: texts.join('、') }
 }
+
+const PLACE_ICONS = ['tree', 'cave', 'castle'] as const
+
+/** 手札の上の知らせ。絵がないときは、文をそのまま出す。 */
+function say(picture: string, text: string) {
+  if (picture === '') messageText.textContent = text
+  else messageText.innerHTML = sign(picture, text)
+}
+const sayMyTurn = () => say(icon('person') + icon('tap'), 'あなたの番です')
 
 function render() {
   const { battle, fight, level, deck, phase } = game
-  progressText.innerHTML = `<span>${placeOf(fight).name} ${fight + 1}/${FIGHTS}戦目</span> <span>${LEVEL_NAMES[level]}</span>`
-  deckButton.textContent = `デッキ${deck.length}`
+  const place = Math.floor(fight / FIGHTS_PER_PLACE)
+  showSign(
+    progressText,
+    `${icon(PLACE_ICONS[place])}${fight + 1}/${FIGHTS}${levelIcon(LEVELS.indexOf(level))}`,
+    `${placeOf(fight).name} ${fight + 1}/${FIGHTS}戦目 ${LEVEL_NAMES[level]}`,
+  )
+  showButton(deckButton, `${icon('cards')}${deck.length}`, `デッキ${deck.length}`)
   if (art.dataset.enemy !== battle.enemyId) {
     art.dataset.enemy = battle.enemyId
     art.innerHTML = enemyArt(battle.enemyId)
   }
+  element('boss').hidden = !isBoss(fight)
   enemyName.textContent = `${isBoss(fight) ? 'ボス ' : ''}${enemyOf(battle.enemyId).name}`
   element('enemy').classList.toggle('beaten', battle.enemy.hp === 0)
   renderFighter('enemy', battle)
   renderFighter('player', battle)
   const move = nextMove(battle)
   intentText.dataset.attack = String(!!move.attack)
-  intentText.textContent = phase === 'battle' ? `次の行動: ${describeMove(battle)}` : ''
-  energyText.innerHTML = `エネルギー <b>${battle.energy}</b>`
-  drawButton.textContent = `山札${battle.draw.length}`
-  discardButton.textContent = `捨て札${battle.discard.length}`
+  const { picture, text } = describeMove(battle)
+  showSign(intentText, picture, phase === 'battle' ? `次の行動: ${text}` : '')
+  showSign(energyText, `${icon('bolt')}<b>${battle.energy}</b>`, `エネルギー ${battle.energy}`)
+  showButton(drawButton, `${icon('draw')}${battle.draw.length}`, `山札${battle.draw.length}`)
+  showButton(discardButton, `${icon('discard')}${battle.discard.length}`, `捨て札${battle.discard.length}`)
   renderHand(battle)
   const stuck = phase === 'battle' && !battle.hand.some((card) => canPlay(battle, card))
   endButton.classList.toggle('ready', stuck)
 }
 
 /** 体力の増減などを、その人の上に浮かべる。 */
-function float({ type, who, amount, label }: BattleEvent) {
+function float({ type, who, amount, status }: BattleEvent) {
   const text = document.createElement('span')
   text.className = `float ${type === 'hit' && amount === 0 ? 'guard' : type}`
-  text.textContent =
-    type === 'hit' ? (amount === 0 ? '防いだ' : `−${amount}`)
-    : type === 'poison' ? `毒 −${amount}`
-    : type === 'guard' ? `守り＋${amount}`
-    : type === 'heal' ? `＋${amount}`
-    : `${label}＋${amount}`
+  text.innerHTML =
+    type === 'hit' ? (amount === 0 ? icon('shield') : `−${amount}`)
+    : type === 'poison' ? `${icon('poison')}−${amount}`
+    : type === 'guard' ? `${icon('shield')}+${amount}`
+    : type === 'heal' ? `${icon('heart')}+${amount}`
+    : `${STATUS_PICTURES[status!]}+${amount}`
   text.style.setProperty('--x', `${((floats++ % 3) - 1) * 56}px`)
   text.addEventListener('animationend', () => text.remove())
   element(who).append(text)
@@ -241,10 +285,14 @@ function useCard(index: number) {
   const card = game.battle.hand[index]
   const step = play(game, index)
   if (!step) {
-    if (card && game.phase === 'battle') messageText.textContent = `エネルギーが足りません（「${nameOf(card)}」は${specOf(card).cost}）`
+    if (card && game.phase === 'battle') {
+      const { cost } = specOf(card)
+      say(`${icon('bolt')}${game.battle.energy} &lt; ${cost}`, `エネルギーが足りません（「${nameOf(card)}」は${cost}）`)
+      shake(energyText, 'short')
+    }
     return
   }
-  messageText.textContent = ''
+  say('', '')
   take(step)
   render()
   // 1枚のカードで続けて起きることは、間をあけず少しだけずらして見せる
@@ -269,7 +317,7 @@ function pass() {
   battleElement.classList.add('busy')
   hand.replaceChildren()
   shown = new Set()
-  messageText.textContent = `${enemyOf(before.battle.enemyId).name}の番`
+  say(icon('dots'), `${enemyOf(before.battle.enemyId).name}の番`)
   later(EVENT_MS, () => shake(art, 'lunge'))
   step.events.forEach((event, i) => later((i + 1) * EVENT_MS, () => {
     showLife(event.who, event.hp, game.battle[event.who].maxHp, event.block)
@@ -279,7 +327,7 @@ function pass() {
   if (game.phase !== 'battle') return finish(total)
   later(total, () => {
     release()
-    messageText.textContent = 'あなたの番です'
+    sayMyTurn()
     render()
   })
 }
@@ -304,7 +352,8 @@ function finish(wait: number) {
   battleElement.classList.add('busy')
   later(wait, () => {
     render()
-    messageText.textContent = game.phase === 'lost' ? '倒れてしまいました' : `${enemyOf(game.battle.enemyId).name}を倒しました`
+    if (game.phase === 'lost') say(icon('dizzy'), '倒れてしまいました')
+    else say(icon('check'), `${enemyOf(game.battle.enemyId).name}を倒しました`)
     sound(game.phase === 'lost' ? 'lost' : game.phase === 'won' ? 'clear' : 'win')
   })
   later(wait + FINISH_MS, () => {
@@ -315,17 +364,18 @@ function finish(wait: number) {
 
 // ---- 戦いの間の画面 ----
 
-type Action = { label: string; sub?: boolean; run: () => void }
+type Action = { picture: string; label: string; sub?: boolean; run: () => void }
 
-function showChoice(title: string, text: string, cards: readonly HTMLButtonElement[], actions: readonly Action[]) {
-  choiceTitle.textContent = title
-  choiceText.textContent = text
+/** title と text は、絵と文の組。文だけを渡すと、読み上げるだけになる。 */
+function showChoice(title: Line, text: Line, cards: readonly HTMLButtonElement[], actions: readonly Action[]) {
+  showSign(choiceTitle, title.picture, title.text)
+  showSign(choiceText, text.picture, text.text)
   choiceCards.replaceChildren(...cards)
   choiceCards.classList.toggle('few', cards.length <= 3)
-  const buttons = actions.map(({ label, sub, run }) => {
+  const buttons = actions.map(({ picture, label, sub, run }) => {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = label
+    showButton(button, picture, label)
     if (sub) button.className = 'sub'
     button.addEventListener('click', run)
     return button
@@ -361,13 +411,18 @@ function advance(next: Game | null) {
   sound('pick', true)
   if (started) {
     shown = new Set()
-    messageText.textContent = 'あなたの番です'
+    sayMyTurn()
     render()
   }
   showPhase()
 }
 
-const life = () => `体力 ${game.hp}/${MAX_HP}`
+const life = (text: string): Line => ({
+  picture: `${icon('heart')}${game.hp}/${MAX_HP}`,
+  text: `${text}体力 ${game.hp}/${MAX_HP}`,
+})
+/** 前の画面に戻る。 */
+const goBack = (run: () => void): Action => ({ picture: icon('back'), label: '戻る', sub: true, run })
 
 function showReward() {
   const cards = game.offers.map((card, index) => {
@@ -375,17 +430,19 @@ function showReward() {
     button.addEventListener('click', () => advance(choose(game, index)))
     return button
   })
-  showChoice(isBoss(game.fight) ? 'ボスに勝った！' : '勝った！', `デッキに加えるカードを1枚選んでください。\n${life()}`, cards, [
-    { label: 'もらわない', sub: true, run: () => advance(choose(game, null)) },
+  const boss = isBoss(game.fight)
+  const title = { picture: `${icon(boss ? 'trophy' : 'check')}${icon('cardPlus')}`, text: boss ? 'ボスに勝った！' : '勝った！' }
+  showChoice(title, life('デッキに加えるカードを1枚選んでください。'), cards, [
+    { picture: icon('close'), label: 'もらわない', sub: true, run: () => advance(choose(game, null)) },
   ])
 }
 
 function showCamp() {
   const heal = Math.min(REST_HEAL, MAX_HP - game.hp)
-  showChoice('休憩', `1つ選ぶと、次の戦いへ進みます。\n${life()}`, [], [
-    { label: `休む（体力＋${heal}）`, run: () => advance(rest(game)) },
-    { label: 'カードを強化する', run: () => pickFromDeck('強化するカードを選ぶ', '＋の付いたカードは強化済みです。', upgrade, true) },
-    { label: 'カードを1枚捨てる', run: () => pickFromDeck('捨てるカードを選ぶ', '弱いカードを減らすと、強いカードを引きやすくなります。', discard, false) },
+  showChoice({ picture: icon('camp'), text: '休憩' }, life('1つ選ぶと、次の戦いへ進みます。'), [], [
+    { picture: `${icon('heart')}+${heal}`, label: `休む（体力＋${heal}）`, run: () => advance(rest(game)) },
+    { picture: icon('cardUp'), label: 'カードを強化する', run: () => pickFromDeck(true) },
+    { picture: `${icon('card')}→${icon('trash')}`, label: 'カードを1枚捨てる', run: () => pickFromDeck(false) },
   ])
 }
 
@@ -393,24 +450,27 @@ function showCamp() {
 const sorted = (cards: readonly Card[]) =>
   cards.map((card, index) => ({ card, index })).sort((a, b) => nameOf(a.card).localeCompare(nameOf(b.card), 'ja') || a.index - b.index)
 
-type Change = (game: Game, index: number) => Game | null
+const pickTitle = (upgrading: boolean): Line =>
+  upgrading ? { picture: icon('cardUp'), text: '強化するカードを選ぶ' } : { picture: icon('trash'), text: '捨てるカードを選ぶ' }
 
-function pickFromDeck(title: string, text: string, change: Change, upgrading: boolean) {
-  const entries = sorted(game.deck).filter(({ card }) => !upgrading || !card.up)
-  const cards = entries.map(({ card, index }) => {
+function pickFromDeck(upgrading: boolean) {
+  const cards = sorted(game.deck).filter(({ card }) => !upgrading || !card.up).map(({ card, index }) => {
     const button = cardButton(card)
-    button.addEventListener('click', () => confirmPick(card, index, title, change, upgrading, () => pickFromDeck(title, text, change, upgrading)))
+    button.addEventListener('click', () => confirmPick(card, index, upgrading))
     return button
   })
-  showChoice(title, text, cards, [{ label: '戻る', sub: true, run: showCamp }])
+  showChoice(pickTitle(upgrading), { picture: '', text: '' }, cards, [goBack(showCamp)])
 }
 
 /** 押しまちがえても戻れるように、決める前に見せる。強化なら、前と後を並べる。 */
-function confirmPick(card: Card, index: number, title: string, change: Change, upgrading: boolean, back: () => void) {
+function confirmPick(card: Card, index: number, upgrading: boolean) {
   const cards = [card, ...(upgrading ? [{ ...card, up: true }] : [])].map(stillCard)
-  showChoice(title, upgrading ? '左が今、右が強化した後です。' : `「${nameOf(card)}」をデッキからなくします。`, cards, [
-    { label: upgrading ? '強化する' : '捨てる', run: () => advance(change(game, index)) },
-    { label: '戻る', sub: true, run: back },
+  const text = upgrading
+    ? { picture: `${icon('card')}→${icon('cardUp')}`, text: '左が今、右が強化した後です。' }
+    : { picture: '', text: `「${nameOf(card)}」をデッキからなくします。` }
+  showChoice(pickTitle(upgrading), text, cards, [
+    { picture: icon('check'), label: upgrading ? '強化する' : '捨てる', run: () => advance((upgrading ? upgrade : discard)(game, index)) },
+    goBack(() => pickFromDeck(upgrading)),
   ])
 }
 
@@ -423,24 +483,34 @@ function stillCard(card: Card): HTMLButtonElement {
   return button
 }
 
+/** ある難しさでの記録。クリアした回数か、まだなら、いちばん多く勝った戦いの数。 */
+function pictureOfRecord(level: Level): string {
+  const { clears, best } = recordOf(level)
+  return clears > 0 ? `${icon('trophy')}×${clears}` : `${icon('crown')}${best}/${FIGHTS}`
+}
+
 function showResult() {
-  const { phase, level, fight, battle } = game
+  const { phase, level, fight, battle, hp } = game
+  const won = phase === 'won'
   const record = describeRecord(recordOf(level))
-  const text = phase === 'won' ? `${LEVEL_NAMES[level]}を、${life()}でクリアしました。` : `${fight + 1}戦目の${enemyOf(battle.enemyId).name}に負けました。`
-  showChoice(phase === 'won' ? '全部の敵に勝った！' : 'ゲームオーバー', `${text}${record ? `\nこれまでの記録: ${record}` : ''}`, [], [
-    { label: 'もう一度', run: () => begin(level) },
-    { label: '難しさを変える', sub: true, run: showChooser },
-    { label: 'デッキを見る', sub: true, run: () => showCards('最後のデッキ', game.deck, showResult) },
+  const text = won ? `${LEVEL_NAMES[level]}を、体力 ${hp}/${MAX_HP}でクリアしました。` : `${fight + 1}戦目の${enemyOf(battle.enemyId).name}に負けました。`
+  const reached = won ? `${icon('heart')}${hp}/${MAX_HP}` : `${icon('skull')}${fight + 1}/${FIGHTS}`
+  const picture = `<span>${levelIcon(LEVELS.indexOf(level))}</span><span>${reached}</span>${record ? `<span>${pictureOfRecord(level)}</span>` : ''}`
+  const title = won ? { picture: icon('trophy'), text: '全部の敵に勝った！' } : { picture: icon('dizzy'), text: 'ゲームオーバー' }
+  showChoice(title, { picture, text: `${text}${record ? `これまでの記録: ${record}` : ''}` }, [], [
+    { picture: icon('retry'), label: 'もう一度', run: () => begin(level) },
+    { picture: icon('level2'), label: '難しさを変える', sub: true, run: showChooser },
+    { picture: icon('cards'), label: 'デッキを見る', sub: true, run: () => showCards({ picture: icon('cards'), text: '最後のデッキ' }, game.deck, showResult) },
   ])
 }
 
-function showCards(title: string, cards: readonly Card[], back: () => void) {
-  const text = cards.length === 0 ? 'カードはありません。' : `${cards.length}枚`
-  showChoice(title, text, sorted(cards).map(({ card }) => stillCard(card)), [{ label: '戻る', sub: true, run: back }])
+function showCards({ picture, text }: Line, cards: readonly Card[], back: () => void) {
+  const count = cards.length === 0 ? 'カードはありません。' : `${cards.length}枚`
+  showChoice({ picture: `${picture}${cards.length}`, text }, { picture: '', text: count }, sorted(cards).map(({ card }) => stillCard(card)), [goBack(back)])
 }
 
 /** 開いていた画面と、押したボタンに戻れるように、一覧を出す。 */
-function openCards(button: HTMLButtonElement, title: string, cards: () => readonly Card[]) {
+function openCards(button: HTMLButtonElement, title: Line, cards: () => readonly Card[]) {
   button.addEventListener('click', () => {
     if (busy || !chooser.hidden) return
     showCards(title, cards(), () => {
@@ -449,9 +519,9 @@ function openCards(button: HTMLButtonElement, title: string, cards: () => readon
     })
   })
 }
-openCards(deckButton, '今のデッキ', () => game.deck)
-openCards(drawButton, '山札', () => game.battle.draw)
-openCards(discardButton, '捨て札', () => game.battle.discard)
+openCards(deckButton, { picture: icon('cards'), text: '今のデッキ' }, () => game.deck)
+openCards(drawButton, { picture: icon('draw'), text: '山札' }, () => game.battle.draw)
+openCards(discardButton, { picture: icon('discard'), text: '捨て札' }, () => game.battle.discard)
 endButton.addEventListener('click', pass)
 
 // ---- 始める ----
@@ -460,7 +530,7 @@ const option = (level: Level) => chooser.querySelector<HTMLInputElement>(`input[
 
 function showChooser() {
   if (busy) return
-  for (const level of LEVELS) option(level).parentElement!.querySelector('small')!.textContent = describeRecord(recordOf(level))
+  for (const level of LEVELS) showSign(option(level).parentElement!.querySelector('small')!, pictureOfRecord(level), describeRecord(recordOf(level)))
   option(game.level).checked = true
   chooser.hidden = false
   battleElement.inert = choice.inert = true
@@ -486,7 +556,7 @@ function begin(level: Level) {
   game = startGame(level, toSeed(Math.random()))
   persist()
   sound('pick', true)
-  messageText.textContent = 'あなたの番です'
+  sayMyTurn()
   showPhase()
 }
 
@@ -506,7 +576,7 @@ window.addEventListener('keydown', (event) => {
 
 render()
 if (saved) {
-  messageText.textContent = 'あなたの番です'
+  sayMyTurn()
   if (game.phase !== 'battle') showPhase()
 } else {
   // 初めて開いたときや、前の冒険が終わっているときは、難しさを選んでもらう

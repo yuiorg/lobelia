@@ -12,15 +12,15 @@
       <header>
         <h1>デッキ構築カードゲーム</h1>
         <nav>
-          <button id="help-button" type="button" aria-haspopup="dialog">遊び方</button>
-          <a href="../../index.html">ゲーム一覧</a>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
       <div class="status">
         <p id="progress"></p>
         <button id="deck" type="button">デッキ</button>
-        <button id="new" type="button">やり直す</button>
-        <button id="sound" type="button" aria-pressed="true">音 オン</button>
+        <button id="new" type="button" aria-label="やり直す" data-icon="retry"></button>
       </div>
       <div class="stage">
         <div id="battle">
@@ -28,14 +28,14 @@
             <p id="intent"></p>
             <div id="enemy" class="fighter">
               <div id="art"></div>
-              <p class="line"><b id="enemy-name"></b><span class="hp"></span></p>
+              <p class="line"><b id="enemy-name" class="spoken"></b><span id="boss" data-icon="skull" hidden></span><span class="hp"></span></p>
               <div class="bar"><i></i></div>
               <div class="chips"></div>
             </div>
           </div>
           <p id="message" role="status"></p>
           <div id="player" class="fighter">
-            <p class="line"><b>あなた</b><span class="hp"></span></p>
+            <p class="line"><b data-icon="person"><span class="spoken">あなた</span></b><span class="hp"></span></p>
             <div class="bar"><i></i></div>
             <div class="chips"></div>
           </div>
@@ -44,7 +44,7 @@
             <p id="energy"></p>
             <button id="draw" type="button"></button>
             <button id="discard" type="button"></button>
-            <button id="end" type="button">番を終える</button>
+            <button id="end" type="button" aria-label="番を終える" data-icon="endTurn"></button>
           </div>
         </div>
         <div id="choice" class="cover" role="dialog" aria-labelledby="choice-title" hidden>
@@ -54,27 +54,41 @@
           <div id="choice-actions" class="actions"></div>
         </div>
         <div id="chooser" class="cover" role="dialog" aria-labelledby="chooser-title" hidden>
-          <h2 id="chooser-title">新しい冒険</h2>
+          <h2 id="chooser-title"><span class="sign" data-icon="sword shield"></span><span class="spoken">新しい冒険</span></h2>
           <fieldset>
-            <legend>難しさ</legend>
-            <label><input type="radio" name="level" value="easy" autocomplete="off" />やさしい<small></small></label>
-            <label><input type="radio" name="level" value="normal" autocomplete="off" checked />ふつう<small></small></label>
-            <label><input type="radio" name="level" value="hard" autocomplete="off" />むずかしい<small></small></label>
+            <legend class="spoken">難しさ</legend>
+            <label><input type="radio" name="level" value="easy" autocomplete="off" /><span data-icon="level1"></span><span class="spoken">やさしい</span><small></small></label>
+            <label><input type="radio" name="level" value="normal" autocomplete="off" checked /><span data-icon="level2"></span><span class="spoken">ふつう</span><small></small></label>
+            <label><input type="radio" name="level" value="hard" autocomplete="off" /><span data-icon="level3"></span><span class="spoken">むずかしい</span><small></small></label>
           </fieldset>
           <div class="actions">
-            <button id="start" type="button">始める</button>
-            <button id="close" type="button" class="sub">閉じる</button>
+            <button id="start" type="button" aria-label="始める" data-icon="play"></button>
+            <button id="close" type="button" class="sub" aria-label="閉じる" data-icon="close"></button>
           </div>
         </div>
       </div>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <p>カードを押すと使えます。左上の数だけエネルギーを使い、エネルギーは自分の番のたびに3に戻ります。「番を終える」と、敵が上に出ている行動をします。</p>
-      <p>勝つたびにカードを1枚選び、デッキを強くしていきます。全部で9回戦い、3回ごとにボスが出ます。</p>
-      <p>力や毒などの印は、押すと説明が出ます。</p>
-      <p class="mouse">キーボードでは、1〜6でカードを使い、Eで番を終えます。</p>
-      <form method="dialog"><button>閉じる</button></form>
+      <ul class="items two">
+        <li class="wide"><span data-icon="tap"></span>カードを使う（1〜6キー）</li>
+        <li class="wide"><span data-icon="bolt"></span>カードの左上の数だけ使う。毎ターン3に戻る</li>
+        <li class="wide"><span data-icon="endTurn"></span>番を終える（Eキー）。敵が、上に出ている行動をする</li>
+        <li class="wide"><span data-icon="cardPlus"></span>勝つたびに1枚もらう。9回勝つとクリア</li>
+        <li><span data-icon="sword"></span>ダメージ</li>
+        <li><span data-icon="shield"></span>守り</li>
+        <li><span data-icon="heart"></span>体力</li>
+        <li><span data-icon="poison"></span>毎ターンのダメージ</li>
+        <li><span data-icon="power"></span>攻撃が強くなる</li>
+        <li><span data-icon="weak"></span>攻撃が弱くなる</li>
+        <li><span data-icon="expose"></span>受けるダメージ増</li>
+        <li><span data-icon="thorns"></span>攻撃をはね返す</li>
+        <li><span data-icon="cycle"></span>毎ターン</li>
+        <li><span data-icon="once"></span>戦いで1回だけ</li>
+        <li><span data-icon="draw"></span>山札から引く</li>
+        <li><span data-icon="discard"></span>捨て札</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

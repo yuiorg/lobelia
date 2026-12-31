@@ -15,61 +15,11 @@ main {
 }
 
 header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  white-space: nowrap;
-
   /* 横向きのスマホなどで画面が細くなっても、見出しは1行のまま中央にそろえる */
   position: relative;
   left: 50%;
   width: max(100%, min(344px, 100vw - 32px));
   transform: translateX(-50%);
-  margin-bottom: 8px;
-}
-
-h1 {
-  margin: 0 auto 0 0;
-  font-size: 1.25rem;
-}
-
-header a {
-  font-size: 0.875rem;
-}
-
-button {
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.875rem;
-  background: var(--surface);
-  cursor: pointer;
-}
-
-#sound {
-  align-self: center;
-  padding: 4px 12px;
-  line-height: 0;
-}
-
-#sound svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-#sound[aria-pressed='true'] .off,
-#sound[aria-pressed='false'] .on {
-  display: none;
-}
-
-button[aria-pressed='false'] {
-  color: var(--text-muted);
 }
 
 canvas {
@@ -81,59 +31,8 @@ canvas {
   background: var(--surface);
 }
 
-.items .for-touch {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .items .for-mouse {
-    display: none;
-  }
-
-  .items .for-touch {
-    display: flex;
-  }
-}
-
-/* 幅の狭いスマホでも、見出しとボタンを1行に収める */
-@media (max-width: 380px) {
-  header,
-  nav {
-    gap: 8px;
-  }
-
-  #sound {
-    padding-inline: 6px;
-  }
-}
-
-@media (max-width: 350px) {
-  h1 {
-    font-size: 1rem;
-  }
-
-  #sound,
-  header a,
-  #help-button {
-    font-size: 0.8125rem;
-  }
-}
-
-.items {
-  margin: 12px 0;
-  padding: 0;
-  list-style: none;
-}
-
-.items li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-top: 6px;
-}
-
 .items canvas {
-  flex: none;
+  justify-self: center;
   width: 49px;
   aspect-ratio: 7 / 4;
   border: 0;

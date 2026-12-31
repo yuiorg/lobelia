@@ -11,6 +11,10 @@ import { formatMoves, resume } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon } from '../../src/icons.ts'
+import { fillIcons, showButton, showSign, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const boardElement = element('board')
@@ -62,15 +66,11 @@ const PLAYER = `<svg viewBox="0 0 40 40" aria-hidden="true">
 const SOUND_KEY = 'warehouse-sound'
 let soundOn = load(SOUND_KEY) !== 'off'
 
-function showSound() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 function toggleSound() {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   save(SOUND_KEY, soundOn ? 'on' : 'off')
 }
@@ -160,7 +160,7 @@ function render() {
     boxElements[i].classList.toggle('placed', level.goals.includes(cell))
   })
   boardElement.setAttribute('aria-label', describeBoard())
-  movesText.textContent = `${moves.length}手`
+  showSign(movesText, `${icon('steps')}${moves.length}`, `${moves.length}手`)
   undoButton.disabled = isCleared(level, state) || (moves.length === 0 && !discarded)
 }
 
@@ -229,10 +229,13 @@ function finish() {
   }
   const allCleared = LEVELS.every((_, i) => loadBest(i) > 0)
   // 最後に残っていた面をクリアしたときだけ、全部のクリアを知らせる
-  panelTitle.textContent = allCleared && best === 0 ? `全${LEVELS.length}面クリア！` : 'クリア！'
-  panelResult.textContent = `${count}手（最短は${fewest}手）`
-  panelBest.textContent = count === fewest ? '最短の手数でクリア！' : improved && best > 0 ? '自己ベスト更新！' : ''
-  nextButton.textContent = current + 1 < LEVELS.length ? '次の面へ' : '面を選ぶ'
+  if (allCleared && best === 0) showSign(panelTitle, icon('trophy'), `全${LEVELS.length}面クリア！`)
+  else showSign(panelTitle, icon('check'), 'クリア！')
+  showSign(panelResult, `${icon('steps')}${count} / ${icon('star')}${fewest}`, `${count}手（最短は${fewest}手）`)
+  if (count === fewest) showSign(panelBest, icon('star'), '最短の手数でクリア！')
+  else showSign(panelBest, icon('crown'), improved && best > 0 ? '自己ベスト更新！' : '')
+  const isLast = current + 1 === LEVELS.length
+  showButton(nextButton, icon(isLast ? 'grid' : 'play'), isLast ? '面を選ぶ' : '次の面へ')
   panelTimer = window.setTimeout(() => {
     panel.hidden = false
     nextButton.focus({ preventScroll: true })
@@ -252,8 +255,8 @@ function start(next: Game) {
   chooser.hidden = true
   game = next
   discarded = null
-  levelText.textContent = `${current + 1}面`
-  fewestText.textContent = `最短 ${LEVELS[current].fewest}手`
+  showSign(levelText, `${icon('flag')}${current + 1}`, `${current + 1}面`)
+  showSign(fewestText, `${icon('star')}${LEVELS[current].fewest}`, `最短 ${LEVELS[current].fewest}手`)
   build()
   render()
 }
@@ -291,7 +294,7 @@ function showChooser() {
       const button = document.createElement('button')
       button.type = 'button'
       const mark = document.createElement('span')
-      mark.textContent = best === 0 ? '' : best === fewest ? '★' : '✓'
+      if (best > 0) mark.innerHTML = icon(best === fewest ? 'star' : 'check')
       button.append(String(i + 1), mark)
       const record = best === 0 ? '' : best === fewest ? '、最短の手数でクリア済み' : `、${best}手でクリア済み`
       button.setAttribute('aria-label', `${i + 1}面${record}`)
@@ -411,6 +414,7 @@ for (const type of ['pointerup', 'pointercancel', 'pointerleave']) undoButton.ad
 undoButton.addEventListener('click', (event) => event.detail === 0 && undoMove())
 
 setUpHelp()
+for (const piece of document.querySelectorAll<HTMLElement>('[data-piece]')) piece.innerHTML = piece.dataset.piece === 'box' ? BOX : PLAYER
 
 window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない

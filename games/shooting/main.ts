@@ -12,7 +12,13 @@ import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } fr
 import type { GameEvent } from './game.ts'
 import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
+import { STAGES } from './stages.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon } from '../../src/icons.ts'
+import type { Icon } from '../../src/icons.ts'
+import { fillIcons, showButton, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const context = canvas.getContext('2d')!
@@ -47,15 +53,11 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 let soundOn = load(SOUND_KEY) !== 'off'
 
-function showSound() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 soundButton.addEventListener('click', (event) => {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   save(SOUND_KEY, soundOn ? 'on' : 'off')
   // マウスや指で押したあとは選択を外し、スペースキーをゲームの操作に戻す。キーで押したときは detail が 0 になる
@@ -73,7 +75,7 @@ function setState(next: State) {
   const inGame = state === 'playing' || state === 'paused'
   choices.disabled = inGame
   pauseButton.disabled = !inGame
-  pauseButton.textContent = state === 'paused' ? '再開' : '一時停止'
+  showButton(pauseButton, icon(state === 'paused' ? 'play' : 'pause'), state === 'paused' ? '再開' : '一時停止')
   document.documentElement.classList.toggle('playing', state === 'playing')
   // 使えなくした部品に焦点が残ると、キー操作が届かないブラウザがある
   if (document.activeElement?.matches(':disabled')) (document.activeElement as HTMLElement).blur()
@@ -274,21 +276,32 @@ function resize() {
 }
 
 function message(): Message | null {
-  const button = usesTouch ? 'タップ' : 'スペースキーかクリック'
-  const newBest = isNewBest ? '最高得点を更新！' : undefined
-  if (state === 'ready') {
-    return { title: 'シューティング', lines: ['弾は自動で出ます', '緑の点に当たらなければ平気', `${button}でスタート`] }
-  }
-  if (state === 'paused') return { title: '一時停止中', lines: [`${button}で再開`] }
+  const prompt = (action: Icon): [Icon, Icon] => [usesTouch ? 'tap' : 'click', action]
+  const newBest = isNewBest ? best : undefined
+  if (state === 'ready') return { sign: 'ship', prompt: prompt('play') }
+  if (state === 'paused') return { sign: 'pause', prompt: prompt('play') }
   if (state === 'ended' && endedFor < resultDelay()) return null
-  if (game.phase === 'over') return { title: 'ゲームオーバー', lines: [`得点 ${game.score}`, `${button}でもう一度`], good: newBest }
+  if (game.phase === 'over') return { sign: 'dizzy', score: game.score, newBest, prompt: prompt('retry') }
   if (game.phase === 'completed') {
-    const bonus = `ボーナス ${BONUS_PER_LIFE} × 残り ${game.lives} = ${BONUS_PER_LIFE * game.lives}`
-    return { title: '全面クリア！', lines: [`得点 ${game.score}`, bonus, `${button}でもう一度`], good: newBest }
+    const bonus = { lives: game.lives, points: BONUS_PER_LIFE * game.lives }
+    return { sign: 'trophy', score: game.score, bonus, newBest, prompt: prompt('retry') }
   }
-  if (game.phase === 'cleared') return game.time < AFTERGLOW_SECONDS ? null : { title: `${game.stage + 1}面クリア！`, lines: ['まもなく次の面'] }
-  if (game.boss && game.boss.age < BOSS_ENTER_SECONDS) return { title: 'ボスが来る！', lines: [] }
+  if (game.phase === 'cleared') return game.time < AFTERGLOW_SECONDS ? null : { sign: 'check' }
+  if (game.boss && game.boss.age < BOSS_ENTER_SECONDS) return { sign: 'skull' }
   return null
+}
+
+/** 画面は絵で伝えるので、画面を読み上げる人のために、同じことを文でも持たせる。 */
+function describe(): string {
+  const { score, stage, lives, bombs, phase } = game
+  const now =
+    state === 'ready' ? '開始待ち'
+    : state === 'paused' ? '一時停止中'
+    : phase === 'over' ? 'ゲームオーバー'
+    : phase === 'completed' ? '全面クリア'
+    : phase === 'cleared' ? '面クリア'
+    : 'プレイ中'
+  return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボム ${bombs}`
 }
 
 /**
@@ -317,7 +330,7 @@ function showGuide() {
   const x = y - shipY < GUIDE_DISTANCE - 15 ? shipX + inward * GUIDE_DISTANCE : shipX
   guide.style.translate = `${x}px ${y}px`
 
-  // 文は円の下に出し、入らなければ円の横に出す
+  // 絵は円の下に出し、入らなければ円の横に出す
   const { offsetWidth: width, offsetHeight: height } = guideText
   const gap = GUIDE_RADIUS + 8
   if (y + gap + height < window.innerHeight) {
@@ -352,6 +365,8 @@ function frame(now: number) {
     advanceEffects(effects, seconds)
   }
   draw(context, { game, best, effects, sky, still: reducedMotion.matches, message: message() })
+  const description = describe()
+  if (canvas.getAttribute('aria-label') !== description) canvas.setAttribute('aria-label', description)
   showGuide()
   requestAnimationFrame(frame)
 }

@@ -15,8 +15,12 @@ import {
 } from './board.ts'
 import { SOUNDS, eventBetween } from './events.ts'
 import { placeSolvableMines } from './solver.ts'
-import { formatTime } from '../../src/time.ts'
+import { clockTime, formatTime } from '../../src/time.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon } from '../../src/icons.ts'
+import { fillIcons, showSign, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const main = document.querySelector<HTMLElement>('main')!
 const levels = document.querySelector<HTMLFieldSetElement>('#levels')!
@@ -38,15 +42,11 @@ function loadSoundOn(): boolean {
 
 let soundOn = loadSoundOn()
 
-function showSound() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   try {
     localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
@@ -229,10 +229,10 @@ function render() {
     }
   })
   boardElement.classList.toggle('finished', exploded || cleared)
-  message.classList.toggle('cleared', cleared)
-  if (cleared) message.textContent = isRecord ? '最短記録でクリア！' : 'クリアしました！'
-  else if (exploded) message.textContent = '地雷を開いてしまいました。'
-  else message.textContent = `残りの地雷: ${remainingMines(board)}`
+  message.dataset.result = cleared ? 'cleared' : exploded ? 'exploded' : ''
+  if (cleared) showSign(message, icon('trophy') + (isRecord ? icon('crown') : ''), isRecord ? '最短記録でクリア！' : 'クリアしました！')
+  else if (exploded) showSign(message, icon('boom') + icon('dizzy'), '地雷を開いてしまいました。')
+  else showSign(message, `${icon('mine')}${remainingMines(board)}`, `残りの地雷: ${remainingMines(board)}`)
   renderTime()
 }
 
@@ -249,11 +249,13 @@ setUpHelp({
 
 /** 遊んでいる間は秒まで、終わったら小数第1位まで出す。 */
 function renderTime() {
-  const text =
-    finalTime !== null
-      ? formatTime(finalTime, 1)
-      : formatTime(startedAt === null ? 0 : (helpOpenedAt ?? performance.now()) - startedAt)
-  time.textContent = `時間: ${text}` + (best === null ? '' : `（最短 ${formatTime(best, 1)}）`)
+  const elapsed = finalTime ?? (startedAt === null ? 0 : (helpOpenedAt ?? performance.now()) - startedAt)
+  const digits = finalTime === null ? 0 : 1
+  showSign(
+    time,
+    `${icon('clock')}${clockTime(elapsed, digits)}${best === null ? '' : `<small>${icon('crown')}${clockTime(best, 1)}</small>`}`,
+    `時間: ${formatTime(elapsed, digits)}${best === null ? '' : `（最短 ${formatTime(best, 1)}）`}`,
+  )
 }
 
 boardElement.addEventListener('keydown', (event) => {

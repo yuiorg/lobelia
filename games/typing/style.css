@@ -21,7 +21,6 @@ main {
   padding: 10px 0 max(10px, env(safe-area-inset-bottom));
 }
 
-header,
 .status,
 .actions {
   display: flex;
@@ -32,12 +31,9 @@ header,
 }
 
 header {
-  align-items: baseline;
-  justify-content: space-between;
   margin-bottom: 4px;
 }
 
-h1,
 h2,
 p,
 dl,
@@ -45,16 +41,12 @@ dd {
   margin: 0;
 }
 
-h1 {
-  font-size: 1.25rem;
-}
-
-header a {
-  font-size: 0.875rem;
-}
-
 .status p {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-right: auto;
+  font-size: 1.125rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -73,16 +65,18 @@ button {
 }
 
 .status button {
-  padding: 6px 8px;
+  padding: 6px 18px;
   border: 1px solid var(--border);
   color: var(--text);
-  font-size: 0.875rem;
-  font-weight: 400;
   background: var(--surface);
 }
 
+#guide {
+  color: #a36d00;
+}
+
 .status button[aria-pressed='false'] {
-  color: var(--text-muted);
+  color: var(--border);
 }
 
 .actions .sub {
@@ -410,7 +404,7 @@ button {
 }
 
 h2 {
-  font-size: 1.375rem;
+  font-size: 1.75rem;
 }
 
 #result-score {
@@ -472,12 +466,6 @@ fieldset {
   border: 0;
 }
 
-legend {
-  padding: 0 0 4px;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
 /* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
 fieldset input {
   position: absolute;
@@ -492,6 +480,7 @@ fieldset label {
   position: relative;
   flex: 1;
   display: grid;
+  justify-items: center;
   align-content: center;
   min-height: 84px;
   border: 1px solid var(--border);
@@ -512,8 +501,8 @@ fieldset label {
 }
 
 #methods svg {
-  width: 42px;
-  height: 28px;
+  width: 66px;
+  height: 44px;
   fill: currentColor;
   font-size: 15px;
   text-anchor: middle;
@@ -528,6 +517,10 @@ fieldset label:has(:checked) {
 fieldset label:has(:focus-visible) {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+fieldset small:empty {
+  display: none;
 }
 
 fieldset small {
@@ -580,14 +573,6 @@ fieldset small {
   }
 }
 
-/* 小さいスマホ */
-@media (max-width: 350px) {
-  .status button {
-    padding: 6px 4px;
-    font-size: 0.8125rem;
-  }
-}
-
 @media (orientation: portrait) and (max-height: 600px) {
   #word {
     gap: 2px;
@@ -627,7 +612,6 @@ fieldset small {
 
   header,
   .status {
-    gap: 12px;
     margin-bottom: 2px;
   }
 
@@ -705,4 +689,34 @@ fieldset small {
   fieldset label {
     min-height: 66px;
   }
+}
+
+.status [data-icon='star'],
+.cover .icon:is([data-name='star'], [data-name='crown']) {
+  color: #c98a06;
+}
+
+fieldset label:has(:checked) .icon[data-name='crown'] {
+  color: inherit;
+}
+
+#time .icon,
+dt .icon,
+#message .icon {
+  color: var(--accent);
+}
+
+dt .icon {
+  width: 24px;
+  height: 24px;
+}
+
+kbd {
+  min-width: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
 }

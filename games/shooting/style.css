@@ -38,15 +38,6 @@ header,
   margin-bottom: 8px;
 }
 
-h1 {
-  margin: 0 auto 0 0;
-  font-size: 1.25rem;
-}
-
-header a {
-  font-size: 0.875rem;
-}
-
 fieldset {
   display: flex;
   gap: 2px;
@@ -70,9 +61,8 @@ fieldset input {
 
 fieldset label {
   position: relative;
-  padding: 5px 8px;
+  padding: 4px 14px;
   border-radius: 7px;
-  font-size: 0.875rem;
   cursor: pointer;
 }
 
@@ -97,25 +87,9 @@ button {
 }
 
 #pause {
-  /* 文字が「再開」に変わっても、幅が変わらないようにする */
-  min-width: 6em;
-  padding: 6px 8px;
+  padding: 6px 24px;
   border-radius: 8px;
   font-size: 0.875rem;
-}
-
-#sound {
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--text);
-  font-size: 0.875rem;
-  font-weight: 400;
-  background: var(--surface);
-}
-
-#sound[aria-pressed='false'] {
-  color: var(--text-muted);
 }
 
 fieldset:disabled,
@@ -168,70 +142,9 @@ canvas {
   padding: 2px 10px;
   border-radius: 999px;
   color: #fff;
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
+  font-size: 1.25rem;
+  line-height: 1;
   background: #22304a;
-}
-
-/* 操作の説明は、使っている端末に合うほうだけを出す */
-.for-touch {
-  display: none;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .for-mouse {
-    display: none;
-  }
-
-  .for-touch {
-    display: block;
-  }
-}
-
-/* 部品の置ける幅が狭いときも、難しさと一時停止を1行に収める */
-@media (max-width: 350px), (orientation: landscape) and (max-height: 500px) {
-  fieldset label {
-    padding-inline: 5px;
-    font-size: 0.8125rem;
-  }
-
-  #pause {
-    font-size: 0.8125rem;
-  }
-}
-
-/* 幅の狭いスマホでも、見出しとボタンを1行に収める */
-@media (max-width: 380px), (orientation: landscape) and (max-height: 500px) {
-  header,
-  nav {
-    gap: 8px;
-  }
-
-  h1 {
-    font-size: 1.125rem;
-  }
-
-  #sound {
-    padding-inline: 6px;
-  }
-}
-
-@media (max-width: 350px) {
-  header,
-  nav {
-    gap: 6px;
-  }
-
-  h1 {
-    font-size: 1rem;
-  }
-
-  #sound,
-  header a,
-  #help-button {
-    font-size: 0.75rem;
-  }
 }
 
 /* 横向きのスマホでは、画面が小さくなりすぎないように、部品を左に置く */
@@ -248,4 +161,28 @@ canvas {
   canvas {
     grid-area: 1 / 2 / 4 / 3;
   }
+}
+
+/* 遊び方の、当たる点とアイテム */
+.items .core {
+  width: 14px;
+  height: 14px;
+  border: 3px solid #1c3a70;
+  border-radius: 50%;
+  background: #5cffb0;
+}
+
+.items .item {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.8125rem;
+  background: #17804f;
+}
+
+.items .item.bomb {
+  background: #2f6fc4;
 }

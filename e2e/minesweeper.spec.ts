@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { LEVELS, createBoard, neighbors, openCell } from '../games/minesweeper/board.ts'
 import { placeSolvableMines } from '../games/minesweeper/solver.ts'
-import { PHONE, createFinger, expect, openGame, reload, seededRandom, test } from './support.ts'
+import { PHONE, createFinger, expect, openGame, reload, seededRandom, spoken, test } from './support.ts'
 
 /** 最初に開くマス。盤面の中央。 */
 const FIRST = 40
@@ -11,7 +11,7 @@ const { size, cells } = board
 const MINE = cells.findIndex((cell) => cell.mine)
 
 const cell = (page: Page, index: number) => page.locator('#board button').nth(index)
-const message = (page: Page) => page.locator('#message')
+const message = (page: Page) => spoken(page, '#message')
 
 test.beforeEach(({ page }) => openGame(page, 'minesweeper'))
 
@@ -19,15 +19,15 @@ test('地雷のないマスをすべて開くとクリアになり、最短時�
   await cell(page, FIRST).click()
   await expect(cell(page, FIRST)).toHaveClass('open')
   await page.clock.runFor(5000)
-  await expect(page.locator('#time')).toHaveText('時間: 5秒')
+  await expect(spoken(page, '#time')).toHaveText('時間: 5秒')
 
   for (const [index, { mine }] of cells.entries()) if (!mine) await cell(page, index).click()
   await expect(message(page)).toHaveText('クリアしました！')
-  await expect(page.locator('#time')).toHaveText('時間: 5.0秒（最短 5.0秒）')
+  await expect(spoken(page, '#time')).toHaveText('時間: 5.0秒（最短 5.0秒）')
   await expect(page.locator('#board .flag')).toHaveCount(size.mines)
 
   await reload(page)
-  await expect(page.locator('#time')).toHaveText('時間: 0秒（最短 5.0秒）')
+  await expect(spoken(page, '#time')).toHaveText('時間: 0秒（最短 5.0秒）')
 })
 
 test('遊び方を読んでいる間は、時間を数えない', async ({ page }) => {
@@ -35,10 +35,10 @@ test('遊び方を読んでいる間は、時間を数えない', async ({ page 
   await page.clock.runFor(2000)
   await page.locator('#help-button').click()
   await page.clock.runFor(5000)
-  await expect(page.locator('#time')).toHaveText('時間: 2秒')
+  await expect(spoken(page, '#time')).toHaveText('時間: 2秒')
   await page.keyboard.press('Escape')
   await page.clock.runFor(1000)
-  await expect(page.locator('#time')).toHaveText('時間: 3秒')
+  await expect(spoken(page, '#time')).toHaveText('時間: 3秒')
 })
 
 test('地雷を開くと終わり、新しい盤面でやり直せる', async ({ page }) => {
@@ -90,7 +90,7 @@ test('難しさを変えると、盤面の大きさと地雷の数が変わる',
     ['上級', LEVELS.expert],
     ['初級', LEVELS.beginner],
   ] as const) {
-    await page.getByText(name, { exact: true }).click()
+    await page.locator('#levels label', { hasText: name }).click()
     await expect(page.locator('#board button')).toHaveCount(columns * rows)
     await expect(message(page)).toHaveText(`残りの地雷: ${mines}`)
   }

@@ -10,6 +10,10 @@ import type { Game } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { icon } from '../../src/icons.ts'
+import { fillIcons, showSign, showSound } from '../../src/signs.ts'
+
+fillIcons()
 
 const KEYS: Partial<Record<string, Direction>> = {
   ArrowUp: 'up',
@@ -50,15 +54,11 @@ function place(element: HTMLElement, x: number, y: number) {
 const SOUND_KEY = 'number-puzzle-sound'
 let soundOn = load(SOUND_KEY) !== 'off'
 
-function showSound() {
-  soundButton.textContent = soundOn ? '音 オン' : '音 オフ'
-  soundButton.setAttribute('aria-pressed', String(soundOn))
-}
-showSound()
+showSound(soundButton, soundOn)
 
 function toggleSound() {
   soundOn = !soundOn
-  showSound()
+  showSound(soundButton, soundOn)
   if (soundOn) unlockSound()
   save(SOUND_KEY, soundOn ? 'on' : 'off')
 }
@@ -133,8 +133,8 @@ function showScore() {
     // 途中で閉じても残るように、更新するたびに保存する
     save(bestKey(size), String(score))
   }
-  scoreText.textContent = `得点 ${score}`
-  bestText.textContent = `最高 ${bests[size]}`
+  showSign(scoreText, `${icon('star')}${score}`, `得点 ${score}`)
+  showSign(bestText, `${icon('crown')}${bests[size]}`, `最高 ${bests[size]}`)
 }
 
 /** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */
@@ -153,12 +153,15 @@ function showGain(gained: number) {
 function updatePanel() {
   panel.hidden = state === 'playing'
   if (state === 'playing') return
-  panelTitle.textContent = {
-    reached: `${GOALS[board.size]}を達成！`,
-    over: 'もう動かせません',
-    asking: 'はじめからにしますか？',
+  const goal = GOALS[board.size]
+  const [picture, text] = {
+    reached: [`${icon('trophy')}${goal}`, `${goal}を達成！`],
+    over: [icon('dizzy'), 'もう動かせません'],
+    asking: [`${icon('retry')}？`, 'はじめからにしますか？'],
   }[state]
-  panelScore.textContent = `得点 ${score}`
+  panelTitle.dataset.state = state
+  showSign(panelTitle, picture, text)
+  showSign(panelScore, `${icon('star')}${score}`, `得点 ${score}`)
   panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
   continueButton.hidden = state === 'over'
   // キーボードだけでも、すぐ選べるようにする
@@ -188,7 +191,7 @@ function start(game: Game) {
   showGain(0)
   updatePanel()
   const { size, tiles } = board
-  goalText.textContent = `${GOALS[size]}を作ると達成です。`
+  goalText.textContent = String(GOALS[size])
   boardElement.style.setProperty('--size', String(size))
   boardElement.replaceChildren(
     ...Array.from({ length: size * size }, (_, i) => createSquare('cell', i % size, Math.floor(i / size))),
