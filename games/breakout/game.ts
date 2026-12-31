@@ -2,6 +2,7 @@ import { ballOnPaddle, bouncedOnPaddle, isLost, launchBall, moveBall } from './b
 import type { Ball } from './ball.ts'
 import { createBlocks } from './blocks.ts'
 import type { Block } from './blocks.ts'
+import { comboBonus } from './combo.ts'
 import { ENEMY, ENEMY_WAIT, SHOT, createEnemy, moveEnemy } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
 import { BLOCKS_PER_ITEM, dropItems, itemFrom } from './item.ts'
@@ -22,11 +23,6 @@ export const WIDE_SECONDS = 12
 
 /** 敵の弾に当たってから、バーが縮んでいる秒数。 */
 export const NARROW_SECONDS = 6
-
-/** ボールがバーに戻るまでに続けて壊すと、2つ目から 10 点ずつ増えるボーナスが付く。100 点で止まる。 */
-export function comboBonus(combo: number): number {
-  return Math.min(Math.max(combo - 1, 0), 10) * 10
-}
 
 /** ready: 発射待ち、playing: ボールが動いている、cleared: 面を消し終えた、completed: 最後の面まで消した、over: 残り数がなくなった */
 export type Phase = 'ready' | 'playing' | 'cleared' | 'completed' | 'over'

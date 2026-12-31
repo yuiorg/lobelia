@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ballOnPaddle } from './ball.ts'
 import { BLOCK } from './blocks.ts'
+import { comboBonus } from './combo.ts'
 import { ENEMY, ENEMY_WAIT, SHOT, createEnemy } from './enemy.ts'
 import {
   BONUS_PER_LIFE,
@@ -8,7 +9,6 @@ import {
   NARROW_SECONDS,
   WIDE_SECONDS,
   advance,
-  comboBonus,
   createGame,
   placePaddle,
   press,
@@ -160,8 +160,7 @@ describe('アイテム', () => {
 })
 
 describe('コンボ', () => {
-  it('続けて壊すと、2つ目からボーナスが増え、100 点で止まる', () => {
-    expect([0, 1, 2, 3, 11, 30].map(comboBonus)).toEqual([0, 0, 10, 20, 100, 100])
+  it('続けて壊すと、ボーナスが付く', () => {
     const game = hitOnly({ ...createGame(), combo: 2 }, 39)
     expect(game).toMatchObject({ combo: 3, score: 10 + 20 })
   })

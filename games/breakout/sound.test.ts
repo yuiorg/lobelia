@@ -15,10 +15,16 @@ it('どの面のブロックにも音があり、上の段ほど高い', () => {
   }
 })
 
+it('コンボが増えるほど、音が高くなる', () => {
+  const pitches = [2, 3, 4, 6, 7, 8, 9, 11].map((combo) => notesFor({ type: 'combo', combo })[0].frequency)
+  expect(pitches).toEqual([...new Set(pitches)].sort((a, b) => a - b))
+})
+
 const breaks = createBlocks(STAGES[0].rows).map((block) => [`break ${block.score}`, notesFor({ type: 'break', block })])
 const others = (['launch', 'bounce', 'wall', 'catch', 'shrink', 'lost', 'over', 'cleared', 'completed'] as const).map((type) => [
   type,
   notesFor({ type }),
 ])
 const defeat = ['defeat', notesFor({ type: 'defeat', enemy: createEnemy() })]
-checkSounds(Object.fromEntries([...breaks, ...others, defeat]))
+const combos = [2, 5, 11].map((combo) => [`combo ${combo}`, notesFor({ type: 'combo', combo })])
+checkSounds(Object.fromEntries([...breaks, ...others, defeat, ...combos]))

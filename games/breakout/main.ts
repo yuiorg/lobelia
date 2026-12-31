@@ -1,11 +1,13 @@
 import { BALL } from './ball.ts'
 import { createBest, isNewBest, updateBest } from './best.ts'
 import { BLOCK } from './blocks.ts'
+import { comboBonus } from './combo.ts'
+import { createComboView } from './comboView.ts'
 import { ENEMY, SHOT } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
 import { eventsBetween } from './events.ts'
 import type { GameEvent } from './events.ts'
-import { BONUS_PER_LIFE, advance, comboBonus, createGame, placePaddle, press } from './game.ts'
+import { BONUS_PER_LIFE, advance, createGame, placePaddle, press } from './game.ts'
 import type { Game, Phase } from './game.ts'
 import { ITEM } from './item.ts'
 import type { Item } from './item.ts'
@@ -39,7 +41,7 @@ const keys = { left: false, right: false }
 let game = createGame()
 /** 飛び散っている途中のかけら。 */
 let pieces: Piece[] = []
-/** 壊した場所に浮かべる、コンボなどの文。life は 1 から始まり、0 になると消える。 */
+/** 壊した場所に浮かべる、ボーナスなどの文。life は 1 から始まり、0 になると消える。 */
 let popup: { text: string; x: number; y: number; life: number } | null = null
 /** 別のタブやアプリへ移って、止めているところ。 */
 let paused = false
@@ -76,6 +78,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 /** 動きを減らす設定の人には、かけらを飛ばさない。 */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
+const comboView = createComboView(FONT, () => reducedMotion.matches)
+
 function popupFor(event: GameEvent, combo: number): typeof popup {
   const bonus = comboBonus(combo)
   if (event.type === 'defeat') {
@@ -84,7 +88,7 @@ function popupFor(event: GameEvent, combo: number): typeof popup {
   }
   if (event.type !== 'break' || bonus === 0) return null
   const { x, y } = event.block
-  return { text: `${combo}コンボ +${bonus}`, x: x + BLOCK.width / 2, y, life: 1 }
+  return { text: `+${bonus}`, x: x + BLOCK.width / 2, y, life: 1 }
 }
 
 /** 次の状態に変え、その間に起きたことに音と演出を付ける。 */
@@ -92,10 +96,17 @@ function update(next: Game) {
   for (const event of eventsBetween(game, next)) {
     if (soundOn) playSound(event)
     popup = popupFor(event, next.combo) ?? popup
+    if (event.type === 'break') {
+      comboView.hit(next.combo, event.block.x + BLOCK.width / 2, event.block.y + BLOCK.height / 2)
+    } else if (event.type === 'defeat') {
+      comboView.hit(next.combo, event.enemy.x + ENEMY.width / 2, event.enemy.y + ENEMY.height / 2)
+    }
     if (reducedMotion.matches) continue
     if (event.type === 'break') pieces.push(...breakBlock(event.block, Math.random))
     if (event.type === 'defeat') pieces.push(...breakBlock({ ...event.enemy, row: 0, score: 0 }, Math.random))
   }
+  if (next.phase !== 'playing') comboView.clear()
+  else if (next.combo === 0) comboView.end()
   if (next.score !== game.score) {
     const previousBest = best.best
     best = updateBest(best, game.score, next.score)
@@ -304,6 +315,9 @@ function drawPopup({ text, x, y, life }: NonNullable<typeof popup>) {
 function draw() {
   context.setTransform(canvas.width / FIELD.width, 0, 0, canvas.height / FIELD.height, 0, 0)
   context.clearRect(0, 0, FIELD.width, FIELD.height)
+  const { x: shakeX, y: shakeY } = comboView.offset()
+  context.translate(shakeX, shakeY)
+  comboView.drawBack(context)
 
   drawText(`得点 ${game.score}`, 16, 34, '600 20px', TEXT, 'left')
   drawText(`最高 ${best.best}`, 16, 56, '14px', TEXT_MUTED, 'left')
@@ -349,6 +363,7 @@ function draw() {
     context.fill()
   }
 
+  comboView.drawFront(context)
   if (popup) drawPopup(popup)
 
   const button = usesTouch ? 'タップ' : 'クリックかスペースキー'
@@ -375,6 +390,7 @@ function frame(now: number) {
   pieces = movePieces(pieces, seconds)
   if (popup) popup = popup.life > seconds ? { ...popup, life: popup.life - seconds } : null
   if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
+  if (!paused) comboView.move(seconds, game.phase === 'playing' ? game.ball : null)
   draw()
   requestAnimationFrame(frame)
 }

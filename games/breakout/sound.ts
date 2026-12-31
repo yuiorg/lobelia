@@ -1,11 +1,12 @@
 import { playNotes } from '../../src/sound.ts'
 import type { Note } from '../../src/sound.ts'
+import { isMilestone } from './combo.ts'
 import type { GameEvent } from './events.ts'
 
 /** 得点の高い段ほど、高い音にする（ドレミソラド）。 */
 const BREAK_FREQUENCIES = [523, 587, 659, 784, 880, 1047]
 
-type FixedEvent = Exclude<GameEvent['type'], 'break'>
+type FixedEvent = Exclude<GameEvent['type'], 'break' | 'combo'>
 
 const NOTES: Record<FixedEvent, Note[]> = {
   launch: [{ frequency: 330, to: 660, seconds: 0.12 }],
@@ -39,7 +40,22 @@ const NOTES: Record<FixedEvent, Note[]> = {
   ],
 }
 
+/** コンボが増えるたびに1つずつ上がる音（ドレミソラの並び）。最後まで上がったら、そこで止まる。 */
+const COMBO_FREQUENCIES = [784, 880, 1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637]
+
+/** ブロックの音のすぐあとに重ねる。5 の倍数では、駆け上がる音にする。 */
+function comboNotes(combo: number): Note[] {
+  const top = Math.min(combo - 2, COMBO_FREQUENCIES.length - 1)
+  if (!isMilestone(combo)) return [{ frequency: COMBO_FREQUENCIES[top], at: 0.05, seconds: 0.12 }]
+  return [0, 1, 2, 3].map((i) => ({
+    frequency: COMBO_FREQUENCIES[Math.min(top + i, COMBO_FREQUENCIES.length - 1)],
+    at: 0.05 + i * 0.06,
+    seconds: i === 3 ? 0.25 : 0.08,
+  }))
+}
+
 export function notesFor(event: GameEvent): Note[] {
+  if (event.type === 'combo') return comboNotes(event.combo)
   if (event.type !== 'break') return NOTES[event.type]
   const index = Math.min(event.block.score / 10, BREAK_FREQUENCIES.length) - 1
   return [{ frequency: BREAK_FREQUENCIES[index], seconds: 0.1, type: 'square' }]

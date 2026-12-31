@@ -7,6 +7,7 @@ import type { Game } from './game.ts'
 export type GameEvent =
   | { type: 'break'; block: Block }
   | { type: 'defeat'; enemy: Enemy }
+  | { type: 'combo'; combo: number }
   | { type: 'launch' | 'bounce' | 'wall' | 'catch' | 'shrink' | 'lost' | 'over' | 'cleared' | 'completed' }
 
 /** 1回進める前と後を比べて、その間に起きたことを取り出す。 */
@@ -18,6 +19,7 @@ export function eventsBetween(before: Game, after: Game): GameEvent[] {
     .filter((block) => !after.blocks.includes(block))
     .map((block) => ({ type: 'break', block }))
   if (before.enemy && !after.enemy) events.push({ type: 'defeat', enemy: before.enemy })
+  if (after.combo > before.combo && after.combo >= 2) events.push({ type: 'combo', combo: after.combo })
   if (bouncedOnPaddle(before.ball, after.ball)) events.push({ type: 'bounce' })
   else if (events.length === 0 && after.walls.length > 0 && bouncedInMidair(before, after)) events.push({ type: 'wall' })
   // 伸びている秒数が増えるのは、アイテムを取ったときだけ

@@ -32,6 +32,10 @@ describe('eventsBetween', () => {
     expect(eventsOf(playing({ ball: hitting }))).toEqual([{ type: 'break', block }])
   })
 
+  it('続けて壊すと、2つ目からコンボになる', () => {
+    expect(eventsOf(playing({ ball: hitting, combo: 1 }))).toEqual([{ type: 'break', block }, { type: 'combo', combo: 2 }])
+  })
+
   it('ブロックの上に落ちて跳ね返ったときは、バーの音にしない', () => {
     const above = { x: hitting.x, y: block.y - 15, vx: 0, vy: 400 }
     expect(typesOf(playing({ blocks: [block, createGame().blocks[0]], ball: above }))).toEqual(['break'])
