@@ -21,25 +21,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Chromeは最初の起動に20秒ほどかかるので、ほかの手順の間に一度起動しておく
-      - name: Warm up Chrome
-        run: nohup google-chrome --headless --dump-dom about:blank > /dev/null 2>&1 &
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26.15.1
-      - name: Enable corepack
-        run: corepack enable
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Lint
-        run: pnpm lint
-      - name: Test
-        run: pnpm test
-      - name: Build
-        run: pnpm build
-      - name: Browser test
-        run: pnpm test:e2e
+      - name: Verify
+        uses: ./.github/actions/verify
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact
