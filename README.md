@@ -8,7 +8,6 @@
 |---|---|
 | [ブロック崩し](https://yuiorg.github.io/lobelia/games/breakout/) | 公開中 |
 | [マインスイーパー](https://yuiorg.github.io/lobelia/games/minesweeper/) | 公開中 |
-| [スネーク](https://yuiorg.github.io/lobelia/games/snake/) | 公開中 |
 | [数字合わせパズル](https://yuiorg.github.io/lobelia/games/number-puzzle/) | 公開中 |
 | [ソリティア](https://yuiorg.github.io/lobelia/games/solitaire/) | 公開中 |
 | [荷物運びパズル](https://yuiorg.github.io/lobelia/games/warehouse/) | 公開中 |
