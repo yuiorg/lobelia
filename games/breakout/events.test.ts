@@ -12,7 +12,8 @@ type Changes = Partial<Omit<Game, 'balls'>> & { ball?: Ball; combo?: number }
 const playing = ({ ball = still, combo = 0, ...changes }: Changes): Game => ({
   ...createGame(),
   phase: 'playing',
-  balls: [{ ...ball, combo }],
+  balls: [ball],
+  combo,
   ...changes,
 })
 const eventsOf = (game: Game) => advance(game, 0, 0.05).events
@@ -63,7 +64,7 @@ describe('起きたこと', () => {
   })
 
   it('ボールが2つのうち1つだけ落ちても、残り数は減らない', () => {
-    const game = { ...playing({}), balls: [{ ...falling, combo: 0 }, { ...still, combo: 0 }] }
+    const game = { ...playing({}), balls: [falling, still] }
     expect(typesOf(game)).toEqual([])
     expect(advance(game, 0, 0.05)).toMatchObject({ phase: 'playing', lives: game.lives, balls: [{ x: still.x }] })
   })

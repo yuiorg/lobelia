@@ -8,6 +8,7 @@ import type { Enemy } from './enemy.ts'
 import type { GameEvent } from './events.ts'
 import { dropItems, drawKind, itemFrom } from './item.ts'
 import type { Falling, Item, ItemKind } from './item.ts'
+import { clearAngle } from './launch.ts'
 import { FIELD, PADDLE, movePaddle, resizePaddle } from './paddle.ts'
 import type { Direction, Paddle } from './paddle.ts'
 import { STAGES } from './stages.ts'
@@ -31,9 +32,6 @@ export const BLASTS = 3
 /** 一度に動くボールの数の上限。 */
 export const MAX_BALLS = 5
 
-/** combo は、バーに戻るまでに続けて壊したブロックの数。ボールごとに数える。 */
-export type GameBall = Ball & { combo: number }
-
 /** ready: 発射待ち、playing: ボールが動いている、cleared: 面を消し終えた、completed: 最後の面まで消した、over: 残り数がなくなった */
 export type Phase = 'ready' | 'playing' | 'cleared' | 'completed' | 'over'
 
@@ -50,8 +48,13 @@ export type Game = {
   blasts: number
   /** 落ちたボールを1回だけ跳ね返す床があるか。 */
   floor: boolean
-  /** 動いているボール。アイテムを取ると増え、全部落とすと残り数が1つ減る。 */
-  balls: readonly GameBall[]
+  /**
+   * 動いているボール。全部落とすと残り数が1つ減る。
+   * 先頭が本体で、アイテムで増えた残りは分身。本体が落ちると、次の分身が本体になる。
+   */
+  balls: readonly Ball[]
+  /** 本体がバーに戻るまでに、続けて壊したブロックの数。分身が壊した分も数える。 */
+  combo: number
   blocks: readonly Block[]
   /** 落ちてくる途中のアイテム。 */
   items: readonly Item[]
@@ -85,7 +88,7 @@ function startStage({ paddle, score, lives, bag }: Pick<Game, 'paddle' | 'score'
   return waitForLaunch({ stage, paddle, blocks, walls, ...enemy, score, lives, bag })
 }
 
-const NO_EFFECTS = { wideSeconds: 0, narrowSeconds: 0, blasts: 0, floor: false, items: [], shots: [] } as const
+const NO_EFFECTS = { wideSeconds: 0, narrowSeconds: 0, blasts: 0, floor: false, combo: 0, items: [], shots: [] } as const
 
 /** ボールをバーに載せる。バーは元の長さに戻し、落ちてくる途中のアイテムと弾は消す。 */
 function waitForLaunch(
@@ -93,27 +96,27 @@ function waitForLaunch(
   events: readonly GameEvent[] = [],
 ): Game {
   const paddle = resizePaddle(game.paddle, PADDLE.width)
-  return { ...game, ...NO_EFFECTS, phase: 'ready', paddle, balls: [readyBall(paddle)], events }
-}
-
-function readyBall(paddle: Paddle): GameBall {
-  return { ...ballOnPaddle(paddle), combo: 0 }
+  return { ...game, ...NO_EFFECTS, phase: 'ready', paddle, balls: [ballOnPaddle(paddle)], events }
 }
 
 /** クリックとスペースキー。発射待ちなら発射し、面を消し終えたら次の面へ進み、終わったあとなら最初からやり直す。 */
 export function press(game: Game, angle: number): Game {
   if (game.phase === 'ready') {
-    const { speed } = STAGES[game.stage]
-    const balls = game.balls.map((ball) => ({ ...ball, ...launchBall(ball, angle, speed) }))
-    return { ...game, phase: 'playing', balls, events: [{ type: 'launch' }] }
+    return launch(game, clearAngle(angle, (tried) => launch(game, tried)))
   }
   if (game.phase === 'playing') return { ...game, events: [] }
   if (game.phase === 'cleared') return startStage(game, game.stage + 1)
   return createGame(game.paddle)
 }
 
+function launch(game: Game, angle: number): Game {
+  const { speed } = STAGES[game.stage]
+  const balls = game.balls.map((ball) => launchBall(ball, angle, speed))
+  return { ...game, phase: 'playing', balls, events: [{ type: 'launch' }] }
+}
+
 export function placePaddle(game: Game, paddle: Paddle): Game {
-  return { ...game, paddle, balls: game.phase === 'ready' ? [readyBall(paddle)] : game.balls }
+  return { ...game, paddle, balls: game.phase === 'ready' ? [ballOnPaddle(paddle)] : game.balls }
 }
 
 /** random は、出るアイテムを決める乱数。0 以上 1 未満を返す。 */
@@ -141,14 +144,13 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
   const walls = game.walls.map((wall) => moveWall(wall, seconds))
   const { enemy: movedEnemy, enemiesLeft, enemyWait, newShots } = advanceEnemy(game, seconds)
 
-  let { blocks, score } = game
+  let { blocks, score, combo } = game
   let enemy = movedEnemy
   let blasts = has('blast') ? BLASTS : game.blasts
   let floor = game.floor || has('floor')
-  const balls: GameBall[] = []
-  for (const before of has('multi') ? split(game.balls) : game.balls) {
+  const balls: Ball[] = []
+  for (const [index, before] of (has('multi') ? split(game.balls) : game.balls).entries()) {
     const moved = moveBall(before, paddle, blocks, seconds, { walls, enemy, floor })
-    let { combo } = before
     let rest = moved.blocks
     const broken = blocks.filter((block) => !moved.blocks.includes(block))
     for (const block of [...broken]) {
@@ -169,13 +171,14 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
     if (enemy && !moved.enemy) events.push({ type: 'defeat', enemy })
     if (moved.hitWall) events.push({ type: 'wall' })
     if (moved.hitPaddle) {
-      combo = 0
+      // 分身がバーに戻っても、コンボは続く
+      if (index === 0) combo = 0
       events.push({ type: 'bounce' })
     }
     if (floor && !moved.floor) events.push({ type: 'floor' })
     ;({ enemy, floor } = moved)
     blocks = rest
-    if (!isLost(moved.ball)) balls.push({ ...moved.ball, combo })
+    if (!isLost(moved.ball)) balls.push(moved.ball)
   }
   let { bag } = game
   const dropped: Item[] = []
@@ -193,6 +196,7 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
     blasts,
     floor,
     balls,
+    combo,
     blocks,
     items: [...items, ...dropped],
     bag,
@@ -220,11 +224,11 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
   return waitForLaunch({ ...next, lives: lives - 1 }, events)
 }
 
-/** 1つ目のボールを3つに分ける。分かれたボールのコンボは、最初から数える。 */
-function split(balls: readonly GameBall[]): GameBall[] {
+/** 本体から、分身を2つ出す。 */
+function split(balls: readonly Ball[]): Ball[] {
   const [first, ...rest] = balls
   const [, ...others] = splitBall(first)
-  return [first, ...rest, ...others.map((ball) => ({ ...ball, combo: 0 }))].slice(0, MAX_BALLS)
+  return [first, ...rest, ...others].slice(0, MAX_BALLS)
 }
 
 function paddleWidth(wideSeconds: number, narrowSeconds: number): number {

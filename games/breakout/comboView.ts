@@ -1,7 +1,7 @@
 import { BALL } from './ball.ts'
 import { burst, confetti, isMilestone, moveSparks, tierOf, totalBonus } from './combo.ts'
 import type { Spark, Tier } from './combo.ts'
-import type { GameBall } from './game.ts'
+import type { Ball } from './ball.ts'
 import { drawIcon } from '../../src/icons.ts'
 import { FIELD } from './paddle.ts'
 
@@ -87,7 +87,8 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
       party = 0
     },
 
-    move(seconds: number, balls: readonly GameBall[]) {
+    /** current は今のコンボ、ball はその本体のボール。遊んでいなければ null。 */
+    move(seconds: number, current: number, ball: Ball | null) {
       time += seconds
       pop = Math.max(pop - seconds / 0.25, 0)
       shake = Math.max(shake - seconds / 0.25, 0)
@@ -108,12 +109,10 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
         result = Math.max(result - seconds / RESULT_SECONDS, 0)
         if (result === 0) combo = 0
       }
-      // 出している数字のボールがバーに戻るか落ちたら、そのコンボは終わり
-      if (combo > 0 && result === 0 && !balls.some((ball) => ball.combo === combo)) result = 1
-      for (const { x, y, combo } of balls) {
-        const tier = tierOf(combo)
-        if (tier >= 2 && !reduced()) trail.push({ x, y, life: 1, tier })
-      }
+      // 本体がバーに戻ったら、そのコンボは終わり
+      if (combo > 0 && result === 0 && current !== combo) result = 1
+      const tier = tierOf(current)
+      if (ball && tier >= 2 && !reduced()) trail.push({ x: ball.x, y: ball.y, life: 1, tier })
       trail = trail.map((dot) => ({ ...dot, life: dot.life - seconds / TRAIL_SECONDS })).filter((dot) => dot.life > 0)
     },
 

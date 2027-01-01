@@ -361,13 +361,20 @@ function isLit(seconds: number): boolean {
   return seconds > 0 && (seconds >= 3 || seconds % 0.6 >= 0.3)
 }
 
-/** 爆発が残っている間は、火の付いた爆弾にする。 */
-function drawBall(x: number, y: number) {
+/** 爆発が残っている間は、火の付いた爆弾にする。分身（ghost）は、中を白く抜いて本体と見分ける。 */
+function drawBall(x: number, y: number, ghost = false) {
   const bomb = game.blasts > 0
   context.fillStyle = bomb ? ITEM_COLORS.blast : BALL_COLOR
   context.beginPath()
   context.arc(x, y, BALL.radius, 0, Math.PI * 2)
   context.fill()
+  if (ghost) {
+    context.fillStyle = '#fff'
+    context.beginPath()
+    context.arc(x, y, BALL.radius - 2.5, 0, Math.PI * 2)
+    context.fill()
+    return
+  }
   if (!bomb) return
   // 残りの回数だけ、火花を出す
   context.fillStyle = '#f2a51f'
@@ -517,7 +524,9 @@ function draw() {
   if (game.phase === 'ready' || game.phase === 'playing') {
     game.walls.forEach(drawWall)
     if (game.enemy) drawEnemy(game.enemy)
-    for (const { x, y } of game.balls) drawBall(x, y)
+    // 分身から先に描き、本体を手前にする
+    game.balls.forEach(({ x, y }, i) => i > 0 && drawBall(x, y, true))
+    drawBall(game.balls[0].x, game.balls[0].y)
   }
 
   comboView.drawFront(context)
@@ -590,7 +599,7 @@ function frame(now: number) {
   advanceEnding(seconds)
   notice = fade(notice, seconds)
   if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
-  if (!paused) comboView.move(seconds, game.phase === 'playing' ? game.balls : [])
+  if (!paused) comboView.move(seconds, game.combo, game.phase === 'playing' ? game.balls[0] : null)
   draw()
   const description = describe()
   if (canvas.getAttribute('aria-label') !== description) canvas.setAttribute('aria-label', description)
