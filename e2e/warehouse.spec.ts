@@ -56,7 +56,7 @@ test('矢印キーで荷物を押し、クリアすると次の面へ進める',
   await expect(spoken(page, '#panel-title')).toHaveText('クリア！')
   await expect(spoken(page, '#panel-result')).toHaveText('3手（最短は3手）')
   await expect(spoken(page, '#panel-best')).toHaveText('最短の手数でクリア！')
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 3手。直近の記録: 3手'])
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 3手。直近3回: 前回 3手'])
   await page.locator('#next').focus()
   // クリアしたあとは動かない
   await page.keyboard.press('ArrowLeft')

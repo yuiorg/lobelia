@@ -74,8 +74,8 @@ test('60秒で終わり、結果と最高得点が出て、もう一度遊べる
   await page.keyboard.press(await nextKey(page))
   await page.clock.runFor(60_000 + RESULT_MS)
   await expect(spoken(page, '#result-best')).toHaveText(`最高得点 ${points}点`)
-  const records = `最高記録: 1位 ${points}点。直近の記録: 0点、${points}点`
-  const none = '最高記録: なし。直近の記録: なし'
+  const records = `最高記録: 1位 ${points}点。直近3回: 前回 0点、2回前 ${points}点`
+  const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual([records, none, none])
   await reload(page)
   expect(await readRecords(page)).toEqual([records, none, none])

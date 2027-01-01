@@ -84,8 +84,8 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await lose(page)
   expect(await described(page)).toContain('残り 0')
   const score = scoreOf(await described(page))
-  const none = '最高記録: なし。直近の記録: なし'
-  expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点。直近の記録: ${score}点`, none])
+  const none = '最高記録: なし。直近3回: なし'
+  expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点。直近3回: 前回 ${score}点`, none])
   await expect(page.locator('[value=easy]')).toBeEnabled()
 
   await page.clock.runFor(1100)

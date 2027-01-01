@@ -148,24 +148,26 @@ header nav #sound[aria-pressed='false'] {
   background: var(--surface);
 }
 
-.record-list > .icon {
+.record-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--text-muted);
+  font-weight: 600;
 }
 
-.record-list > .icon[data-name='crown'] {
+.record-heading .icon[data-name='crown'] {
   color: #c98a06;
 }
 
-/* 左に順位があってもなくても、数字を中央に置く */
 .record {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 24px;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   width: min(100%, 130px);
-  border-radius: 6px;
   font-weight: 700;
   line-height: 1.6;
-  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -182,16 +184,14 @@ header nav #sound[aria-pressed='false'] {
   }
 
   .record-list {
-    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+    grid-template-columns: 6em repeat(3, minmax(0, 1fr));
     column-gap: 6px;
     align-items: center;
     padding: 2px 6px;
   }
 
   .record {
-    display: flex;
     justify-content: center;
-    gap: 4px;
     width: 100%;
   }
 }

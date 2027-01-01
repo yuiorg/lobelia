@@ -118,7 +118,7 @@ test('最後の1枚を組札に重ねるとクリアになり、新しく配れ�
   await expect(spoken(page, '#time'), 'クリアしたら時計が止まる').toHaveText('1分05秒')
 
   await expect(panel).toContainText('最短時間！')
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 1分05秒。直近の記録: 1分05秒', '最高記録: なし。直近の記録: なし'])
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 1分05秒。直近3回: 前回 1分05秒', '最高記録: なし。直近3回: なし'])
   await page.locator('#again').focus()
 
   await page.keyboard.press('Enter')
@@ -163,7 +163,7 @@ test('最短より遅いクリアでは、記録を変えない。開き直し�
   const panel = page.getByRole('dialog', { name: 'クリア！' })
   await expect(panel).toContainText('時間 1分05秒')
   await expect(page.getByText('最短時間！')).toBeHidden()
-  expect((await readRecords(page))[0]).toBe('最高記録: 1位 1分00秒、2位 1分05秒。直近の記録: 1分05秒')
+  expect((await readRecords(page))[0]).toBe('最高記録: 1位 1分00秒、2位 1分05秒。直近3回: 前回 1分05秒')
   await expect(spoken(page, '#best')).toHaveText('最短 1分00秒')
 })
 
@@ -304,7 +304,7 @@ test('ジョーカーを使ってクリアした回は、最高記録に載ら�
   await drag(page, game, moves.at(-1) as Exclude<Move, 'draw'>)
   await expect(page.getByRole('dialog', { name: 'クリア！' })).toContainText('最高記録には載りません')
   await expect(page.getByText('最短時間！')).toBeHidden()
-  expect((await readRecords(page))[0]).toBe('最高記録: なし。直近の記録: 1分05秒')
+  expect((await readRecords(page))[0]).toBe('最高記録: なし。直近3回: 前回 1分05秒')
 })
 
 test('裏向きのカードがなくなったら、残りを自動で片付けられる', async ({ page }) => {

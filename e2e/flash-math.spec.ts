@@ -26,7 +26,7 @@ const answer = async (page: Page, value: number) => {
   await page.keyboard.type(String(value))
   await page.keyboard.press('Enter')
 }
-const NO_RECORD = '最高記録: なし。直近の記録: なし'
+const NO_RECORD = '最高記録: なし。直近3回: なし'
 
 test.beforeEach(({ page }) => openGame(page, 'flash-math'))
 
@@ -51,7 +51,7 @@ test('まちがえると終わり、最高記録と直近の記録に載る', as
   await expect(spoken(page, '#message')).toHaveText('ちがいます')
   await page.clock.runFor(1000)
   await expect(spoken(page, '#result-sum')).toContainText(`= ${total}、入れた答えは${total + 1}`)
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近の記録: 1問', NO_RECORD, NO_RECORD])
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近3回: 前回 1問', NO_RECORD, NO_RECORD])
   // もう一度は、0問で終える
   await page.locator('#again').click()
   await answer(page, (await watch(page)) + 1)
@@ -59,7 +59,7 @@ test('まちがえると終わり、最高記録と直近の記録に載る', as
   await hidePage(page)
   await expect(page.locator('#result')).toBeVisible()
   await reload(page)
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近の記録: 0問、1問', NO_RECORD, NO_RECORD])
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近3回: 前回 0問、2回前 1問', NO_RECORD, NO_RECORD])
 })
 
 test('見ている途中で別のタブへ移ると止まり、別の問題で続けられる', async ({ page }) => {

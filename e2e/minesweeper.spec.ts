@@ -28,8 +28,8 @@ test('地雷のないマスをすべて開くとクリアになり、最短時�
   await expect(message(page)).toHaveText('最短記録でクリア！')
   await expect(spoken(page, '#time')).toHaveText('時間: 5.0秒（最短 5.0秒）')
   await expect(page.locator('#board .flag')).toHaveCount(size.mines)
-  const none = '最高記録: なし。直近の記録: なし'
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 5.0秒、2位 9.1秒。直近の記録: 5.0秒', none, none])
+  const none = '最高記録: なし。直近3回: なし'
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 5.0秒、2位 9.1秒。直近3回: 前回 5.0秒', none, none])
 
   await reload(page)
   await expect(spoken(page, '#time')).toHaveText('時間: 0秒（最短 5.0秒）')

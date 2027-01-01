@@ -20,17 +20,24 @@ type View = {
   format?: (score: number) => string
 }
 
+const BEST_LABELS = ['1位', '2位', '3位']
+/** 新しい順。どれがいちばん新しいかがわかるように、何回前かを付ける。 */
+const RECENT_LABELS = ['前回', '2回前', '3回前']
+
 /** 最高記録と直近の記録を、左右に並べる。記録がない所は「-」にする。 */
 function describeRecords({ best, recent }: Records, { speak, format = String }: View): string {
-  const slots = Array.from({ length: RECORD_COUNT }, (_, i) => i)
-  const row = (mark: string, score: number | undefined) =>
-    `<span class="record"><small>${mark}</small>${score === undefined ? '-' : format(score)}</span>`
-  const list = (name: 'crown' | 'history', rows: string[]) => `<span class="record-list">${icon(name)}${rows.join('')}</span>`
-  const bestText = best.map((score, i) => `${i + 1}位 ${speak(score)}`).join('、')
-  const recentText = recent.map(speak).join('、')
+  const list = (picture: string, heading: string, labels: readonly string[], scores: readonly number[]) => {
+    const rows = labels.map((label, i) => {
+      const score = scores[i]
+      return `<span class="record"><small>${label}</small><span>${score === undefined ? '-' : format(score)}</span></span>`
+    })
+    return `<span class="record-list"><span class="record-heading">${picture}${heading}</span>${rows.join('')}</span>`
+  }
+  const read = (labels: readonly string[], scores: readonly number[]) =>
+    scores.map((score, i) => `${labels[i]} ${speak(score)}`).join('、') || 'なし'
   return sign(
-    list('crown', slots.map((i) => row(String(i + 1), best[i]))) + list('history', slots.map((i) => row('', recent[i]))),
-    `最高記録: ${bestText || 'なし'}。直近の記録: ${recentText || 'なし'}`,
+    list(icon('crown'), '最高', BEST_LABELS, best) + list(icon('history'), `直近${RECORD_COUNT}回`, RECENT_LABELS, recent),
+    `最高記録: ${read(BEST_LABELS, best)}。直近${RECORD_COUNT}回: ${read(RECENT_LABELS, recent)}`,
   )
 }
 

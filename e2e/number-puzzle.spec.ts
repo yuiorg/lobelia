@@ -241,7 +241,7 @@ test('最高得点に届かずに終わったら、最高得点とは知らせ�
   await pressAll(page, simulate(isStuck, 4, clumsy).keys)
   await expect(page.getByRole('dialog')).toContainText('もう動かせません')
   await expect(page.getByText('最高得点！')).toBeHidden()
-  expect((await readRecords(page))[1]).toMatch(/^最高記録: 1位 99999点、2位 (\d+)点。直近の記録: \1点$/)
+  expect((await readRecords(page))[1]).toMatch(/^最高記録: 1位 99999点、2位 (\d+)点。直近3回: 前回 \1点$/)
   await expect(spoken(page, '#best')).toHaveText('最高 99999')
 })
 
@@ -254,8 +254,8 @@ test('途中でやり直した回も記録する。前からの最高得点は�
   await reload(page)
   await page.locator('#restart').click()
   await page.locator('#again').click()
-  const none = '最高記録: なし。直近の記録: なし'
-  expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点、2位 4点。直近の記録: ${score}点`, none])
+  const none = '最高記録: なし。直近3回: なし'
+  expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点、2位 4点。直近3回: 前回 ${score}点`, none])
 })
 
 test('保存が禁止されていても遊べる', async ({ page }) => {

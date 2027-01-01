@@ -81,8 +81,8 @@ test('最後まで対局でき、結果と成績が出て、もう一度遊べ�
   await expect(spoken(page, '#panel-record')).toHaveText(`やさしい ${record}`)
   const difference = Math.abs(Number(mine) - Number(theirs))
   const played = difference === 0 ? '引き分け' : `${difference}個差で${Number(mine) > Number(theirs) ? '勝ち' : '負け'}`
-  const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played}` : 'なし'}。直近の記録: ${played}`
-  const none = '最高記録: なし。直近の記録: なし'
+  const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played}` : 'なし'}。直近3回: 前回 ${played}`
+  const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual([records, none, none])
   await page.locator('#look').click()
   await expect(page.locator('#panel')).toBeHidden()

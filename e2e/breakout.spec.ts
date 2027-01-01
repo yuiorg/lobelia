@@ -59,7 +59,7 @@ test('スペースキーで発射し、ブロックを壊すと得点が入り�
 test('ボールを3回落とすとゲームオーバーになり、もう一度遊べる。前からの最高得点と今回の記録が並ぶ', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('breakout-best', '5000'))
   await reload(page)
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 5000点。直近の記録: なし'])
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 5000点。直近3回: なし'])
   // 端に寄せて、ボールを拾わないようにする
   await page.keyboard.down('ArrowLeft')
   for (const rest of ['残り 2', '残り 1', '残り 0']) {
@@ -69,7 +69,7 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
   }
   expect(await state(page)).toContain('ゲームオーバー')
   const score = /得点 (\d+)/.exec(await state(page))![1]
-  expect(await readRecords(page)).toEqual([`最高記録: 1位 5000点、2位 ${score}点。直近の記録: ${score}点`])
+  expect(await readRecords(page)).toEqual([`最高記録: 1位 5000点、2位 ${score}点。直近3回: 前回 ${score}点`])
 
   await page.keyboard.press('Space')
   await page.clock.runFor(50)

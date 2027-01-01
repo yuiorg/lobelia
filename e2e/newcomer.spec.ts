@@ -85,16 +85,16 @@ test('閉じても続きから遊べる。終わったあとは、新しく始�
 
 test('終わると、最高記録と直近の記録に載り、次に開いたときも残る', async ({ page }) => {
   const seen = new Set(await names(page))
-  expect(await readRecords(page)).toEqual(['最高記録: なし。直近の記録: なし'])
+  expect(await readRecords(page)).toEqual(['最高記録: なし。直近3回: なし'])
   await start(page)
   for (let i = 0; i < 2; i++) {
     await findNewcomer(page, seen)
     await page.clock.runFor(NEXT_MS)
   }
   await person(page, [...seen][0]).click()
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 2人。直近の記録: 2人'])
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 2人。直近3回: 前回 2人'])
   await reload(page)
-  expect(await readRecords(page)).toEqual(['最高記録: 1位 2人。直近の記録: 2人'])
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 2人。直近3回: 前回 2人'])
 })
 
 test.describe('スマホ', () => {
