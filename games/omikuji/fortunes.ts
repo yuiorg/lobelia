@@ -105,7 +105,6 @@ export const GAMES: Readonly<Record<string, string>> = {
   warehouse: '荷物運びパズル',
   reversi: 'リバーシ',
   shooting: 'シューティング',
-  'deck-building': 'デッキ構築カードゲーム',
   typing: 'タイピング',
   'flash-math': 'フラッシュ暗算',
   newcomer: '新入りさがし',

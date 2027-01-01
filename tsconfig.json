@@ -16,5 +16,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "games", "e2e", "gameList.ts", "updates.ts", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "games", "shelved", "e2e", "gameList.ts", "updates.ts", "vite.config.ts", "playwright.config.ts"]
 }

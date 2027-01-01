@@ -13,7 +13,7 @@ export default defineConfig({
   base: './',
   plugins: [gameList()],
   // e2e/ は Playwright で動かす
-  test: { include: ['{src,games}/**/*.test.ts'] },
+  test: { include: ['{src,games,shelved}/**/*.test.ts'] },
   build: {
     rolldownOptions: {
       input: { index: page('./index.html'), updates: page('./updates.html'), ...games },

@@ -1,5 +1,5 @@
 import { setUpChosen } from './chosen.ts'
-import { save } from './storage.ts'
+import { load, save } from './storage.ts'
 
 setUpChosen([...document.querySelectorAll<HTMLAnchorElement>('li a, .desk a')])
 
@@ -31,10 +31,20 @@ const isFavorite = (heart: HTMLButtonElement) => heart.getAttribute('aria-presse
 /** 並べる順番。お気に入りが先で、その中ではもとの順番。 */
 const placeOf = (heart: HTMLButtonElement) => Number(heart.dataset.order) + (isFavorite(heart) ? 0 : hearts.length)
 
+/** 一覧から外れているゲームの印。一覧に戻ったときのために、消さずに残す。 */
+function readAway(): unknown[] {
+  try {
+    const saved: unknown = JSON.parse(load('favorite-games') ?? '[]')
+    return Array.isArray(saved) ? saved.filter((game) => !hearts.some(({ dataset }) => dataset.game === game)) : []
+  } catch {
+    return []
+  }
+}
+
 for (const heart of hearts) {
   heart.addEventListener('click', () => {
     heart.setAttribute('aria-pressed', String(!isFavorite(heart)))
-    save('favorite-games', JSON.stringify(hearts.filter(isFavorite).map(({ dataset }) => dataset.game)))
+    save('favorite-games', JSON.stringify([...hearts.filter(isFavorite).map(({ dataset }) => dataset.game), ...readAway()]))
     slide(heart.parentElement!, () => {
       list.append(...hearts.toSorted((a, b) => placeOf(a) - placeOf(b)).map(({ parentElement }) => parentElement!))
       // 移すとフォーカスが外れるので、戻す。画面は動かさない

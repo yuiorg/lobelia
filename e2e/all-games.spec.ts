@@ -226,7 +226,7 @@ for (const game of games) {
 const LEVEL_WORDS: Record<string, string[]> = {
   minesweeper: ['初級', '中級', '上級'],
   reversi: ['やさしい', 'ふつう', 'つよい'],
-  ...Object.fromEntries(['deck-building', 'flash-math', 'shooting', 'typing'].map((game) => [game, ['やさしい', 'ふつう', 'むずかしい']])),
+  ...Object.fromEntries(['flash-math', 'shooting', 'typing'].map((game) => [game, ['やさしい', 'ふつう', 'むずかしい']])),
 }
 for (const [game, words] of Object.entries(LEVEL_WORDS)) {
   test(`${game}: 難しさを、選ぶ所でも記録でも言葉で見せる`, async ({ page }) => {
