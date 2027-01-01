@@ -24,9 +24,9 @@ async function findNewcomer(page: Page, seen: Set<string>) {
 
 test.beforeEach(({ page }) => openGame(page, 'newcomer'))
 
-test('3人を覚えて始め、初めて見る子を押すと1点になり、次の新入りが来る', async ({ page }) => {
+test('ひとりを覚えて始め、初めて見る子を押すと1点になり、次の新入りが来る', async ({ page }) => {
   const seen = new Set(await names(page))
-  expect(seen.size).toBe(3)
+  expect(seen.size).toBe(1)
   await start(page)
   await expect(page.locator('#start')).toBeHidden()
   for (let score = 1; score <= 20; score++) {
@@ -35,7 +35,7 @@ test('3人を覚えて始め、初めて見る子を押すと1点になり、次
     await expect(spoken(page, '#score')).toHaveText(`見つけた数 ${score}`)
     await page.clock.runFor(NEXT_MS)
     // 20人を超えたら、何人かは休む
-    await expect(page.locator('#crowd button')).toHaveCount(Math.min(score + 4, 20))
+    await expect(page.locator('#crowd button')).toHaveCount(Math.min(score + 2, 20))
   }
 })
 
@@ -49,8 +49,8 @@ test('前からいた子を押すと終わり、どの子が新入りだった�
   await page.locator('#crowd .new').click({ force: true })
   await expect(spoken(page, '#score')).toHaveText('見つけた数 0')
   await start(page)
-  await expect(page.locator('#crowd button')).toHaveCount(3)
-  await expect(spoken(page, '#message')).toHaveText('この3人を覚えたら、始めてください')
+  await expect(page.locator('#crowd button')).toHaveCount(1)
+  await expect(spoken(page, '#message')).toHaveText('この子を覚えたら、始めてください')
 })
 
 test('幕が動いている間は選べない', async ({ page }) => {
@@ -60,7 +60,7 @@ test('幕が動いている間は選べない', async ({ page }) => {
   await expect(spoken(page, '#message')).toHaveText('初めて見る子を選んでください')
   await expect(page.locator('#crowd button[aria-disabled="false"]')).toHaveCount(0)
   await page.clock.runFor(CURTAIN_MS)
-  await expect(page.locator('#crowd button[aria-disabled="false"]')).toHaveCount(4)
+  await expect(page.locator('#crowd button[aria-disabled="false"]')).toHaveCount(2)
 })
 
 test('閉じても続きから遊べる。終わったあとは、新しく始まる', async ({ page }) => {
@@ -77,10 +77,10 @@ test('閉じても続きから遊べる。終わったあとは、新しく始�
   await reload(page)
   await page.clock.runFor(NEXT_MS)
   await expect(spoken(page, '#score')).toHaveText('見つけた数 2')
-  await expect(page.locator('#crowd button')).toHaveCount(6)
+  await expect(page.locator('#crowd button')).toHaveCount(4)
   await person(page, [...seen][0]).click()
   await reload(page)
-  await expect(page.locator('#crowd button')).toHaveCount(3)
+  await expect(page.locator('#crowd button')).toHaveCount(1)
 })
 
 test('終わると、最高記録と直近の記録に載り、次に開いたときも残る', async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe('スマホ', () => {
     const stage = await page.locator('#stage').boundingBox()
     await page.locator('#start').tap()
     await page.clock.runFor(CURTAIN_MS)
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < 19; i++) {
       const name = (await names(page)).find((name) => !seen.has(name))!
       await person(page, name).tap()
       seen.add(name)

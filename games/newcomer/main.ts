@@ -51,7 +51,8 @@ const sound = (name: Sound, score?: number) => soundOn && playSound(name, score)
 
 // ---- ゲーム ----
 
-const GAME_KEY = 'newcomer-game'
+// 3人から始めていたころの続きは、数え方が違うので読まない
+const GAME_KEY = 'newcomer-game-from-one'
 let game: Game = parseGame(load(GAME_KEY)) ?? createGame(Math.random)
 /** 幕が閉じてから開ききるまで。その間は選べない。 */
 let changing = false
@@ -115,7 +116,7 @@ const isFinished = () => game.phase === 'over' || game.phase === 'cleared'
 
 // ---- 画面 ----
 
-const columnsFor = (count: number) => (count <= 4 ? 2 : count <= 9 ? 3 : 4)
+const columnsFor = (count: number) => (count === 1 ? 1 : count <= 4 ? 2 : count <= 9 ? 3 : 4)
 
 function createPerson(index: number): HTMLButtonElement {
   const button = document.createElement('button')
@@ -130,7 +131,7 @@ let order = ''
 function render() {
   const { phase, seen, shown, wrong } = game
   // 並びが同じ間は作り直さず、キーボードで選んでいる場所を残す
-  const key = JSON.stringify([shown, seen.slice(0, 3)])
+  const key = JSON.stringify([shown, seen[0]])
   if (key !== order) {
     order = key
     crowd.replaceChildren(...shown.map(createPerson))
@@ -153,7 +154,7 @@ function render() {
   const score = scoreOf(game)
   showSign(scoreText, `${icon('star')}${score}`, `見つけた数 ${score}`)
   const [picture, text] = {
-    ready: [`${icon('eye')}${seen.length}`, 'この3人を覚えたら、始めてください'],
+    ready: [`${icon('eye')}${seen.length}`, 'この子を覚えたら、始めてください'],
     choosing: [`${icon('tap')}？`, '初めて見る子を選んでください'],
     found: [icon('check'), '当たり！'],
     over: [icon('dizzy'), '前からいた子でした'],

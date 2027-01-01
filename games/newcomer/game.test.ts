@@ -14,7 +14,7 @@ function playTo(score: number, random = seededRandom()): Game {
 }
 
 describe('新入りさがし', () => {
-  it('最初に3人が並び、始めると新入りが1人増える', () => {
+  it('最初はひとりで、始めると新入りが1人増える', () => {
     const random = seededRandom()
     const ready = createGame(random)
     expect(ready.shown).toHaveLength(START)

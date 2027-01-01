@@ -67,7 +67,7 @@ p {
   padding: 6px;
 }
 
-/* 最初の3人は、3人めを下の段の中央に置く */
+/* 3人のときは、3人めを下の段の中央に置く */
 #crowd button:nth-child(3):last-child {
   grid-column: span 2;
 }

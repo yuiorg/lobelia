@@ -2,14 +2,14 @@ import { BODIES, COLORS, EYES, HATS, newFace } from './faces.ts'
 import type { Face } from './faces.ts'
 
 /** 最初に並んでいる人数。 */
-export const START = 3
+export const START = 1
 /** 一度に並ぶ人数の上限。これを超えると、何人かが見えないところで休む。 */
 export const MAX_SHOWN = 20
 /** これだけ見つけたら、全員そろって終わり。 */
 export const GOAL = 100
 
 /**
- * ready: 最初の顔ぶれを覚えている、choosing: 新入りを探している、
+ * ready: 最初のひとりを覚えている、choosing: 新入りを探している、
  * found: 当てたところ、over: まちがえて終わった、cleared: 全員見つけた
  */
 export type Phase = 'ready' | 'choosing' | 'found' | 'over' | 'cleared'
