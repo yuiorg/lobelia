@@ -114,20 +114,38 @@ test('別のタブへ移ると止まり、クリックで再開する', async ({
 test.describe('スマホ', () => {
   test.use(PHONE)
 
-  test('指をすべらせるとバーだけが動き、タップで発射する', async ({ page }) => {
+  test('案内の上で指を左右に動かすと、バーが動いてボールも出る', async ({ page }) => {
     const finger = await createFinger(page)
-    const center = await centerOf(page, '#game')
-    await finger.swipe(center, -60, 0)
-    await page.clock.runFor(50)
-    expect(await paddleX(page)).toBeLessThan(START_X - 50)
-    expect(await ballY(page), 'すべらせただけでは発射しない').toBe(READY_Y)
-
     const prompt = page.locator('#prompt')
-    await expect(prompt).toHaveText('ここをタップして発射')
-    await finger.down(await centerOf(page, '#prompt'))
+    await expect(prompt).toHaveText('指で左右に動かす')
+    await finger.swipe(await centerOf(page, '#prompt'), -60, 0)
+    await page.clock.runFor(100)
+    expect(await paddleX(page)).toBeLessThan(START_X - 50)
+    expect(await ballY(page)).toBeLessThan(READY_Y)
+    await expect(prompt, '動いている間は、案内を消す').toBeHidden()
+  })
+
+  test('ボールを落としたあとは、置いたままの指では発射せず、置き直して動かすと発射する', async ({ page }) => {
+    const finger = await createFinger(page)
+    const { x, y } = await centerOf(page, '#prompt')
+    await finger.down({ x, y })
+    await finger.move({ x: x - 170, y })
+    await expect.poll(async () => (await page.clock.runFor(500), state(page)), { intervals: [0] }).toContain('発射待ち')
+    await finger.move({ x: x + 60, y })
+    await page.clock.runFor(100)
+    expect(await state(page)).toContain('発射待ち')
+    await finger.up()
+
+    await finger.swipe({ x, y }, 60, 0)
+    await page.clock.runFor(100)
+    expect(await state(page)).toContain('プレイ中')
+  })
+
+  test('タップでも発射する', async ({ page }) => {
+    const finger = await createFinger(page)
+    await finger.down(await centerOf(page, '#game'))
     await finger.up()
     await page.clock.runFor(100)
     expect(await ballY(page)).toBeLessThan(READY_Y)
-    await expect(prompt, '動いている間は、案内を消す').toBeHidden()
   })
 })

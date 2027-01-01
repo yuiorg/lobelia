@@ -60,6 +60,31 @@ canvas {
   animation: invite 1.4s ease-in-out infinite;
 }
 
+/* 指で動かす案内は、左右に動いてみせる */
+#prompt.slide::before {
+  margin-right: 14px;
+  content: '‹';
+}
+
+#prompt.slide::after {
+  margin-left: 14px;
+  content: '›';
+}
+
+#prompt.slide.shown {
+  animation: slide 2s ease-in-out infinite;
+}
+
+@keyframes slide {
+  25% {
+    transform: translateX(calc(-50% - 28px));
+  }
+
+  75% {
+    transform: translateX(calc(-50% + 28px));
+  }
+}
+
 @keyframes invite {
   50% {
     transform: translateX(-50%) scale(1.05);
@@ -67,7 +92,8 @@ canvas {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #prompt.shown {
+  #prompt.shown,
+  #prompt.slide.shown {
     animation: none;
   }
 }

@@ -205,6 +205,9 @@ for (const target of [canvas, prompt]) {
 /** 指がこの距離（画面の px）より動いたら、タップではなくバーの操作とみなす。 */
 const TAP_DISTANCE = 10
 
+/** 発射待ちで、指がこの距離（画面の px）だけ左右に動いたら発射する。 */
+const LAUNCH_DISTANCE = 24
+
 /** 操作に使っている指。2本目以降の指は無視する。 */
 let finger: { id: number; startX: number; startY: number; x: number; tap: boolean; phase: Phase } | null = null
 
@@ -221,6 +224,11 @@ main.addEventListener('pointermove', (event) => {
   if (Math.hypot(x - finger.startX, y - finger.startY) > TAP_DISTANCE) finger.tap = false
   game = placePaddle(game, dragPaddle(game.paddle, ((x - finger.x) / canvas.clientWidth) * FIELD.width))
   finger.x = x
+  // ボールを落としたときに置いたままだった指では発射せず、置き直すのを待つ
+  if (game.phase === 'ready' && finger.phase === 'ready' && Math.abs(x - finger.startX) > LAUNCH_DISTANCE) {
+    pressButton()
+    finger.phase = game.phase
+  }
 })
 main.addEventListener('pointerup', (event) => {
   if (finger?.id !== event.pointerId) return
@@ -254,7 +262,8 @@ function rowColor(row: number): string {
 function promptText(): string {
   const button = usesTouch ? 'ここをタップして' : 'クリックかスペースキーで'
   if (paused) return `${button}再開`
-  if (game.phase === 'ready') return `${button}発射`
+  // 指では、バーを動かすとそのまま発射する
+  if (game.phase === 'ready') return usesTouch ? '指で左右に動かす' : `${button}発射`
   if (game.phase === 'cleared') return `${button}次の面へ`
   return game.phase === 'playing' ? '' : `${button}もう一度`
 }
@@ -538,6 +547,7 @@ function frame(now: number) {
   // 消えるときは、薄くなる間も同じ文を残す
   if (text && prompt.textContent !== text) prompt.textContent = text
   prompt.classList.toggle('shown', text !== '')
+  if (text) prompt.classList.toggle('slide', usesTouch && game.phase === 'ready')
   requestAnimationFrame(frame)
 }
 
