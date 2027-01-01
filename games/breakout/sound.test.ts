@@ -24,7 +24,7 @@ const others = (['launch', 'bounce', 'wall', 'shrink', 'lost', 'over', 'cleared'
   type,
   notesFor({ type }),
 ])
-const defeat = ['defeat', notesFor({ type: 'defeat', enemy: createEnemy(), combo: 1 })]
+const defeat = ['defeat', notesFor({ type: 'defeat', enemy: createEnemy() })]
 const caught = ['catch', notesFor({ type: 'catch', kind: 'wide' })]
 const combos = [2, 5, 11].map((combo) => [`combo ${combo}`, notesFor({ type: 'combo', combo })])
 checkSounds(Object.fromEntries([...breaks, ...others, defeat, caught, ...combos]))

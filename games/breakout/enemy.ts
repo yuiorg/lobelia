@@ -1,6 +1,6 @@
 import { FIELD } from './paddle.ts'
 
-export const ENEMY = { width: 48, height: 32, speed: 70, score: 200 } as const
+export const ENEMY = { width: 48, height: 32, speed: 70 } as const
 
 /** 敵が落とす弾。バーに当たると、しばらくバーが縮む。 */
 export const SHOT = { width: 10, height: 18, speed: 200 } as const

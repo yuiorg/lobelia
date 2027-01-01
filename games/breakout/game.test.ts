@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../src/random.ts'
 import { ballOnPaddle } from './ball.ts'
 import { BLOCK, createBlocks } from './blocks.ts'
-import { comboBonus } from './combo.ts'
 import { ENEMY, ENEMY_WAIT, SHOT, createEnemy } from './enemy.ts'
 import {
   BONUS_PER_LIFE,
@@ -232,10 +231,10 @@ describe('敵', () => {
     expect(game.enemy).toBeNull()
   })
 
-  it('ボールを当てると倒せて、得点が入り、ボールは跳ね返る', () => {
+  it('ボールを当てると倒せて、ボールは跳ね返る。得点とコンボは増えない', () => {
     const ball = { x: enemy.x + 24, y: enemy.y + ENEMY.height + 15, vx: 0, vy: -SPEED, combo: 1 }
     const game = advance(playing({ enemy, balls: [ball] }), 0, 0.05)
-    expect(game).toMatchObject({ enemy: null, score: ENEMY.score + comboBonus(2), balls: [{ combo: 2 }] })
+    expect(game).toMatchObject({ enemy: null, score: 0, balls: [{ combo: 1 }] })
     expect(game.balls[0].vy).toBe(SPEED)
   })
 

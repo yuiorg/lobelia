@@ -3,7 +3,7 @@ import type { Ball } from './ball.ts'
 import { createBlocks } from './blocks.ts'
 import type { Block } from './blocks.ts'
 import { comboBonus } from './combo.ts'
-import { ENEMY, ENEMY_WAIT, SHOT, createEnemy, moveEnemy } from './enemy.ts'
+import { ENEMY_WAIT, SHOT, createEnemy, moveEnemy } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
 import type { GameEvent } from './events.ts'
 import { dropItems, drawKind, itemFrom } from './item.ts'
@@ -35,7 +35,7 @@ const SLOW_RATE = 0.65
 /** 一度に動くボールの数の上限。 */
 export const MAX_BALLS = 5
 
-/** combo は、バーに戻るまでに続けて壊したブロックと敵の数。ボールごとに数える。 */
+/** combo は、バーに戻るまでに続けて壊したブロックの数。ボールごとに数える。 */
 export type GameBall = Ball & { combo: number }
 
 /** ready: 発射待ち、playing: ボールが動いている、cleared: 面を消し終えた、completed: 最後の面まで消した、over: 残り数がなくなった */
@@ -161,12 +161,8 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
       events.push({ type: 'break', block, combo })
       if (combo >= 2) events.push({ type: 'combo', combo })
     }
-    if (enemy && !moved.enemy) {
-      combo++
-      score += ENEMY.score + comboBonus(combo)
-      events.push({ type: 'defeat', enemy, combo })
-      if (combo >= 2) events.push({ type: 'combo', combo })
-    }
+    // 敵は得点にもコンボにも数えない。得点は、面ごとに数の決まったブロックだけで競う
+    if (enemy && !moved.enemy) events.push({ type: 'defeat', enemy })
     if (moved.hitWall) events.push({ type: 'wall' })
     if (moved.hitPaddle) {
       combo = 0

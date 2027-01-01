@@ -95,11 +95,6 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const comboView = createComboView(FONT, () => reducedMotion.matches)
 
 function popupFor(event: GameEvent): Popup | null {
-  if (event.type === 'defeat') {
-    const bonus = comboBonus(event.combo)
-    const { x, y } = event.enemy
-    return { text: `+${ENEMY.score + bonus}`, x: x + ENEMY.width / 2, y, life: 1 }
-  }
   if (event.type !== 'break' || event.combo < 2) return null
   const { x, y } = event.block
   return { text: `+${comboBonus(event.combo)}`, x: x + BLOCK.width / 2, y, life: 1 }
@@ -115,8 +110,6 @@ function update(next: Game) {
     }
     if (event.type === 'break') {
       comboView.hit(event.combo, event.block.x + BLOCK.width / 2, event.block.y + BLOCK.height / 2)
-    } else if (event.type === 'defeat') {
-      comboView.hit(event.combo, event.enemy.x + ENEMY.width / 2, event.enemy.y + ENEMY.height / 2)
     }
     if (reducedMotion.matches) continue
     if (event.type === 'break') pieces.push(...breakBlock(event.block, Math.random))

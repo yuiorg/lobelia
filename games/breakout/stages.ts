@@ -2,7 +2,7 @@ import type { Wall } from './wall.ts'
 
 /**
  * speed は1秒に進む距離。rows は上の段から順に、# がブロック、? がアイテムの出るブロック、. がすき間。
- * walls は動く壁の始めの位置。enemies は出てくる敵の数で、何度も倒して得点を増やし続けられないように限りがある。
+ * walls は動く壁の始めの位置。enemies は出てくる敵の数。
  */
 export type Stage = { speed: number; rows: readonly string[]; walls?: readonly Wall[]; enemies?: number }
 
