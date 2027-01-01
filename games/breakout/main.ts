@@ -19,6 +19,9 @@ import { STAGES } from './stages.ts'
 import { WALL } from './wall.ts'
 import type { Wall } from './wall.ts'
 import { load, save } from '../../src/storage.ts'
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { drawBadge, drawIcon } from '../../src/icons.ts'
@@ -66,6 +69,18 @@ const BEST_KEY = 'breakout-best'
 
 let soundOn = load(SOUND_KEY) !== 'off'
 let best = createBest(load(BEST_KEY))
+
+const recordsElement = document.querySelector<HTMLElement>('#records')!
+/** 始める前と終わったあとだけ、記録を画面に重ねる。rank は、終わった回が最高記録の何番目か。 */
+function updateRecords(rank?: number) {
+  const finished = game.phase === 'over' || game.phase === 'completed'
+  const fresh = game.phase === 'ready' && game.stage === 0 && game.score === 0 && game.lives === createGame().lives
+  recordsElement.hidden = !finished && !fresh
+  recordsElement.dataset.phase = finished ? 'finished' : 'ready'
+  if (!recordsElement.hidden) showRecords(recordsElement, loadRecords(recordBook()), { speak: (score) => `${score}点`, rank })
+}
+/** 遊んでいる間に最高得点を書き換えるので、始めたときの最高得点を渡す。 */
+const recordBook = (): RecordBook => ({ key: 'breakout-records', oldBest: best.before })
 
 showSound(soundButton, soundOn)
 
@@ -124,7 +139,11 @@ function update(next: Game) {
     // 途中で閉じても残るように、終わるのを待たずに保存する
     if (best.best > previousBest) save(BEST_KEY, String(best.best))
   }
+  const changed = next.phase !== game.phase
   game = next
+  if (!changed) return
+  const finished = game.phase === 'over' || game.phase === 'completed'
+  updateRecords(finished ? recordPlay(recordBook(), { score: game.score, joker: false }).rank : undefined)
 }
 
 function pauseIfPlaying() {
@@ -430,12 +449,12 @@ function draw() {
     drawSign('trophy', '#c98a06')
     drawPrompt('retry', 420)
     // 残ったボールの分のボーナス
-    drawIcon(context, 'star', FIELD.width / 2 + 16, 491, '#e0a313', 0.85)
-    drawText(`+${BONUS_PER_LIFE * game.lives}`, FIELD.width / 2 + 32, 498, '600 20px', TEXT, 'left')
-    drawText(`×${game.lives}`, FIELD.width / 2 - 14, 498, '600 20px', TEXT, 'right')
+    drawIcon(context, 'star', FIELD.width / 2 + 16, 191, '#e0a313', 0.85)
+    drawText(`+${BONUS_PER_LIFE * game.lives}`, FIELD.width / 2 + 32, 198, '600 20px', TEXT, 'left')
+    drawText(`×${game.lives}`, FIELD.width / 2 - 14, 198, '600 20px', TEXT, 'right')
     context.beginPath()
     context.fillStyle = BALL_COLOR
-    context.arc(FIELD.width / 2 - 58, 491, 7, 0, Math.PI * 2)
+    context.arc(FIELD.width / 2 - 58, 191, 7, 0, Math.PI * 2)
     context.fill()
   } else if (game.phase === 'over') {
     drawIcon(context, 'dizzy', FIELD.width / 2, 330, BALL_COLOR, 4)
@@ -444,7 +463,6 @@ function draw() {
   if ((game.phase === 'completed' || game.phase === 'over') && isNewBest(best)) {
     // 王冠をかぶせて、最高得点を更新したことを知らせる
     drawIcon(context, 'crown', FIELD.width / 2, 270, '#e0a313', 2.2)
-    drawText(String(best.best), FIELD.width / 2, 550, '700 28px', '#a36d00', 'center')
   }
 }
 
@@ -501,4 +519,5 @@ function frame(now: number) {
 
 new ResizeObserver(resize).observe(canvas)
 resize()
+updateRecords()
 requestAnimationFrame(frame)

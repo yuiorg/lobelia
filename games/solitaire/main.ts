@@ -1,4 +1,7 @@
 import { parseBest } from '../../src/best.ts'
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import type { Direction } from '../../src/swipe.ts'
@@ -37,6 +40,7 @@ const panel = element('panel')
 const panelTitle = element('panel-title')
 const panelResult = element('panel-result')
 const panelBest = element('panel-best')
+const panelRecords = element('panel-records')
 const continueButton = element<HTMLButtonElement>('continue')
 const againButton = element<HTMLButtonElement>('again')
 
@@ -223,8 +227,17 @@ function loadBest() {
   bests[drawCount] = times.length > 0 ? Math.min(...times) : 0
 }
 
+/** 今クリアした回が、最高記録の何番目か。 */
+let rank: number | undefined
+const recordBook = (): RecordBook => ({
+  key: `solitaire-records-${game.drawCount}`,
+  lowerIsBetter: true,
+  oldBest: bests[game.drawCount] || null,
+})
+
 function recordBest() {
   loadBest()
+  rank = recordPlay(recordBook(), { score: elapsed, joker: false }).rank
   const { drawCount } = game
   if (bests[drawCount] > 0 && bests[drawCount] <= elapsed) return
   bests[drawCount] = elapsed
@@ -243,6 +256,7 @@ function renderPanel() {
   if (cleared) showSign(panelResult, `${icon('clock')}${clockTime(elapsed)} ${icon('tap')}${length}`, `時間 ${formatTime(elapsed)}、${length}手`)
   else showSign(panelResult, '', '今のゲームには戻れなくなります。')
   panelBest.hidden = !cleared || elapsed !== best
+  showRecords(panelRecords, loadRecords(recordBook()), { speak: formatTime, format: clockTime, rank })
   continueButton.hidden = cleared
 }
 
@@ -324,6 +338,7 @@ function start(next: Game, time: number, motion: Motion) {
   elapsed = time
   resumedAt = null
   game = next
+  rank = undefined
   loadBest()
   update(next, motion)
 }

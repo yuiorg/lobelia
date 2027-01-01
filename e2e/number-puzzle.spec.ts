@@ -241,7 +241,23 @@ test('最高得点に届かずに終わったら、最高得点とは知らせ�
   await pressAll(page, simulate(isStuck, 4, clumsy).keys)
   await expect(page.getByRole('dialog')).toContainText('もう動かせません')
   await expect(page.getByText('最高得点！')).toBeHidden()
+  await expect(spoken(page, '#panel-records')).toHaveText(/^最高記録: 1位 99999点、2位 (\d+)点。直近の記録: \1点$/)
   await expect(spoken(page, '#best')).toHaveText('最高 99999')
+})
+
+test('途中でやり直した回も記録する。前からの最高得点は、開き直したあとに超えても残る', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('number-puzzle-best-4', '4'))
+  await page.locator('#restart').click()
+  await pressAll(page, simulate(isStuck, 4, clumsy).keys.slice(0, 30))
+  const score = (await spoken(page, '#score').textContent())!.slice(3)
+  expect(Number(score)).toBeGreaterThan(4)
+  await reload(page)
+  await page.locator('#restart').click()
+  await page.locator('#again').click()
+  await page.keyboard.press('ArrowLeft')
+  await pressAll(page, simulate(isStuck, 4, clumsy).keys.slice(0, 10))
+  await page.locator('#restart').click()
+  await expect(spoken(page, '#panel-records')).toHaveText(`最高記録: 1位 ${score}点、2位 4点。直近の記録: ${score}点`)
 })
 
 test('保存が禁止されていても遊べる', async ({ page }) => {

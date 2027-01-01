@@ -1,3 +1,6 @@
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { chooseMove } from './ai.ts'
@@ -30,6 +33,8 @@ const panel = element('panel')
 const panelTitle = element('panel-title')
 const panelScore = element('panel-score')
 const panelRecord = element('panel-record')
+const panelRecords = element('panel-records')
+const levelRecords = element('level-records')
 const againButton = element<HTMLButtonElement>('again')
 const chooser = element('chooser')
 
@@ -145,6 +150,14 @@ function showRecord(target: HTMLElement, level: Level) {
   showSign(target, levelIcon(LEVELS.indexOf(level)) + marks, `${LEVEL_NAMES[level]} ${text}`.trim())
 }
 
+/** 石の差を記録にする。勝った対局だけが最高記録に載る。 */
+const recordBook = (level: Level): RecordBook => ({ key: `reversi-records-${level}` })
+const differenceView = {
+  speak: (difference: number) =>
+    difference === 0 ? '引き分け' : `${Math.abs(difference)}個差で${difference > 0 ? '勝ち' : '負け'}`,
+  format: (difference: number) => (difference === 0 ? '△ 0' : difference > 0 ? `○ +${difference}` : `× −${-difference}`),
+}
+
 /** 今の番の人と、その人がすること。前の人がパスしたら、先にそれを見せる。 */
 function pictureOfTurn({ color, game: { turn, passed, board } }: Match): string {
   if (!turn) return resultOf(color, board).picture
@@ -246,6 +259,8 @@ function finish(byPlayer: boolean) {
   const [mine, theirs] = [count(game.board, color), count(game.board, -color as Color)]
   showSign(panelScore, `${stone(color)}${mine} − ${theirs}${stone(-color as Color)}`, `${mine}対${theirs}`)
   showRecord(panelRecord, level)
+  const { records: played, rank } = recordPlay(recordBook(level), { score: mine - theirs, joker: false })
+  showRecords(panelRecords, played, { ...differenceView, rank })
   panelTimer = window.setTimeout(() => {
     panel.hidden = false
     if (chooser.hidden) againButton.focus({ preventScroll: true })
@@ -260,9 +275,14 @@ function jump(game: Game) {
 
 const option = (value: string) => chooser.querySelector<HTMLInputElement>(`input[value="${value}"]`)!
 
+const chosenLevel = () => LEVELS.find((level) => option(level).checked)!
+const showLevelRecords = () => showRecords(levelRecords, loadRecords(recordBook(chosenLevel())), differenceView)
+element('levels').addEventListener('change', showLevelRecords)
+
 function showChooser() {
   for (const level of LEVELS) option(level).parentElement!.querySelector('small')!.textContent = markRecord(recordOf(level))
   option(match.level).checked = true
+  showLevelRecords()
   option(match.color === BLACK ? 'black' : 'white').checked = true
   chooser.hidden = false
   render()
@@ -277,7 +297,7 @@ function closeChooser() {
 }
 
 function start() {
-  match.level = LEVELS.find((level) => option(level).checked)!
+  match.level = chosenLevel()
   match.color = option('black').checked ? BLACK : WHITE
   closeChooser()
   jump(createGame())

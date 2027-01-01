@@ -16,15 +16,19 @@ const message = (page: Page) => spoken(page, '#message')
 test.beforeEach(({ page }) => openGame(page, 'minesweeper'))
 
 test('地雷のないマスをすべて開くとクリアになり、最短時間が残る', async ({ page }) => {
+  // 前からの最短時間には端数がある
+  await page.evaluate(() => localStorage.setItem('minesweeper-best-beginner', '9123.4'))
+  await reload(page)
   await cell(page, FIRST).click()
   await expect(cell(page, FIRST)).toHaveClass('open')
   await page.clock.runFor(5000)
-  await expect(spoken(page, '#time')).toHaveText('時間: 5秒')
+  await expect(spoken(page, '#time')).toHaveText('時間: 5秒（最短 9.1秒）')
 
   for (const [index, { mine }] of cells.entries()) if (!mine) await cell(page, index).click()
-  await expect(message(page)).toHaveText('クリアしました！')
+  await expect(message(page)).toHaveText('最短記録でクリア！')
   await expect(spoken(page, '#time')).toHaveText('時間: 5.0秒（最短 5.0秒）')
   await expect(page.locator('#board .flag')).toHaveCount(size.mines)
+  await expect(spoken(page, '#records')).toHaveText('最高記録: 1位 5.0秒、2位 9.1秒。直近の記録: 5.0秒')
 
   await reload(page)
   await expect(spoken(page, '#time')).toHaveText('時間: 0秒（最短 5.0秒）')

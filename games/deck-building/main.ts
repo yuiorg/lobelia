@@ -1,3 +1,6 @@
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { enemyArt } from './art.ts'
@@ -9,7 +12,7 @@ import { FIGHTS, FIGHTS_PER_PLACE, LEVELS, enemyOf } from './enemies.ts'
 import type { Level } from './enemies.ts'
 import { MAX_HP, REST_HEAL, choose, discard, endTurn, isBoss, placeOf, play, rest, startGame, toSeed, upgrade } from './game.ts'
 import type { Game, Step } from './game.ts'
-import { describeRecord, formatGame, formatRecord, parseGame, parseRecord } from './saved.ts'
+import { describeRecord, formatGame, formatRecord, parseGame, parseRecord, reachedOf, toScore } from './saved.ts'
 import { playSound, soundOf } from './sound.ts'
 import type { Sound } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
@@ -37,6 +40,7 @@ const battleElement = element('battle')
 const choice = element('choice')
 const choiceTitle = element('choice-title')
 const choiceText = element('choice-text')
+const choiceRecords = element('choice-records')
 const choiceCards = element('choice-cards')
 const choiceActions = element('choice-actions')
 const chooser = element('chooser')
@@ -337,10 +341,28 @@ function release() {
   battleElement.classList.remove('busy')
 }
 
+/** 終わった冒険が、最高記録の何番目か。 */
+let rank: number | undefined
+const recordBook = (level: Level): RecordBook => ({
+  key: `deck-building-records-${level}`,
+  oldBest: toScore(recordOf(level).best, 0),
+})
+const reachedView = {
+  speak: (score: number) => {
+    const { wins, hp } = reachedOf(score)
+    return wins < FIGHTS ? `${wins}勝` : `クリア${hp > 0 ? `、残り体力${hp}` : ''}`
+  },
+  format: (score: number) => {
+    const { wins, hp } = reachedOf(score)
+    return wins < FIGHTS ? `${wins}/${FIGHTS}` : `<span class="reached">${icon('trophy')}${hp > 0 ? `${icon('heart')}${hp}` : ''}</span>`
+  },
+}
+
 function keepRecord() {
   const { level, phase, fight } = game
   const record = recordOf(level)
   const wins = phase === 'won' ? FIGHTS : fight
+  rank = recordPlay(recordBook(level), { score: toScore(wins, game.hp), joker: false }).rank
   const next = formatRecord({ clears: record.clears + (phase === 'won' ? 1 : 0), best: Math.max(record.best, wins) })
   records.set(level, next)
   save(recordKey(level), next)
@@ -370,6 +392,7 @@ type Action = { picture: string; label: string; sub?: boolean; run: () => void }
 function showChoice(title: Line, text: Line, cards: readonly HTMLButtonElement[], actions: readonly Action[]) {
   showSign(choiceTitle, title.picture, title.text)
   showSign(choiceText, text.picture, text.text)
+  choiceRecords.hidden = true
   choiceCards.replaceChildren(...cards)
   choiceCards.classList.toggle('few', cards.length <= 3)
   const buttons = actions.map(({ picture, label, sub, run }) => {
@@ -502,6 +525,8 @@ function showResult() {
     { picture: icon('level2'), label: '難しさを変える', sub: true, run: showChooser },
     { picture: icon('cards'), label: 'デッキを見る', sub: true, run: () => showCards({ picture: icon('cards'), text: '最後のデッキ' }, game.deck, showResult) },
   ])
+  showRecords(choiceRecords, loadRecords(recordBook(level)), { ...reachedView, rank })
+  choiceRecords.hidden = false
 }
 
 function showCards({ picture, text }: Line, cards: readonly Card[], back: () => void) {
@@ -528,10 +553,17 @@ endButton.addEventListener('click', pass)
 
 const option = (level: Level) => chooser.querySelector<HTMLInputElement>(`input[value="${level}"]`)!
 
+const showLevelRecords = () => {
+  const level = LEVELS.find((level) => option(level).checked)!
+  showRecords(element('level-records'), loadRecords(recordBook(level)), reachedView)
+}
+chooser.addEventListener('change', showLevelRecords)
+
 function showChooser() {
   if (busy) return
   for (const level of LEVELS) showSign(option(level).parentElement!.querySelector('small')!, pictureOfRecord(level), describeRecord(recordOf(level)))
   option(game.level).checked = true
+  showLevelRecords()
   chooser.hidden = false
   battleElement.inert = choice.inert = true
   option(game.level).focus({ preventScroll: true })

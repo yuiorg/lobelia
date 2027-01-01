@@ -1,4 +1,6 @@
 import { parseBest } from '../../src/best.ts'
+import { recordPlay } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
@@ -29,6 +31,7 @@ const panel = element('panel')
 const panelTitle = element('panel-title')
 const panelResult = element('panel-result')
 const panelBest = element('panel-best')
+const panelRecords = element('panel-records')
 const nextButton = element<HTMLButtonElement>('next')
 const againButton = element<HTMLButtonElement>('again')
 const chooser = element('chooser')
@@ -222,6 +225,9 @@ function finish() {
   const { fewest } = LEVELS[current]
   const count = game.moves.length
   const best = loadBest(current)
+  const book = { key: `warehouse-records-${LEVELS[current].id}`, lowerIsBetter: true, oldBest: best || null }
+  const { records, rank } = recordPlay(book, { score: count, joker: false })
+  showRecords(panelRecords, records, { speak: (moves) => `${moves}手`, rank })
   const improved = best === 0 || count < best
   if (improved) {
     bests[current] = count

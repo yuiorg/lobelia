@@ -163,6 +163,43 @@ header nav #sound[aria-pressed='false'] {
   font-weight: 400;
 }
 
+/* 盤面や結果と一緒に出すときの、小さい形 */
+.records.compact {
+  width: min(100%, 360px);
+  font-size: 0.875rem;
+}
+
+.records.compact > .sign {
+  font-size: inherit;
+}
+
+.compact .record-list {
+  gap: 0;
+  padding: 6px;
+}
+
+/* 横向きのスマホでは、1つの記録を1行に並べて低くする */
+@media (orientation: landscape) and (max-height: 500px) {
+  .records.compact > .sign {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .compact .record-list {
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+    column-gap: 6px;
+    align-items: center;
+    padding: 2px 6px;
+  }
+
+  .compact .record {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+  }
+}
+
 /* 今終わった回 */
 .record.now {
   color: #fff;

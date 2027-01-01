@@ -1,4 +1,7 @@
 import { parseBest } from '../../src/best.ts'
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
@@ -99,6 +102,12 @@ const bestOf = (level: Level, method: Method) => {
   return Math.max(parseBest(load(key)), bests.get(key) ?? 0)
 }
 
+const recordBook = (level: Level, method: Method): RecordBook => ({
+  key: `typing-records-${method === 'flick' ? 'flick-' : ''}${level}`,
+  oldBest: bestOf(level, method),
+})
+const speakScore = (score: number) => `${score}点`
+
 // ---- ゲーム ----
 
 let level: Level = LEVELS.find((level) => level === load(LEVEL_KEY)) ?? 'easy'
@@ -188,6 +197,8 @@ function finish() {
   const key = bestKey(level, game.method)
   const best = bestOf(level, game.method)
   const isBest = game.score > best
+  const { records, rank } = recordPlay(recordBook(level, game.method), { score: game.score, joker: false })
+  showRecords(element('result-records'), records, { speak: speakScore, rank })
   if (isBest) {
     bests.set(key, game.score)
     save(key, String(game.score))
@@ -408,7 +419,12 @@ function showBests() {
     showSign(option(level).parentElement!.querySelector('.best')!, `${icon('crown')}${best}`, best > 0 ? `最高 ${best}点` : '')
   }
 }
+const showLevelRecords = () => {
+  const level = LEVELS.find((level) => option(level).checked)!
+  showRecords(element('level-records'), loadRecords(recordBook(level, chosenMethod())), { speak: speakScore })
+}
 element('methods').addEventListener('change', showBests)
+chooser.addEventListener('change', showLevelRecords)
 
 function showChooser() {
   if (!chooser.hidden) return
@@ -416,6 +432,7 @@ function showChooser() {
   option(level).checked = true
   option(game.method).checked = true
   showBests()
+  showLevelRecords()
   // 途中のゲームがあるときだけ、戻れるようにする
   closeButton.hidden = !playing
   chooser.hidden = false

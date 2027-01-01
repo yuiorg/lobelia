@@ -26,7 +26,10 @@
         </fieldset>
         <button id="pause" type="button" disabled></button>
       </div>
-      <canvas id="game" role="img" aria-label="シューティングの画面"></canvas>
+      <div class="screen">
+        <canvas id="game" role="img" aria-label="シューティングの画面"></canvas>
+        <div id="records" class="compact" hidden></div>
+      </div>
     </main>
     <div id="guide" aria-hidden="true" hidden><span data-icon="drag"></span></div>
     <dialog id="help" aria-labelledby="help-title">

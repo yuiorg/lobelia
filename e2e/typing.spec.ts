@@ -74,7 +74,12 @@ test('60秒で終わり、結果と最高得点が出て、もう一度遊べる
   await page.keyboard.press(await nextKey(page))
   await page.clock.runFor(60_000 + RESULT_MS)
   await expect(spoken(page, '#result-best')).toHaveText(`最高得点 ${points}点`)
+  const records = `最高記録: 1位 ${points}点。直近の記録: 0点、${points}点`
+  await expect(spoken(page, '#result-records')).toHaveText(records)
   await reload(page)
+  await expect(spoken(page, '#level-records')).toHaveText(records)
+  await page.locator('#chooser label', { hasText: 'むずかしい' }).click()
+  await expect(spoken(page, '#level-records')).toHaveText('最高記録: なし。直近の記録: なし')
   await expect(page.locator('#chooser .best .spoken').first()).toHaveText(`最高 ${points}点`)
 })
 

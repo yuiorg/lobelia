@@ -66,6 +66,10 @@ export function parseRecord(saved: string | null): History {
   return { clears, best: Math.min(best, FIGHTS) }
 }
 
+/** 3つずつ並べる記録での、1回の冒険の点。勝った数で比べ、クリアどうしなら残った体力で比べる。 */
+export const toScore = (wins: number, hp: number) => wins * 100 + (wins === FIGHTS ? hp : 0)
+export const reachedOf = (score: number) => ({ wins: Math.floor(score / 100), hp: score % 100 })
+
 export const formatRecord = ({ clears, best }: History) => `${clears}-${best}`
 
 /** 画面に出す記録。まだ1つも勝っていなければ空にする。 */

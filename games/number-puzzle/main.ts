@@ -1,4 +1,7 @@
 import { parseBest } from '../../src/best.ts'
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
@@ -33,6 +36,7 @@ const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
 const panelScore = document.querySelector<HTMLElement>('#panel-score')!
 const panelBest = document.querySelector<HTMLElement>('#panel-best')!
+const panelRecords = document.querySelector<HTMLElement>('#panel-records')!
 const continueButton = document.querySelector<HTMLButtonElement>('#continue')!
 const againButton = document.querySelector<HTMLButtonElement>('#again')!
 
@@ -75,6 +79,10 @@ let score = 0
 let state: 'playing' | 'reached' | 'over' | 'asking' = 'playing'
 /** 目指す数字を作ったあとも続けているか。達成の知らせは1回だけ出す。 */
 let continued = false
+/** 今のゲームを始めたときの最高得点。 */
+let before = 0
+/** 終わった回が、最高記録の何番目か。 */
+let rank: number | undefined
 /** 数字の番号ごとの、画面の部品。同じ部品を動かし続けると、場所の変化が滑る動きになる。 */
 const elements = new Map<number, HTMLElement>()
 /** 合わさって消える途中の部品。 */
@@ -117,6 +125,7 @@ function describeBoard() {
 function updateState() {
   if (!continued && hasReachedGoal(board)) state = 'reached'
   else state = isStuck(board) ? 'over' : 'playing'
+  return state
 }
 
 const bestKey = (size: Size) => `number-puzzle-best-${size}`
@@ -135,6 +144,17 @@ function showScore() {
   }
   showSign(scoreText, `${icon('star')}${score}`, `得点 ${score}`)
   showSign(bestText, `${icon('crown')}${bests[size]}`, `最高 ${bests[size]}`)
+}
+
+/** 今の最高得点がこのゲームで出したものなら、始めたときの最高得点を渡す。 */
+function recordBook(): RecordBook {
+  const best = bests[board.size]
+  return { key: `number-puzzle-records-${board.size}`, oldBest: best > score ? best : before }
+}
+
+/** 1回のゲームの終わりに記録する。動かせなくなったときと、途中でやり直したとき。 */
+function recordGame() {
+  rank = recordPlay(recordBook(), { score, joker: false }).rank
 }
 
 /** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */
@@ -163,6 +183,7 @@ function updatePanel() {
   showSign(panelTitle, picture, text)
   showSign(panelScore, `${icon('star')}${score}`, `得点 ${score}`)
   panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
+  showRecords(panelRecords, loadRecords(recordBook()), { speak: (score) => `${score}点`, rank })
   continueButton.hidden = state === 'over'
   // キーボードだけでも、すぐ選べるようにする
   // 矢印キーで大きさを選んでいる途中なら、続けて選べるように焦点を動かさない
@@ -178,7 +199,7 @@ const gameKey = (size: Size) => (size === 4 ? 'number-puzzle-game' : `number-puz
 
 /** いつ閉じても続きから遊べるように、盤面が変わるたびに保存する。 */
 function saveGame() {
-  save(gameKey(board.size), formatGame({ board, score, continued }))
+  save(gameKey(board.size), formatGame({ board, score, continued, before }))
 }
 
 /** 新しいゲームか、保存してあったゲームを始める。 */
@@ -186,6 +207,10 @@ function start(game: Game) {
   settle()
   elements.clear()
   ;({ board, score, continued } = game)
+  const best = Math.max(bests[board.size], parseBest(load(bestKey(board.size))))
+  // 始めたときの値がなければ、今の最高得点が、このゲームで出したものでないときだけ使う
+  before = game.before ?? (best > score || isStuck(board) ? best : 0)
+  rank = undefined
   updateState()
   showScore()
   showGain(0)
@@ -201,11 +226,15 @@ function start(game: Game) {
 }
 
 function startNew(size: Size) {
-  start({ board: createBoard(size, Math.random), score: 0, continued: false })
+  const before = Math.max(bests[size], parseBest(load(bestKey(size))))
+  start({ board: createBoard(size, Math.random), score: 0, continued: false, before })
   saveGame()
 }
 
-const restart = () => startNew(board.size)
+function restart() {
+  if (state !== 'over' && score > 0) recordGame()
+  startNew(board.size)
+}
 
 /** 長く遊んだ盤面を押しまちがいで消さないように、途中なら聞いてからやり直す。 */
 function askRestart() {
@@ -249,7 +278,7 @@ function move(direction: Direction) {
   score += result.gained
   showScore()
   showGain(result.gained)
-  updateState()
+  if (updateState() === 'over') recordGame()
   saveGame()
   if (soundOn) playSound(soundOf(result.absorbed))
 

@@ -83,6 +83,8 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await expect(page.locator('[value=easy]')).toBeDisabled()
   await lose(page)
   expect(await described(page)).toContain('残り 0')
+  const score = scoreOf(await described(page))
+  await expect(page.locator('#records')).toContainText(`最高記録: 1位 ${score}点。直近の記録: ${score}点`)
   await expect(page.locator('[value=easy]')).toBeEnabled()
 
   await page.clock.runFor(1100)
@@ -90,6 +92,7 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await page.clock.runFor(50)
   expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 1']))
   expect(await described(page)).not.toContain('ゲームオーバー')
+  await expect(page.locator('#records')).toBeHidden()
 })
 
 test('遊び方を開いている間は止まり、キーを押してもゲームは進まない', async ({ page }) => {

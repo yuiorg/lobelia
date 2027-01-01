@@ -808,6 +808,11 @@ fieldset small {
     gap: 8px;
     padding: 4px 8px;
   }
+
+  #choice-cards:empty + .actions {
+    flex-direction: row;
+    width: auto;
+  }
 }
 
 /* 遊び方。絵の意味は、2列に並べる */
@@ -824,4 +829,17 @@ fieldset small {
 
 .two .wide {
   grid-column: 1 / -1;
+}
+
+/* 記録の、クリアしたときの残り体力 */
+.reached {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.reached .icon {
+  width: 1.2em;
+  height: 1.2em;
 }

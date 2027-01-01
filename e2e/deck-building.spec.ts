@@ -104,8 +104,10 @@ test('負けると結果が出て、もう一度遊べる。記録が残る', as
   await page.clock.runFor(WAIT_MS)
   await expect(spoken(page, '#choice-title')).toHaveText('ゲームオーバー')
   await expect(spoken(page, '#choice-text')).toContainText('最高3勝')
+  await expect(spoken(page, '#choice-records')).toHaveText('最高記録: 1位 3勝。直近の記録: 3勝')
   await page.getByRole('button', { name: 'デッキを見る' }).click()
   await expect(page.locator('#choice-cards .card')).toHaveCount(10)
+  await expect(page.locator('#choice-records')).toBeHidden()
   await page.getByRole('button', { name: '戻る' }).click()
   await page.getByRole('button', { name: 'もう一度' }).click()
   await expect(spoken(page, '#progress')).toContainText('1/9戦目')
@@ -115,6 +117,7 @@ test('負けると結果が出て、もう一度遊べる。記録が残る', as
 })
 
 test('最後のボスに勝つとクリアになり、開き直すと新しい冒険になる', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('deck-building-record-normal', '0-4'))
   await openAt(page, { fight: 8 }, ['slash'], {}, 6)
   await card(page, 0).click()
   await page.clock.runFor(WAIT_MS)
@@ -123,6 +126,7 @@ test('最後のボスに勝つとクリアになり、開き直すと新しい�
   await reload(page)
   await expect(page.locator('#chooser')).toBeVisible()
   await expect(page.locator('#chooser small .spoken')).toHaveText('クリア1回')
+  await expect(spoken(page, '#level-records')).toHaveText('最高記録: 1位 クリア、残り体力60、2位 4勝。直近の記録: クリア、残り体力60')
 })
 
 test('敵の番の途中で閉じても、番が終わったところから続けられる', async ({ page }) => {

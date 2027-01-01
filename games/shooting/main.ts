@@ -1,4 +1,7 @@
 import { parseBest } from '../../src/best.ts'
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { DIFFICULTIES, bestKey } from './difficulty.ts'
@@ -41,6 +44,10 @@ let game = createGame(difficulty)
 let best = parseBest(load(bestKey(difficulty)))
 /** 今のゲームで最高得点を更新したか。 */
 let isNewBest = false
+/** 今のゲームを始めたときの最高得点。 */
+let bestBefore = best
+/** 終わった回が、最高記録の何番目か。 */
+let rank: number | undefined
 let effects = createEffects()
 /** 終わってからの秒数。 */
 let endedFor = 0
@@ -87,6 +94,8 @@ function reset() {
   // 保存できないブラウザでも、開いている間の最高得点は残す
   best = Math.max(best, parseBest(load(bestKey(difficulty))))
   isNewBest = false
+  bestBefore = best
+  rank = undefined
   setState('ready')
 }
 
@@ -99,8 +108,22 @@ function react(events: readonly GameEvent[]) {
   updateBest()
   if (game.phase === 'over' || game.phase === 'completed') {
     endedFor = 0
+    rank = recordPlay(recordBook(), { score: game.score, joker: false }).rank
     setState('ended')
   }
+}
+
+const recordsElement = document.querySelector<HTMLElement>('#records')!
+const recordBook = (): RecordBook => ({ key: `shooting-records-${difficulty}`, oldBest: bestBefore })
+
+/** 始める前と、結果が出ている間だけ、記録を画面に重ねる。毎回の描画で呼ばれるので、変わるときだけ読み直す。 */
+let shownRecords = ''
+function updateRecords() {
+  recordsElement.hidden = state !== 'ready' && (state !== 'ended' || endedFor < resultDelay())
+  const now = recordsElement.hidden ? '' : `${state} ${difficulty}`
+  if (now === shownRecords) return
+  shownRecords = now
+  if (now) showRecords(recordsElement, loadRecords(recordBook()), { speak: (score) => `${score}点`, rank })
 }
 
 function updateBest() {
@@ -368,6 +391,7 @@ function frame(now: number) {
   const description = describe()
   if (canvas.getAttribute('aria-label') !== description) canvas.setAttribute('aria-label', description)
   showGuide()
+  updateRecords()
   requestAnimationFrame(frame)
 }
 

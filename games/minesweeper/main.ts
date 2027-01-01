@@ -1,5 +1,8 @@
 import { playNotes, unlockSound } from '../../src/sound.ts'
 import { isFaster, parseBest } from './best.ts'
+import { loadRecords, recordPlay } from '../../src/records.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { showRecords } from '../../src/recordsView.ts'
 import {
   LEVELS,
   type Board,
@@ -76,6 +79,8 @@ let finalTime: number | null = null
 let best: number | null = null
 /** 今クリアした盤面で、前の最短時間を縮めたか */
 let isRecord = false
+/** 今クリアした回が、最高記録の何番目か */
+let rank: number | undefined
 
 const bestKey = () => `minesweeper-best-${level}`
 
@@ -93,6 +98,7 @@ function loadBest(): number | null {
 function recordTime(milliseconds: number) {
   // 別のタブで縮めた記録を上書きしないように、読み直してから比べる
   best = loadBest()
+  rank = recordPlay(recordBook(), { score: milliseconds, joker: false }).rank
   if (!isFaster(milliseconds, best)) return
   isRecord = best !== null
   best = milliseconds
@@ -104,6 +110,22 @@ function recordTime(milliseconds: number) {
   }
 }
 
+const recordsElement = document.querySelector<HTMLElement>('#records')!
+/** 前からある最短時間には、ミリ秒より細かい端数がある */
+const recordBook = (): RecordBook => ({
+  key: `minesweeper-records-${level}`,
+  lowerIsBetter: true,
+  oldBest: best === null ? null : Math.max(1, Math.round(best)),
+})
+
+function updateRecords() {
+  showRecords(recordsElement, loadRecords(recordBook()), {
+    speak: (time) => formatTime(time, 1),
+    format: (time) => clockTime(time, 1),
+    rank,
+  })
+}
+
 /** 今の難しさで、新しい盤面を始める。 */
 function start() {
   board = createBoard(size)
@@ -111,6 +133,8 @@ function start() {
   finalTime = null
   best = loadBest()
   isRecord = false
+  rank = undefined
+  updateRecords()
   // 前の盤面の演出が残っていれば止める
   for (const animation of boardElement.getAnimations({ subtree: true })) animation.cancel()
   render()
@@ -151,8 +175,11 @@ function open(index: number) {
     startedAt = performance.now()
   }
   board = board.cells[index].open ? openAround(board, index) : openCell(board, index)
-  if (isExploded(board) || isCleared(board)) finalTime = performance.now() - startedAt
-  if (finalTime !== null && isCleared(board)) recordTime(finalTime)
+  if (isExploded(board) || isCleared(board)) finalTime = Math.max(1, Math.round(performance.now() - startedAt))
+  if (finalTime !== null && isCleared(board)) {
+    recordTime(finalTime)
+    updateRecords()
+  }
   render()
   respond(before, index)
 }

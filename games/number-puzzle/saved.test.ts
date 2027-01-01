@@ -17,6 +17,7 @@ it('保存した盤面と得点が、そのまま戻る', () => {
     continued: true,
   }
   expect(parseGame(formatGame(game), 4)).toEqual(game)
+  expect(parseGame(formatGame({ ...game, before: 500 }), 4)).toEqual({ ...game, before: 500 })
 })
 
 describe('使えない値は、保存がないのと同じに扱う', () => {

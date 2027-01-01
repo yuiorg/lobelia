@@ -43,19 +43,25 @@ test('矢印キーとマウスでバーが動く', async ({ page }) => {
 test('スペースキーで発射し、ブロックを壊すと得点が入り、最高得点が残る', async ({ page }) => {
   expect(await state(page)).toContain('発射待ち')
   expect(await ballY(page)).toBe(READY_Y)
+  await expect(page.locator('#records')).toBeVisible()
   const blocks = (await drawn(page, 'roundRect')).length
 
   await page.keyboard.press('Space')
   await page.clock.runFor(1500)
   expect((await drawn(page, 'roundRect')).length).toBeLessThan(blocks)
   expect(await state(page)).toContain('得点 10、最高 10、')
+  await expect(page.locator('#records'), '遊んでいる間は隠す').toBeHidden()
   expect(await drawnTexts(page)).toContain('10')
 
   await reload(page)
   expect(await state(page)).toContain('得点 0、最高 10、')
 })
 
-test('ボールを3回落とすとゲームオーバーになり、もう一度遊べる', async ({ page }) => {
+test('ボールを3回落とすとゲームオーバーになり、もう一度遊べる。前からの最高得点と今回の記録が並ぶ', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('breakout-best', '5000'))
+  await reload(page)
+  const records = page.locator('#records')
+  await expect(records).toContainText('最高記録: 1位 5000点。直近の記録: なし')
   // 端に寄せて、ボールを拾わないようにする
   await page.keyboard.down('ArrowLeft')
   for (const rest of ['残り 2', '残り 1', '残り 0']) {
@@ -64,6 +70,8 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
     await expect.poll(async () => (await page.clock.runFor(500), state(page)), { intervals: [0] }).toContain(rest)
   }
   expect(await state(page)).toContain('ゲームオーバー')
+  const score = /得点 (\d+)/.exec(await state(page))![1]
+  await expect(records).toContainText(`1位 5000点、2位 ${score}点。直近の記録: ${score}点`)
 
   await page.keyboard.press('Space')
   await page.clock.runFor(50)
