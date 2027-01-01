@@ -57,6 +57,19 @@
             <a href="./games/omikuji/index.html">今日のおみくじ</a>
           </li>
         </ul>
+        <script>
+          // お気に入りを上へ移す。あとから動いて見えないように、画面に出る前に済ませる。印の付け外しは index.ts
+          try {
+            const favorites = JSON.parse(localStorage.getItem('favorite-games')) || []
+            for (const button of [...document.querySelectorAll('.favorite')].reverse()) {
+              if (!favorites.includes(button.dataset.game)) continue
+              button.setAttribute('aria-pressed', 'true')
+              button.closest('ul').prepend(button.parentElement)
+            }
+          } catch {
+            // 保存できない設定や、読めない値のときは、もとの順番のまま出す
+          }
+        </script>
       </div>
       <div class="front" aria-hidden="true"></div>
     </main>

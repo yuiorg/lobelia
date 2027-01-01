@@ -27,6 +27,8 @@ main {
 
 .drawer {
   position: relative;
+  /* 並べ替えたときに、見ている場所がずれないようにする */
+  overflow-anchor: none;
   border: solid var(--wood);
   border-width: 0 12px;
   background: var(--inside);
@@ -80,14 +82,14 @@ main {
 .marble { top: 5%; left: 46%; width: 30px; }
 .acorn { top: 33%; left: 4%; width: 28px; rotate: 24deg; }
 .clip { top: 45%; right: 4%; width: 17px; rotate: -32deg; }
-.eraser { top: 50%; left: 42%; width: 56px; rotate: -24deg; }
+.eraser { top: 51.5%; left: 46%; width: 56px; rotate: -24deg; }
 .star { top: 64%; left: 3%; width: 34px; rotate: 12deg; }
 .crayon { top: 76%; left: 38%; width: 96px; rotate: -58deg; }
 .button { bottom: 3%; left: 47%; width: 26px; }
 
 @media (min-width: 600px) {
   .pencil { top: 22%; left: 15%; }
-  .marble { top: 7%; left: 48.5%; }
+  .marble { top: 4%; left: 50.5%; }
   .acorn { top: 27%; left: 73%; }
   .clip { top: 42%; right: 2%; }
   .eraser { top: 56%; left: 46%; }
@@ -175,6 +177,65 @@ time {
   white-space: nowrap;
 }
 
+/* ---- お気に入りのシール ---- */
+
+/* 見えるハートより広く押せるようにし、アイコンの横の空いた所に置く */
+.favorite {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: rgb(255 255 255 / 0.3);
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.favorite svg {
+  width: 26px;
+  height: 26px;
+  overflow: visible;
+  transition: scale 120ms ease-out;
+}
+
+/* 付けていないときは、はがした跡のような輪郭だけ */
+.favorite path {
+  stroke: #5e3210;
+  stroke-width: 2;
+}
+
+.favorite[aria-pressed='true'] {
+  color: #e5484d;
+}
+
+.favorite[aria-pressed='true'] svg {
+  filter: drop-shadow(0 2px 2px rgb(70 36 8 / 0.5));
+  rotate: 8deg;
+  animation: hop 420ms ease-out;
+}
+
+.favorite[aria-pressed='true'] path {
+  stroke: #fff;
+  stroke-width: 6;
+  paint-order: stroke;
+}
+
+.favorite:active svg {
+  scale: 0.8;
+}
+
+/* 並べ替えで動いている間 */
+ul.moving {
+  pointer-events: none;
+}
+
 /* ---- 押したときの動き。.chosen は index.ts が付ける ---- */
 
 li a {
@@ -205,13 +266,19 @@ li a.chosen img {
     animation: none;
   }
 
+  .favorite[aria-pressed='true'] svg {
+    animation: none;
+  }
+
   li a,
-  li img {
+  li img,
+  .favorite svg {
     transition: none;
   }
 
   li a:active,
-  li a:active img {
+  li a:active img,
+  .favorite:active svg {
     scale: none;
   }
 

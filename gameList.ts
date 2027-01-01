@@ -26,12 +26,14 @@ function favicon(path: string): string {
 /** 「デッキ構築カードゲーム」のような長い名前を、カタカナの言葉の前で折り返せるようにする。 */
 const breakable = (name: string) => name.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}])(?=\p{Script=Katakana})/gu, '<wbr />')
 
-/** 一覧の、ゲームの名前だけのリンクに、アイコンと更新日を付ける。 */
+/** 一覧の、ゲームの名前だけのリンクに、アイコンと更新日と、お気に入りのボタンを付ける。 */
 function addToList(html: string, updates: readonly Update[]): string {
+  let order = 0
   return html.replace(/(<a href="\.\/games\/([^/"]+)\/index\.html">)([^<]+)(<\/a>)/g, (_, open, game, name, close) => {
     const latest = updates.find(({ games }) => games.includes(game))
     if (!latest) throw new Error(`updates.json に ${game} の更新がありません`)
-    return `${open}${iconTag(game, 84)}<span class="label"><span class="name">${breakable(name)}</span><time datetime="${latest.at.split('T')[0]}">${dayOf(latest.at)} 更新</time></span>${close}`
+    return `${open}${iconTag(game, 84)}<span class="label"><span class="name">${breakable(name)}</span><time datetime="${latest.at.split('T')[0]}">${dayOf(latest.at)} 更新</time></span>${close}
+            <button type="button" class="favorite" data-game="${game}" data-order="${order++}" aria-pressed="false" aria-label="${name}をお気に入りにする">${icon('heart')}</button>`
   })
 }
 

@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs'
+import type { Page } from '@playwright/test'
 import { PHONE, expect, test } from './support.ts'
 
 /** games/ に置いたゲームは、ここのテストの対象に自動で入る。 */
@@ -68,6 +69,43 @@ test('引き出しが開く動きは、初めて開いたときだけで、ゲ�
   await page.getByRole('link', { name: 'ゲーム一覧' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('あそびのひきだし')
   expect(await moving()).toBe('none')
+})
+
+const order = (page: Page) => page.locator('li .name').allTextContents()
+
+test('ハートを押すとお気に入りが上に並び、次に開いたときも残り、外すと戻る', async ({ page }) => {
+  await page.goto('')
+  const original = await order(page)
+  const heart = (name: string) => page.getByRole('button', { name: `${name}をお気に入りにする` })
+  const marked = (names: string[]) => [...names, ...original.filter((name) => !names.includes(name))]
+
+  // 付けた順ではなく、もとの順で並ぶ
+  await heart('タイピング').click()
+  await expect(heart('タイピング')).toHaveAttribute('aria-pressed', 'true')
+  await expect(heart('タイピング')).toBeFocused()
+  await heart('リバーシ').click()
+  expect(await order(page)).toEqual(marked(['リバーシ', 'タイピング']))
+  await expect(page).toHaveTitle('あそびのひきだし')
+
+  await page.reload()
+  expect(await order(page)).toEqual(marked(['リバーシ', 'タイピング']))
+  await heart('リバーシ').click()
+  await expect(heart('リバーシ')).toHaveAttribute('aria-pressed', 'false')
+  expect(await order(page)).toEqual(marked(['タイピング']))
+  await heart('タイピング').click()
+  expect(await order(page)).toEqual(original)
+  await page.reload()
+  expect(await order(page)).toEqual(original)
+})
+
+test('お気に入りの保存が読めない値でも、一覧はもとの順で出る', async ({ page }) => {
+  await page.goto('')
+  const original = await order(page)
+  for (const value of ['{', '["no-such-game"]', '5']) {
+    await page.evaluate((value) => localStorage.setItem('favorite-games', value), value)
+    await page.reload()
+    expect(await order(page)).toEqual(original)
+  }
 })
 
 test('タブのアイコンが、一覧とゲームのページで表示できる', async ({ page }) => {
@@ -196,6 +234,29 @@ for (const [game, words] of Object.entries(LEVEL_WORDS)) {
 
 test.describe('スマホ', () => {
   test.use(PHONE)
+
+  test('お気に入りのハートは、指で押せる大きさで、アイコンの絵に重ならない', async ({ page }) => {
+    await page.goto('')
+    const sizes = await page.locator('li').evaluateAll((all) =>
+      all.map((item) => {
+        const button = item.querySelector<HTMLElement>('.favorite')!
+        const icon = item.querySelector<HTMLElement>('li a img')!
+        const heart = button.querySelector('svg')!
+        // 傾ける前の位置で比べる
+        item.style.rotate = '0deg'
+        return {
+          size: Math.min(button.offsetWidth, button.offsetHeight),
+          gap: heart.getBoundingClientRect().left - icon.getBoundingClientRect().right,
+        }
+      }),
+    )
+    for (const { size, gap } of sizes) {
+      expect(size).toBeGreaterThanOrEqual(44)
+      expect(gap).toBeGreaterThanOrEqual(-4)
+    }
+    await page.getByRole('button', { name: '今日のおみくじをお気に入りにする' }).tap()
+    await expect(page.locator('li .name').first()).toHaveText('今日のおみくじ')
+  })
 
   for (const path of ['index.html', 'updates.html']) {
     test(`${path}: 横にはみ出さない`, async ({ page }) => {
