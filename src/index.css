@@ -4,6 +4,8 @@ main {
   position: relative;
   max-width: 720px;
   margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
   padding: 0 12px 32px;
   overflow: hidden;
 }
@@ -25,10 +27,17 @@ main {
 
 /* ---- 引き出しの中 ---- */
 
+/* 閉まっているときは高さがない。.open は index.html と index.ts が付け、伸び縮みは index.ts が見せる */
 .drawer {
-  position: relative;
+  display: grid;
+  /* 手前の板と一緒に、机の下から中身が出てくるように、下の端をそろえる */
+  align-content: end;
+  height: 0;
   /* 並べ替えたときに、見ている場所がずれないようにする */
   overflow-anchor: none;
+  overflow: clip;
+  /* 閉まっている間は、中のゲームをキーボードや読み上げで選べないようにする */
+  visibility: hidden;
   border: solid var(--wood);
   border-width: 0 12px;
   /* 底の板の木目 */
@@ -37,39 +46,105 @@ main {
     inset 9px 0 10px -4px rgb(34 84 120 / 0.3),
     inset -9px 0 10px -4px rgb(34 84 120 / 0.3),
     inset 0 -8px 10px -4px rgb(34 84 120 / 0.2);
+  transition: visibility 450ms;
 }
 
-/* 手前の板と取っ手 */
+.open .drawer {
+  height: auto;
+  visibility: visible;
+}
+
+.bottom {
+  position: relative;
+}
+
+/* 手前の板。押すと開け閉めできる */
 .front {
   position: relative;
-  height: 76px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 124px;
+  margin: 0;
+  padding: 18px 0 14px;
+  border: 0;
   border-radius: 0 0 10px 10px;
+  color: var(--text);
+  font: 400 1.125rem / 1.4 'Title', 'Hiragino Maru Gothic ProN', sans-serif;
   background: linear-gradient(var(--wood-light) 0 10px, var(--wood) 10px);
   box-shadow: 0 8px 0 var(--wood-dark);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
-.front::after {
+/* 取っ手 */
+.front::before {
   content: '';
-  position: absolute;
-  top: 24px;
-  left: calc(50% - 20px);
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #d9a06a 0 12%, #8a4f1d 48%);
   box-shadow: 0 4px 5px rgb(34 84 120 / 0.3);
+  transition: scale 120ms ease-out;
 }
 
-/* よそから来たときに、引き出しが手前に出てくる。.opening は index.html が付ける */
-.opening .drawer,
-.opening .front {
-  animation: pull 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+.front span {
+  padding: 2px 16px 1px;
+  border-radius: 4px;
+  background: #ffe27a;
+  box-shadow: 0 2px 3px rgb(34 84 120 / 0.25);
+  transition: scale 120ms ease-out;
 }
 
-@keyframes pull {
-  from {
-    transform: translateY(-140px);
+.front:active::before,
+.front:active span {
+  scale: 0.9;
+}
+
+.open .to-open,
+:root:not(.open) .to-close {
+  display: none;
+}
+
+/* 閉まっているときは、引けることに気づけるように、ときどき札が手前に動く */
+.to-open {
+  animation: tug 2.4s ease-in-out infinite;
+}
+
+@keyframes tug {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
   }
+
+  75% {
+    translate: 0 6px;
+  }
+
+  85% {
+    translate: 0 1px;
+  }
+
+  92% {
+    translate: 0 4px;
+  }
+}
+
+/* 机の脚。開けた引き出しは、この前に出てくる */
+main::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 90px;
+  right: 22px;
+  bottom: 0;
+  left: 22px;
+  border: solid var(--wood-dark);
+  border-width: 0 20px;
 }
 
 /* ---- 底に転がっている物 ---- */
@@ -311,9 +386,19 @@ li a.chosen img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .opening .drawer,
-  .opening .front {
+  .drawer,
+  .front::before,
+  .front span {
+    transition: none;
+  }
+
+  .to-open {
     animation: none;
+  }
+
+  .front:active::before,
+  .front:active span {
+    scale: none;
   }
 
   .favorite[aria-pressed='true'] svg {

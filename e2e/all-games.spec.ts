@@ -5,6 +5,9 @@ import { PHONE, expect, test } from './support.ts'
 /** games/ に置いたゲームは、ここのテストの対象に自動で入る。 */
 const games = readdirSync('games')
 
+// 一覧は、引き出しを開けておいた状態で調べる。開け閉めは drawer.spec.ts にある
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('drawer', 'open')))
+
 test('一覧ページから、すべてのゲームを開いて戻れる', async ({ page }) => {
   // ゲームが増えるほどページを開く回数が増えるので、待つ時間も本数に合わせる
   test.setTimeout(games.length * 3000)
@@ -59,16 +62,6 @@ test('更新情報との行き来のリンクは、押すと弾み、下線は�
     await expect(link).toHaveCSS('animation-name', 'hop')
     await expect(link).toHaveCSS('text-decoration-line', 'none')
   }
-})
-
-test('引き出しが開く動きは、初めて開いたときだけで、ゲームから戻ったときには出ない', async ({ page }) => {
-  const moving = () => page.locator('.drawer').evaluate((drawer) => getComputedStyle(drawer).animationName)
-  await page.goto('')
-  expect(await moving()).toBe('pull')
-  await page.getByRole('link', { name: 'リバーシ' }).click()
-  await page.getByRole('link', { name: 'ゲーム一覧' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('あそびのひきだし')
-  expect(await moving()).toBe('none')
 })
 
 const order = (page: Page) => page.locator('li .name').allTextContents()
