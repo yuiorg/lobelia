@@ -72,7 +72,7 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
   expect(await readRecords(page)).toEqual([`最高記録: 1位 5000点、2位 ${score}点。直近3回: 前回 ${score}点`])
 
   await page.clock.runFor(3000)
-  expect(await state(page)).toContain('結果: 2位に入りました！')
+  expect(await state(page)).toContain('結果: 2位')
   await page.locator('#game').click()
   await page.clock.runFor(50)
   expect(await state(page), '画面を押しただけでは、結果を閉じない').toContain('結果: ')

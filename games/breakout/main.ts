@@ -564,7 +564,7 @@ function describe(): string {
   }
   const { stage, score, lives, phase } = game
   const state = paused ? '一時停止中' : states[phase]
-  const shown = isFinished() && ending().part === 'result' ? `。結果: ${rankText(played.records, played.rank, score)}` : ''
+  const shown = isFinished() && ending().part === 'result' ? `。結果: ${rankText(played.rank)}` : ''
   return `ブロック崩しの画面。${state}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best.best}、残り ${lives}${shown}`
 }
 

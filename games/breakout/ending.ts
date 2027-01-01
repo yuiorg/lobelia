@@ -1,6 +1,5 @@
 import { BONUS_PER_LIFE } from './game.ts'
-import type { Records } from '../../src/records.ts'
-import { RECORD_COUNT, scoreOf } from '../../src/records.ts'
+import { RECORD_COUNT } from '../../src/records.ts'
 
 /** 「全面クリア！」だけを見せておく秒数。 */
 const INTRO_SECONDS = 1.3
@@ -67,13 +66,8 @@ export function endingAt(balls: number, seconds: number): Ending {
   }
 }
 
-/** 得点は 10 点ずつ増える。同じ得点なら、前からある記録のほうが上になる。 */
-const SCORE_STEP = 10
-
-/** 最高記録の中で、今回がどうだったかを伝える文。rank は 0 が1位で、入らなければ -1。 */
-export function rankText({ best }: Records, rank: number, score: number): string {
+/** 今回の順位を、画面を読み上げる人に伝える文。画面では、表の色で見せる。rank は 0 が1位で、入らなければ -1。 */
+export function rankText(rank: number): string {
   if (rank === 0) return '新記録！'
-  if (rank > 0) return `${rank + 1}位に入りました！`
-  const last = best[RECORD_COUNT - 1]
-  return last === undefined ? '' : `あと${scoreOf(last) - score + SCORE_STEP}点で${RECORD_COUNT}位`
+  return rank > 0 ? `${rank + 1}位` : `${RECORD_COUNT}位までに入らず`
 }

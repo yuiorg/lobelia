@@ -32,10 +32,6 @@ it('ゲームオーバーのあとは、ボーナスなしで結果の画面に�
   expect(endingAt(0, resultAt(0))).toMatchObject({ part: 'result', counted: 0, launched: 0 })
 })
 
-it('順位に入ったか、3位まであと何点かを伝える', () => {
-  const records = { best: [5000, 3000, 1000], recent: [] }
-  expect(rankText(records, 0, 5000)).toBe('新記録！')
-  expect(rankText(records, 2, 1000)).toBe('3位に入りました！')
-  expect(rankText(records, -1, 400)).toBe('あと610点で3位')
-  expect(rankText({ best: [], recent: [] }, -1, 0)).toBe('')
+it('今回の順位を読み上げる文にする', () => {
+  expect([0, 1, 2, -1].map(rankText)).toEqual(['新記録！', '2位', '3位', '3位までに入らず'])
 })

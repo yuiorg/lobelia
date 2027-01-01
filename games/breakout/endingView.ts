@@ -3,7 +3,6 @@ import { RECORD_COUNT, scoreOf } from '../../src/records.ts'
 import type { Records } from '../../src/records.ts'
 import { drawClearTitle } from './clearTitle.ts'
 import type { Ending } from './ending.ts'
-import { rankText } from './ending.ts'
 import { BONUS_PER_LIFE } from './game.ts'
 import { FIELD } from './paddle.ts'
 
@@ -82,13 +81,13 @@ export function drawResult(context: Context, seconds: number, { cleared, score, 
   if (cleared) drawClearTitle(context, '全面クリア！', { x: CENTER, y: 126, size: 46, font, seconds: seconds + 1, still })
   else write(context, 'ゲームオーバー', CENTER, 124, `800 34px ${font}`, text)
 
-  write(context, '今回の得点', CENTER, 172, `600 16px ${font}`, muted)
-  write(context, String(score), CENTER, 236, `800 68px ${font}`, text)
-  const message = rankText(records, rank, score)
-  if (rank < 0) write(context, message, CENTER, 276, `600 20px ${font}`, muted)
-  else {
+  const newRecord = rank === 0
+  // 新記録でなければ、空いた分だけ得点を大きくする
+  write(context, '今回の得点', CENTER, newRecord ? 172 : 180, `600 16px ${font}`, muted)
+  write(context, String(score), CENTER, newRecord ? 236 : 262, `800 ${newRecord ? 68 : 84}px ${font}`, text)
+  if (newRecord) {
     const pulse = still ? 1 : 1 + Math.sin(seconds * 5) * 0.04
-    writeScaled(context, message, CENTER, 280, `800 ${rank === 0 ? 32 : 24}px ${font}`, GOLD, pulse)
+    writeScaled(context, '新記録！', CENTER, 280, `800 32px ${font}`, GOLD, pulse)
   }
 
   drawIcon(context, 'crown', CENTER - 48, 327, GOLD, 0.7)
