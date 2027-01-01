@@ -46,6 +46,31 @@ test('一覧でゲームを押すと反応が見え、戻ってきたときに�
   await expect(page.locator('li a.chosen')).toHaveCount(0)
 })
 
+test('引き出しが開く動きは、初めて開いたときだけで、ゲームから戻ったときには出ない', async ({ page }) => {
+  const moving = () => page.locator('.drawer').evaluate((drawer) => getComputedStyle(drawer).animationName)
+  await page.goto('')
+  expect(await moving()).toBe('pull')
+  await page.getByRole('link', { name: 'リバーシ' }).click()
+  await page.getByRole('link', { name: 'ゲーム一覧' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('あそびのひきだし')
+  expect(await moving()).toBe('none')
+})
+
+test('タブのアイコンが、一覧とゲームのページで表示できる', async ({ page }) => {
+  for (const path of ['index.html', 'updates.html', ...games.map((game) => `games/${game}/index.html`)]) {
+    await page.goto(path)
+    const drawn = await page.locator('link[rel=icon], link[rel=apple-touch-icon]').evaluateAll((all) =>
+      Promise.all(all.map(async (link) => {
+        const img = new Image()
+        img.src = (link as HTMLLinkElement).href
+        await img.decode()
+        return img.naturalWidth > 0
+      })),
+    )
+    expect(drawn, path).toEqual([true, true])
+  }
+})
+
 test('更新情報を一覧から開いて戻れ、一覧の日時と同じ更新が載っている', async ({ page }) => {
   await page.goto('')
   const inList = await page.locator('li time').evaluateAll((all) => all.map((time) => time.getAttribute('datetime')!))

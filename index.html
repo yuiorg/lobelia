@@ -5,50 +5,60 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/index.css" />
-    <title>小さなブラウザゲーム集</title>
+    <script>
+      // 引き出しが開く動きは、よそから来たときだけ見せる。ゲームから戻るたびには待たせない
+      if (!document.referrer.startsWith(location.origin)) document.documentElement.classList.add('opening')
+    </script>
+    <title>あそびのひきだし</title>
   </head>
   <body>
     <main>
-      <h1>小さなブラウザゲーム集</h1>
-      <p><a href="./updates.html">更新情報</a></p>
-      <ul>
-        <li>
-          <a href="./games/breakout/index.html">ブロック崩し</a>
-        </li>
-        <li>
-          <a href="./games/minesweeper/index.html">マインスイーパー</a>
-        </li>
-        <li>
-          <a href="./games/number-puzzle/index.html">数字合わせパズル</a>
-        </li>
-        <li>
-          <a href="./games/solitaire/index.html">ソリティア</a>
-        </li>
-        <li>
-          <a href="./games/warehouse/index.html">荷物運びパズル</a>
-        </li>
-        <li>
-          <a href="./games/reversi/index.html">リバーシ</a>
-        </li>
-        <li>
-          <a href="./games/shooting/index.html">シューティング</a>
-        </li>
-        <li>
-          <a href="./games/deck-building/index.html">デッキ構築カードゲーム</a>
-        </li>
-        <li>
-          <a href="./games/typing/index.html">タイピング</a>
-        </li>
-        <li>
-          <a href="./games/flash-math/index.html">フラッシュ暗算</a>
-        </li>
-        <li>
-          <a href="./games/newcomer/index.html">新入りさがし</a>
-        </li>
-        <li>
-          <a href="./games/omikuji/index.html">今日のおみくじ</a>
-        </li>
-      </ul>
+      <div class="desk">
+        <h1>あそびのひきだし</h1>
+        <p><a href="./updates.html">更新情報</a></p>
+      </div>
+      <div class="drawer">
+        <!-- clutter -->
+        <ul>
+          <li>
+            <a href="./games/breakout/index.html">ブロック崩し</a>
+          </li>
+          <li>
+            <a href="./games/minesweeper/index.html">マインスイーパー</a>
+          </li>
+          <li>
+            <a href="./games/number-puzzle/index.html">数字合わせパズル</a>
+          </li>
+          <li>
+            <a href="./games/solitaire/index.html">ソリティア</a>
+          </li>
+          <li>
+            <a href="./games/warehouse/index.html">荷物運びパズル</a>
+          </li>
+          <li>
+            <a href="./games/reversi/index.html">リバーシ</a>
+          </li>
+          <li>
+            <a href="./games/shooting/index.html">シューティング</a>
+          </li>
+          <li>
+            <a href="./games/deck-building/index.html">デッキ構築カードゲーム</a>
+          </li>
+          <li>
+            <a href="./games/typing/index.html">タイピング</a>
+          </li>
+          <li>
+            <a href="./games/flash-math/index.html">フラッシュ暗算</a>
+          </li>
+          <li>
+            <a href="./games/newcomer/index.html">新入りさがし</a>
+          </li>
+          <li>
+            <a href="./games/omikuji/index.html">今日のおみくじ</a>
+          </li>
+        </ul>
+      </div>
+      <div class="front" aria-hidden="true"></div>
     </main>
     <script type="module" src="/src/index.ts"></script>
   </body>

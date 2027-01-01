@@ -1,64 +1,242 @@
 @import './base.css';
 
+@font-face {
+  /* ひらがなだけを抜き出した Yusei Magic。許諾は site/title-font-license.txt */
+  font-family: 'Title';
+  src: url('./site/title.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --wood: #e3a65c;
+  --wood-light: #f0bd7a;
+  --wood-dark: #9a5a24;
+  --inside: #c98d4d;
+}
+
 main {
-  max-width: 640px;
+  position: relative;
+  max-width: 720px;
   margin: 0 auto;
-  padding: 48px 20px;
+  padding: 0 12px 32px;
+  overflow: hidden;
 }
 
+/* ---- 机の天板。引き出しは、この下から出てくる ---- */
+
+.desk {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 -12px;
+  padding: 24px 24px 20px;
+  border-bottom: 10px solid var(--wood-dark);
+  background: repeating-linear-gradient(177deg, transparent 0 22px, rgb(154 90 36 / 0.14) 22px 24px), var(--wood-light);
+  box-shadow: 0 6px 14px rgb(70 36 8 / 0.45);
+}
+
+/* 名前シール */
 h1 {
-  margin: 0 0 4px;
-  font-size: 1.75rem;
-}
-
-li + li {
-  margin-top: 12px;
-}
-
-p {
   margin: 0;
-  color: var(--text-muted);
+  padding: 6px 18px 4px;
+  border: 3px solid #e5484d;
+  border-radius: 10px;
+  font: 400 1.75rem / 1.4 'Title', 'Hiragino Maru Gothic ProN', sans-serif;
+  background: #fff;
+  box-shadow: 0 2px 3px rgb(70 36 8 / 0.3);
+  rotate: -1.5deg;
 }
+
+.desk p {
+  margin: 0;
+}
+
+.desk p a {
+  display: inline-block;
+  padding: 9px 14px;
+  border-radius: 3px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  background: #ffe27a;
+  box-shadow: 0 2px 3px rgb(70 36 8 / 0.3);
+  rotate: 2deg;
+}
+
+.desk p a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 370px) {
+  .desk {
+    padding-inline: 14px;
+    gap: 8px;
+  }
+
+  h1 {
+    padding-inline: 10px;
+    font-size: 1.375rem;
+  }
+}
+
+/* ---- 引き出しの中 ---- */
+
+.drawer {
+  position: relative;
+  border: solid var(--wood);
+  border-width: 0 12px;
+  background: var(--inside);
+  box-shadow:
+    inset 9px 0 10px -4px rgb(70 36 8 / 0.5),
+    inset -9px 0 10px -4px rgb(70 36 8 / 0.5),
+    inset 0 -8px 10px -4px rgb(70 36 8 / 0.35);
+}
+
+/* 手前の板と取っ手 */
+.front {
+  position: relative;
+  height: 76px;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(var(--wood-light) 0 10px, var(--wood) 10px);
+  box-shadow: 0 8px 0 var(--wood-dark);
+}
+
+.front::after {
+  content: '';
+  position: absolute;
+  top: 24px;
+  left: calc(50% - 20px);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #c98a58 0 12%, #7a4216 45%);
+  box-shadow: 0 4px 5px rgb(70 36 8 / 0.5);
+}
+
+/* よそから来たときに、引き出しが手前に出てくる。.opening は index.html が付ける */
+.opening .drawer,
+.opening .front {
+  animation: pull 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+@keyframes pull {
+  from {
+    transform: translateY(-140px);
+  }
+}
+
+/* ---- 底に転がっている物 ---- */
+
+.clutter img {
+  position: absolute;
+  filter: drop-shadow(0 2px 2px rgb(70 36 8 / 0.45));
+}
+
+.pencil { top: 15%; left: 34%; width: 150px; rotate: 64deg; }
+.marble { top: 5%; left: 46%; width: 30px; }
+.acorn { top: 33%; left: 4%; width: 28px; rotate: 24deg; }
+.clip { top: 45%; right: 4%; width: 17px; rotate: -32deg; }
+.eraser { top: 50%; left: 42%; width: 56px; rotate: -24deg; }
+.star { top: 64%; left: 3%; width: 34px; rotate: 12deg; }
+.crayon { top: 76%; left: 38%; width: 96px; rotate: -58deg; }
+.button { bottom: 3%; left: 47%; width: 26px; }
+
+@media (min-width: 600px) {
+  .pencil { top: 22%; left: 15%; }
+  .marble { top: 7%; left: 48.5%; }
+  .acorn { top: 27%; left: 73%; }
+  .clip { top: 42%; right: 2%; }
+  .eraser { top: 56%; left: 46%; }
+  .star { top: 46%; left: 1.5%; }
+  .crayon { top: 73%; left: 67%; }
+  .button { bottom: 6%; left: 24%; }
+}
+
+/* ---- ゲーム ---- */
 
 ul {
-  margin: 20px 0 0;
-  padding: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 50% - 4px), 1fr));
+  gap: 14px 8px;
+  margin: 0;
+  padding: 26px 8px 22px;
   list-style: none;
 }
 
+@media (min-width: 600px) {
+  ul {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 22px 8px;
+  }
+}
+
+/* 詰め込んだように、向きと高さを少しずつずらす */
+li { rotate: -4deg; }
+li:nth-child(5n + 2) { rotate: 3deg; translate: 0 10px; }
+li:nth-child(5n + 3) { rotate: 5deg; translate: 3px -2px; }
+li:nth-child(5n + 4) { rotate: -2deg; translate: -3px 7px; }
+li:nth-child(5n) { rotate: 2deg; translate: 2px 2px; }
+
 li a {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  column-gap: 14px;
-  align-items: center;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  justify-items: center;
   color: var(--text);
-  line-height: 1.4;
+  line-height: 1.35;
+  text-align: center;
   text-decoration: none;
-  background: var(--surface);
 }
 
 li img {
   display: block;
-  grid-row: span 2;
+  border: 4px solid #fff;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 4px 7px rgb(70 36 8 / 0.5);
 }
 
+/* 紙の札 */
+.label {
+  position: relative;
+  display: grid;
+  max-width: 100%;
+  margin-top: -4px;
+  padding: 4px 8px 5px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 2px 4px rgb(70 36 8 / 0.4);
+}
+
+@media (max-width: 370px) {
+  .label {
+    padding-inline: 4px;
+  }
+}
+
+li:nth-child(3n + 2) .label { background: #fff0b3; }
+li:nth-child(3n) .label { background: #d9f0e3; }
+
 .name {
-  align-self: end;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 700;
+  /* 長い名前は、gameList.ts が印を付けた言葉の切れ目で分ける */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 time {
-  align-self: start;
-  color: var(--text-muted);
-  font-size: 0.8125rem;
+  color: #4c5a73;
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-li a:hover {
-  border-color: var(--accent);
+li a:hover .name {
+  text-decoration: underline;
 }
 
 /* ---- 押したときの動き。.chosen は index.ts が付ける ---- */
@@ -66,15 +244,7 @@ li a:hover {
 li a {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition:
-    scale 120ms ease-out,
-    background-color 120ms;
-}
-
-li a:active,
-li a.chosen {
-  border-color: var(--accent);
-  background: #dceafb;
+  transition: scale 120ms ease-out;
 }
 
 li a:active {
@@ -112,6 +282,11 @@ li a.chosen img {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .opening .drawer,
+  .opening .front {
+    animation: none;
+  }
+
   li a,
   li img {
     transition: none;
