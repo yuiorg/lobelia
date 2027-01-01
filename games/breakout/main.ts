@@ -2,6 +2,7 @@ import { BALL, FLOOR_Y } from './ball.ts'
 import { createBest, isNewBest, updateBest } from './best.ts'
 import { BLOCK } from './blocks.ts'
 import { comboBonus } from './combo.ts'
+import { drawClearTitle } from './clearTitle.ts'
 import { createComboView } from './comboView.ts'
 import { ENEMY, SHOT } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
@@ -60,6 +61,8 @@ let blasts: { x: number; y: number; life: number }[] = []
 let popup: Popup | null = null
 /** 取ったアイテムの絵。何を取ったか分かるように、バーの上に大きく見せる。 */
 let notice: { kind: ItemKind; x: number; y: number; life: number } | null = null
+/** 今の場面になってからの秒数。クリアの文字を動かすのに使う。 */
+let phaseSeconds = 0
 /** 別のタブやアプリへ移って、止めているところ。 */
 let paused = false
 /** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
@@ -131,6 +134,9 @@ function update(next: Game) {
   const changed = next.phase !== game.phase
   game = next
   if (!changed) return
+  phaseSeconds = 0
+  if (game.phase === 'cleared' || game.phase === 'completed') comboView.celebrate(game.phase === 'completed')
+  else comboView.endParty()
   const finished = game.phase === 'over' || game.phase === 'completed'
   if (finished) recordPlay(recordBook(), game.score)
 }
@@ -266,6 +272,11 @@ function promptText(): string {
   if (game.phase === 'ready') return usesTouch ? '指で左右に動かす' : `${button}発射`
   if (game.phase === 'cleared') return `${button}次の面へ`
   return game.phase === 'playing' ? '' : `${button}もう一度`
+}
+
+function drawTitle(text: string, y: number, size: number) {
+  const still = reducedMotion.matches
+  drawClearTitle(context, text, { x: FIELD.width / 2, y, size, font: FONT, seconds: phaseSeconds, still })
 }
 
 /** 画面の中央の大きな絵。 */
@@ -474,8 +485,9 @@ function draw() {
   if (paused) {
     drawSign('pause', TEXT_MUTED)
   } else if (game.phase === 'cleared') {
-    drawSign('check', WIDE)
+    drawTitle('クリア！', 340, 84)
   } else if (game.phase === 'completed') {
+    drawTitle('全面クリア！', 215, 68)
     drawSign('trophy', '#c98a06')
     // 残ったボールの分のボーナス
     drawText(`残りのボール${game.lives}個で +${BONUS_PER_LIFE * game.lives}`, FIELD.width / 2, 498, '600 20px', TEXT, 'center')
@@ -531,6 +543,7 @@ function frame(now: number) {
   pieces = movePieces(pieces, seconds)
   blasts = blasts.map((blast) => ({ ...blast, life: blast.life - seconds / 0.35 })).filter((blast) => blast.life > 0)
   popup = fade(popup, seconds)
+  phaseSeconds += seconds
   notice = fade(notice, seconds)
   if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
   if (!paused) comboView.move(seconds, game.phase === 'playing' ? game.balls : [])

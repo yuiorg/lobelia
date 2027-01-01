@@ -23,6 +23,10 @@ const TRAIL_SECONDS = 0.24
 
 type Ring = { x: number; y: number; life: number; tier: Tier }
 
+/** 全面クリアの花火を打ち上げ続ける秒数と、間隔。 */
+const PARTY_SECONDS = 2.5
+const FIREWORK_SECONDS = 0.22
+
 /** コンボの演出。数字、火花、輪、ボールの尾、画面のゆれを持つ。reduced が true を返す間は、数字だけを動かさずに出す。 */
 export function createComboView(font: string, reduced: () => boolean, random: () => number = Math.random) {
   let combo = 0
@@ -32,6 +36,9 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
   let result = 0
   let shake = 0
   let time = 0
+  /** 花火を打ち上げる残りの秒数と、次の1発までの秒数。 */
+  let party = 0
+  let nextFirework = 0
   let sparks: Spark[] = []
   let rings: Ring[] = []
   let trail: { x: number; y: number; life: number; tier: Tier }[] = []
@@ -60,10 +67,36 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
       result = 0
     },
 
+    /** 面のクリアを祝う紙ふぶき。全面クリア（full）では、花火も打ち上げ続ける。 */
+    celebrate(full: boolean) {
+      if (reduced()) return
+      sparks.push(...confetti(random))
+      if (!full) return
+      sparks.push(...confetti(random))
+      party = PARTY_SECONDS
+      nextFirework = 0
+    },
+
+    /** 次の面や、もう一度に進んだら、花火をやめる。 */
+    endParty() {
+      party = 0
+    },
+
     move(seconds: number, balls: readonly GameBall[]) {
       time += seconds
       pop = Math.max(pop - seconds / 0.25, 0)
       shake = Math.max(shake - seconds / 0.25, 0)
+      if (party > 0) {
+        party -= seconds
+        nextFirework -= seconds
+        if (nextFirework <= 0) {
+          nextFirework = FIREWORK_SECONDS
+          const x = 60 + random() * (FIELD.width - 120)
+          const y = 90 + random() * 330
+          sparks.push(...burst(x, y, 4, random), ...burst(x, y, 4, random))
+          rings.push({ x, y, life: 1, tier: 3 })
+        }
+      }
       sparks = moveSparks(sparks, seconds)
       rings = rings.map((ring) => ({ ...ring, life: ring.life - seconds / 0.4 })).filter((ring) => ring.life > 0)
       if (result > 0) {
