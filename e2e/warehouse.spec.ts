@@ -5,7 +5,7 @@ import { parseLevel } from '../games/warehouse/rules.ts'
 import type { State } from '../games/warehouse/rules.ts'
 import { solve } from '../games/warehouse/solver.ts'
 import type { Direction } from '../src/swipe.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, spoken, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
 
 const KEYS: Record<Direction, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
 /** クリアの知らせが出るまでの時間。 */
@@ -53,9 +53,9 @@ test('矢印キーで荷物を押し、クリアすると次の面へ進める',
   await expect(page.locator('.box.placed')).toHaveCount(1)
   await expect(page.locator('#panel')).toBeHidden()
   await page.clock.runFor(PANEL_MS)
-  await expect(spoken(page, '#panel-title')).toHaveText('クリア！')
-  await expect(spoken(page, '#panel-result')).toHaveText('3手（最短は3手）')
-  await expect(spoken(page, '#panel-best')).toHaveText('最短の手数でクリア！')
+  await expect(page.locator('#panel-title')).toHaveText('クリア！')
+  expect(await resultRows(page)).toEqual(['あなたの手数 3手', 'いちばん短い手数 3手'])
+  await expect(page.locator('#panel-best')).toHaveText('最短の手数です！')
   expect(await readRecords(page)).toEqual(['最高記録: 1位 3手。直近3回: 前回 3手'])
   await page.locator('#next').focus()
   // クリアしたあとは動かない
@@ -149,7 +149,8 @@ test('面を選べて、クリアした面には印が付く', async ({ page }) 
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowDown')
   await solveLevel(page, 1)
-  await expect(spoken(page, '#panel-result')).toHaveText('5手（最短は3手）')
+  await expect(page.locator('#panel')).toBeVisible()
+  expect(await resultRows(page)).toEqual(['あなたの手数 5手', 'いちばん短い手数 3手'])
   await expect(page.locator('#panel-best')).toBeHidden()
   await page.locator('#choose').click()
   const buttons = page.locator('#levels button')
@@ -175,7 +176,7 @@ test('最後の1面をクリアすると、全部のクリアを知らせる', a
     for (let i = 2; i <= count; i++) localStorage.setItem(`warehouse-best-${i}`, '999')
   }, LEVELS.length)
   await solveLevel(page, 1)
-  await expect(spoken(page, '#panel-title')).toHaveText(`全${LEVELS.length}面クリア！`)
+  await expect(page.locator('#panel-title')).toHaveText(`全${LEVELS.length}面クリア！`)
 })
 
 test.describe('スマホ', () => {

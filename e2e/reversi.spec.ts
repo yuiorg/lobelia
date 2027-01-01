@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { placeable } from '../games/reversi/rules.ts'
 import { parseMatch } from '../games/reversi/saved.ts'
-import { PHONE, expect, openGame, readRecords, reload, spoken, test } from './support.ts'
+import { PHONE, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
 
 /** 相手が置くまでの時間と、パスのときの時間、結果が出るまでの時間。 */
 const REPLY_MS = 800
@@ -73,12 +73,12 @@ test('最後まで対局でき、結果と成績が出て、もう一度遊べ�
   }
   await expect(page.locator('#panel')).toBeHidden()
   await page.clock.runFor(PANEL_MS)
-  await expect(spoken(page, '#panel-title')).toHaveText(/勝ち|引き分け/)
+  await expect(page.locator('#panel-title')).toHaveText(/勝ち|引き分け/)
   const [mine, theirs] = await page.locator('.score b').allTextContents()
-  await expect(spoken(page, '#panel-score')).toHaveText(`${mine}対${theirs}、戻した回数 0`)
+  expect((await resultRows(page)).slice(0, 3)).toEqual([`あなた ${mine}個`, `相手 ${theirs}個`, '戻した回数 0回'])
   const marks = Number(mine) > Number(theirs) ? '○1 ×0' : mine === theirs ? '○0 ×0 △1' : '○0 ×1'
   const record = Number(mine) > Number(theirs) ? '1勝0敗' : mine === theirs ? '0勝0敗1分け' : '0勝1敗'
-  await expect(spoken(page, '#panel-record')).toHaveText(`やさしい ${record}`)
+  expect((await resultRows(page))[3]).toBe(`通算 やさしい ${record}`)
   const difference = Math.abs(Number(mine) - Number(theirs))
   const played = difference === 0 ? '引き分け' : `${difference}個差で${Number(mine) > Number(theirs) ? '勝ち' : '負け'}`
   const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played} 戻した回数0` : 'なし'}。直近3回: 前回 ${played} 戻した回数0`
@@ -157,7 +157,8 @@ test('戻した回数を記録に残し、同じ石の差なら少ないほう�
     await openMatch(page, `normal black e6f4e3f6g5d6e7f5 ${undos} 0`)
     await cell(page, 34).click()
     await page.clock.runFor(PANEL_MS)
-    await expect(spoken(page, '#panel-score')).toHaveText(`13対0、戻した回数 ${undos}`)
+    await expect(page.locator('#panel')).toBeVisible()
+    expect((await resultRows(page)).slice(0, 3)).toEqual(['あなた 13個', '相手 0個', `戻した回数 ${undos}回`])
     return (await readRecords(page))[1]
   }
   const won = (undos: number) => `13個差で勝ち 戻した回数${undos}`

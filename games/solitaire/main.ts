@@ -22,6 +22,7 @@ import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
+import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -39,7 +40,7 @@ const jokerHome = element('joker-home')
 const restartButton = element<HTMLButtonElement>('restart')
 const panel = element('panel')
 const panelTitle = element('panel-title')
-const panelResult = element('panel-result')
+const panelNote = document.querySelector<HTMLElement>('#panel-note')!
 const panelJoker = element('panel-joker')
 const panelBest = element('panel-best')
 const continueButton = element<HTMLButtonElement>('continue')
@@ -268,13 +269,10 @@ function renderPanel() {
   showSign(bestText, `${icon('crown')}${clockTime(best)}`, best > 0 ? `最短 ${formatTime(best)}` : '')
   panel.hidden = !cleared && !asking
   if (panel.hidden) return
-  showSign(panelTitle, cleared ? icon('trophy') : 'リトライ？', cleared ? 'クリア！' : 'リトライ？')
+  panelTitle.textContent = cleared ? 'クリア！' : 'リトライ？'
   panelTitle.classList.toggle('cleared', cleared)
-  const { length } = game.moves
-  // 読み上げるだけの文が、見出しとボタンの間に行として残らないようにする
-  panelResult.classList.toggle('spoken', !cleared)
-  if (cleared) showSign(panelResult, `${icon('clock')}${clockTime(elapsed)} ${icon('moves')}${length}`, `時間 ${formatTime(elapsed)}、${length}手`)
-  else showSign(panelResult, '', '今のゲームには戻れなくなります。')
+  panelNote.hidden = cleared
+  showResultRows(cleared ? [['時間', clockTime(elapsed)], ['手数', `${game.moves.length}手`]] : [])
   const { jokerUsed } = tableOf(game)
   panelJoker.hidden = !cleared || !jokerUsed
   panelBest.hidden = !cleared || jokerUsed || elapsed !== best

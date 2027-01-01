@@ -15,7 +15,8 @@ import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { fillIcons, showButton, showSign, showSound } from '../../src/signs.ts'
+import { showResultRows } from '../../src/result.ts'
+import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
 
@@ -30,7 +31,6 @@ const restartButton = element<HTMLButtonElement>('restart')
 const chooseButton = element<HTMLButtonElement>('choose')
 const panel = element('panel')
 const panelTitle = element('panel-title')
-const panelResult = element('panel-result')
 const panelBest = element('panel-best')
 const nextButton = element<HTMLButtonElement>('next')
 const againButton = element<HTMLButtonElement>('again')
@@ -239,13 +239,14 @@ function finish() {
   }
   const allCleared = LEVELS.every((_, i) => loadBest(i) > 0)
   // 最後に残っていた面をクリアしたときだけ、全部のクリアを知らせる
-  if (allCleared && best === 0) showSign(panelTitle, icon('trophy'), `全${LEVELS.length}面クリア！`)
-  else showSign(panelTitle, icon('check'), 'クリア！')
-  showSign(panelResult, `${icon('steps')}${count} / ${icon('star')}${fewest}`, `${count}手（最短は${fewest}手）`)
-  if (count === fewest) showSign(panelBest, icon('star'), '最短の手数でクリア！')
-  else showSign(panelBest, icon('crown'), improved && best > 0 ? '自己ベスト更新！' : '')
+  panelTitle.textContent = allCleared && best === 0 ? `全${LEVELS.length}面クリア！` : 'クリア！'
+  panelBest.textContent = count === fewest ? '最短の手数です！' : improved && best > 0 ? '自己ベスト更新！' : ''
+  showResultRows([
+    ['あなたの手数', `${count}手`],
+    ['いちばん短い手数', `${fewest}手`],
+  ])
   const isLast = current + 1 === LEVELS.length
-  showButton(nextButton, icon(isLast ? 'grid' : 'play'), isLast ? '面を選ぶ' : '次の面へ')
+  nextButton.textContent = isLast ? '面を選ぶ' : '次の面へ'
   panelTimer = window.setTimeout(() => {
     panel.hidden = false
     nextButton.focus({ preventScroll: true })

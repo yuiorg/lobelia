@@ -233,19 +233,55 @@ h2 {
   line-height: 1.2;
 }
 
-#result-sum .sign {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 12px;
+#result-level {
+  color: var(--text-muted);
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
-#result-sum b {
-  color: var(--right);
+#result-title {
+  font-size: 1.75rem;
+}
+
+#result-title b {
+  margin-right: 4px;
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+#result-question {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(100%, 360px);
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+h3 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+#result-numbers {
   font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
-#result-sum s,
-#result-sum .icon {
+#result-numbers span {
+  white-space: nowrap;
+}
+
+#result-rows div:first-child dd {
+  color: var(--right);
+}
+
+#result-rows div:last-child dd {
   color: var(--miss);
 }
 
@@ -341,7 +377,29 @@ fieldset label:has(:focus-visible) {
     min-height: 44px;
   }
 
-  .cover h2 {
-    font-size: 1.75rem;
+  /* 正解した数とボタンを左、まちがえた問題を右に置く */
+  #result:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    place-items: center;
+    align-content: center;
+    gap: 8px 16px;
+    padding: 8px;
+  }
+
+  #result-question {
+    grid-area: 1 / 2 / span 2 / 3;
+    gap: 4px;
+    padding: 8px;
+  }
+
+  #result-numbers {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  #result .actions {
+    flex-wrap: wrap;
+    justify-content: center;
   }
 }

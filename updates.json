@@ -1,4 +1,6 @@
 [
+  {"at": "2027-01-01T16:33", "games": ["flash-math"], "text": "結果の画面で、正解した数、正しい答え、あなたの答えを分けて見せるようにしました"},
+  {"at": "2027-01-01T16:33", "games": ["number-puzzle", "solitaire", "warehouse", "reversi", "typing", "breakout"], "text": "終わったときの結果を、言葉の見出しを付けて見やすくしました"},
   {"at": "2027-01-01T16:22", "games": [], "text": "一覧の机の下に、ランドセルや本を置きました"},
   {"at": "2027-01-01T16:15", "games": ["amidakuji"], "text": "公開しました"},
   {"at": "2027-01-01T16:15", "games": ["omikuji"], "text": "今日のゲームに、あみだくじを加えました", "hidden": true},

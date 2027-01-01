@@ -278,6 +278,55 @@ header nav #sound[aria-pressed='false'] {
   color: var(--accent);
 }
 
+/* ---- 終わった画面の結果。中身は result.ts が作る ---- */
+
+#result-rows {
+  width: min(100%, 280px);
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 1rem;
+  text-align: left;
+  background: var(--surface);
+}
+
+#result-rows[hidden] {
+  display: none;
+}
+
+#result-rows div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 14px;
+}
+
+#result-rows div + div {
+  border-top: 1px solid var(--border);
+}
+
+#result-rows dt {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+#result-rows dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 横向きのスマホでは、行を詰めて低くする */
+@media (orientation: landscape) and (max-height: 500px) {
+  #result-rows div {
+    padding-block: 1px;
+  }
+}
+
 /* ---- 遊び方と記録のダイアログ。開く動きは dialog.ts にある ---- */
 
 dialog {

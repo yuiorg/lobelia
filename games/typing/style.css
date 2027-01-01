@@ -436,43 +436,36 @@ h2 {
   font-size: 1.75rem;
 }
 
-#result-score {
-  font-size: 2.25rem;
-  font-weight: 700;
-  line-height: 1.2;
+#result-level {
+  color: var(--text-muted);
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
-#result-best,
-#result-weak {
+#result-title {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+#result-title b {
+  margin-right: 4px;
+  font-size: 3rem;
+}
+
+h3 {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+#result-best {
   color: var(--text-muted);
 }
 
 #result-best.new {
   color: #17804f;
   font-weight: 700;
-}
-
-dl {
-  display: flex;
-  gap: 8px;
-  width: min(100%, 420px);
-}
-
-dl div {
-  flex: 1;
-  padding: 8px 4px;
-  border-radius: 10px;
-  background: var(--bg);
-}
-
-dt {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-}
-
-dd {
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .actions {
@@ -724,8 +717,7 @@ fieldset small {
     padding: 4px;
   }
 
-  #result h2,
-  #result-score {
+  #result-title {
     font-size: 1.5rem;
   }
 
@@ -753,14 +745,8 @@ fieldset label:has(:checked) .icon[data-name='crown'] {
 }
 
 #time .icon,
-dt .icon,
 #message .icon {
   color: var(--accent);
-}
-
-dt .icon {
-  width: 24px;
-  height: 24px;
 }
 
 kbd {

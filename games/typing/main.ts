@@ -234,20 +234,18 @@ function finish() {
 
 function showResult(best: number, isBest: boolean) {
   const { perSecond, accuracy, weak } = summarize(game)
-  element('result-title').textContent = nameOf(level, game.method)
-  showSign(element('result-score'), `${icon('star')}${game.score}`, `${game.score}点`)
+  element('result-level').textContent = nameOf(level, game.method)
+  element('result-title').innerHTML = `<b>${game.score}</b>点`
   const bestText = element('result-best')
-  showSign(bestText, `${icon('crown')}${isBest ? '' : best}`, isBest ? '最高得点です！' : `最高得点 ${best}点`)
+  bestText.innerHTML = `${icon('crown')}${isBest ? '最高得点！' : `最高得点 ${best}点`}`
   bestText.classList.toggle('new', isBest)
-  showSign(element('result-words'), String(game.cleared), `${game.cleared}個`)
-  showSign(element('result-speed'), `${perSecond}/s`, `${perSecond}打/秒`)
+  element('result-words').textContent = `${game.cleared}個`
+  element('result-speed').textContent = `1秒に${perSecond}打`
   element('result-accuracy').textContent = `${accuracy}%`
   const missed = weak.map(keyLabel)
-  showSign(
-    element('result-weak'),
-    `${icon('close')}${missed.map((key) => `<kbd>${key}</kbd>`).join('')}`,
-    missed.length > 0 ? `まちがえやすかったキー: ${missed.join('、')}` : '',
-  )
+  const weakBox = element('result-weak')
+  weakBox.hidden = missed.length === 0
+  weakBox.querySelector('p')!.innerHTML = missed.map((key) => `<kbd>${key}</kbd>`).join(' ')
   result.hidden = false
   showControls()
   play.inert = true

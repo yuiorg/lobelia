@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { PHONE, expect, hidePage, openGame, readRecords, reload, spoken, test } from './support.ts'
+import { PHONE, expect, hidePage, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
 
 /** 数字が全部出終わるまで時計を進め、画面に出た数字の合計を返す。 */
 async function watch(page: Page): Promise<number> {
@@ -50,7 +50,11 @@ test('まちがえると終わり、最高記録と直近の記録に載る', as
   await answer(page, total + 1)
   await expect(spoken(page, '#message')).toHaveText('ちがいます')
   await page.clock.runFor(1000)
-  await expect(spoken(page, '#result-sum')).toContainText(`= ${total}、入れた答えは${total + 1}`)
+  await expect(page.locator('#result-level')).toHaveText('やさしい')
+  await expect(page.locator('#result-title')).toHaveText('1問 正解')
+  const numbers = (await page.locator('#result-numbers').textContent())!.split(' + ').map(Number)
+  expect(numbers.reduce((sum, number) => sum + number, 0)).toBe(total)
+  expect(await resultRows(page)).toEqual([`正しい答え ${total}`, `あなたの答え ${total + 1}`])
   expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近3回: 前回 1問', NO_RECORD, NO_RECORD])
   // もう一度は、0問で終える
   await page.locator('#again').click()
@@ -91,6 +95,23 @@ test('答えている途中で難しさの画面を開いても、戻って続�
 
 test.describe('スマホ', () => {
   test.use(PHONE)
+
+  for (const viewport of [{ width: 320, height: 568 }, { width: 360, height: 740 }, { width: 667, height: 375 }]) {
+    test(`3桁の数字が15個あっても、結果が1画面に収まる（${viewport.width}×${viewport.height}）`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await start(page, 'むずかしい')
+      for (let i = 0; i < 24; i++) {
+        await answer(page, await watch(page))
+        await page.clock.runFor(1000)
+      }
+      await answer(page, (await watch(page)) + 1)
+      await page.clock.runFor(1000)
+      await expect(page.locator('#result-numbers span')).toHaveCount(15)
+      const result = page.locator('#result')
+      expect(await result.evaluate((box) => [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight])).toEqual([0, 0])
+      for (const id of ['result-level', 'again']) await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 1 })
+    })
+  }
 
   test('指で答えを入れて、消して、答えられる', async ({ page }) => {
     await page.locator('#start').tap()

@@ -35,14 +35,13 @@
         <div id="board" role="group" aria-label="リバーシの盤面"></div>
         <!-- 読み上げでは #message が同じことを伝える -->
         <div id="pass" aria-hidden="true" hidden></div>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-score panel-record" hidden>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="result-rows" hidden>
           <h2 id="panel-title"></h2>
-          <p id="panel-score"></p>
-          <p id="panel-record"></p>
+          <dl id="result-rows"></dl>
           <div class="actions">
-            <button id="again" type="button" aria-label="もう一度" data-icon="retry"></button>
+            <button id="again" type="button">もう一度</button>
             <button id="change" type="button">強さを変える</button>
-            <button id="look" type="button" aria-label="盤面を見る" data-icon="eye"></button>
+            <button id="look" type="button">盤面を見る</button>
           </div>
         </div>
         <div id="chooser" role="dialog" aria-labelledby="chooser-title" hidden>

@@ -232,17 +232,16 @@ h2 {
 }
 
 #panel-best {
-  color: #c98a06;
-  font-size: 1.75rem;
+  color: #a36d00;
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
-.status .icon,
-#panel-result .icon {
+.status .icon {
   color: var(--accent);
 }
 
-#fewest .icon,
-#panel-result .icon[data-name='star'] {
+#fewest .icon {
   color: #c98a06;
 }
 

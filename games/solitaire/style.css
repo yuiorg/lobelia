@@ -350,16 +350,25 @@ button[hidden] {
 
 #panel-best,
 #panel h2.cleared {
-  color: #c98a06;
+  color: #a36d00;
+}
+
+#panel-best .icon {
+  margin-right: 4px;
 }
 
 #panel-best {
-  font-size: 1.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 #panel-joker {
+  font-size: 0.9375rem;
+}
+
+#panel-joker .icon {
+  margin-right: 4px;
   color: #8f3fa6;
-  font-size: 1.5rem;
 }
 
 .actions {

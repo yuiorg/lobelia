@@ -3,6 +3,7 @@ import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
 import { recordPlay } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
+import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showButton, showSign, showSound, sign } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
@@ -171,14 +172,14 @@ function finish() {
   setPhase('over')
   const { level, cleared, numbers } = game
   const { rank } = recordPlay(bookOf(level), cleared)
-  showSign(
-    element('result-title'),
-    `${LEVEL_NAMES[level]}${icon('check')}${cleared}`,
-    `${LEVEL_NAMES[level]}の結果、正解 ${cleared}問`,
-  )
-  const sum = `${numbers.join(' + ')} = `
-  const wrong = typed ? `${icon('close')}<s>${typed}</s>` : ''
-  showSign(element('result-sum'), `<span>${sum}<b>${totalOf(game)}</b></span>${wrong}`, `${sum}${totalOf(game)}、入れた答えは${typed}`)
+  element('result-level').textContent = LEVEL_NAMES[level]
+  element('result-title').innerHTML = `<b>${cleared}</b>問 正解`
+  // 数字が多いときは、「+」の前で折り返す
+  element('result-numbers').innerHTML = numbers.map((number, i) => `<span>${i === 0 ? '' : '+ '}${number}</span>`).join(' ')
+  showResultRows([
+    ['正しい答え', String(totalOf(game))],
+    ['あなたの答え', typed],
+  ])
   result.hidden = false
   play.inert = true
   sound(rank === 0 ? 'best' : 'finish')

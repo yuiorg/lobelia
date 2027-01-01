@@ -313,7 +313,6 @@ button:disabled {
 }
 
 #panel[hidden],
-#panel-score[hidden],
 #panel-best[hidden],
 #panel button[hidden] {
   display: none;
@@ -321,30 +320,33 @@ button:disabled {
 
 #panel h2 {
   margin: 0;
-  font-size: 2.25rem;
-  line-height: 1.2;
+  font-size: 1.75rem;
+  line-height: 1.3;
 }
 
-#panel h2[data-state='reached'] .icon,
-#panel-best,
+#panel h2[data-state='reached'],
+#panel-best {
+  color: #a36d00;
+}
+
+#panel-best .icon,
 #score .icon,
 #best .icon {
   color: #c98a06;
 }
 
-#panel h2[data-state='over'] .icon {
+#panel h2[data-state='over'] {
   color: #c2362b;
 }
 
-#panel-score {
-  margin: 0;
-  color: var(--text);
-  font-size: 1.125rem;
+#panel-best .icon {
+  margin-right: 4px;
 }
 
 #panel-best {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 .actions {

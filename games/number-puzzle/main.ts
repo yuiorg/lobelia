@@ -15,6 +15,7 @@ import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
+import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -37,7 +38,6 @@ const bestText = document.querySelector<HTMLElement>('#best')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
-const panelScore = document.querySelector<HTMLElement>('#panel-score')!
 const panelBest = document.querySelector<HTMLElement>('#panel-best')!
 const continueButton = document.querySelector<HTMLButtonElement>('#continue')!
 const panelUndoButton = document.querySelector<HTMLButtonElement>('#panel-undo')!
@@ -192,16 +192,10 @@ function updatePanel() {
   if (state === 'playing') return
   const { score, undos, board } = game
   const goal = GOALS[board.size]
-  const [picture, text] = {
-    reached: [`${icon('trophy')}${goal}`, `${goal}を達成！`],
-    over: [icon('dizzy'), 'もう動かせません'],
-    asking: ['リトライ？', 'リトライ？'],
-  }[state]
   panelTitle.dataset.state = state
-  showSign(panelTitle, picture, text)
+  panelTitle.textContent = { reached: `${goal}を達成！`, over: 'もう動かせません', asking: 'リトライ？' }[state]
   // 聞いているときは、文のすぐ下にボタンを置く。今の得点は、盤面の上にも出ている
-  panelScore.hidden = state === 'asking'
-  showSign(panelScore, `${icon('star')}${score}${undosPicture(undos)}`, `得点 ${score}、戻した回数 ${undos}`)
+  showResultRows(state === 'asking' ? [] : [['得点', String(score)], ['戻した回数', `${undos}回`]])
   panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
   continueButton.hidden = state === 'over'
   panelUndoButton.hidden = state !== 'over' || game.history.length === 0

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { PHONE, centerOf, createFinger, expect, hidePage, openGame, readRecords, reload, spoken, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, hidePage, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
 
 /** src/countdown.ts と同じ長さ。絵とスタイルを読むファイルなので、テストからは読み込めない。 */
 const BEAT_MS = 700
@@ -107,10 +107,10 @@ test('60秒で終わり、結果と最高得点が出て、もう一度遊べる
   expect(await score(page)).toBe(points)
   await expect(page.locator('#result')).toBeHidden()
   await page.clock.runFor(RESULT_MS)
-  await expect(spoken(page, '#result-score')).toHaveText(`${points}点`)
-  await expect(spoken(page, '#result-best')).toHaveText('最高得点です！')
-  await expect(spoken(page, '#result-words')).toHaveText('1個')
-  await expect(spoken(page, '#result-weak')).toHaveText(`まちがえやすかったキー: ${missed.toUpperCase()}`)
+  await expect(page.locator('#result-title')).toHaveText(`${points}点`)
+  await expect(page.locator('#result-best')).toHaveText('最高得点！')
+  expect((await resultRows(page))[0]).toBe('打った言葉 1個')
+  await expect(page.locator('#result-weak p')).toHaveText(missed.toUpperCase())
   await page.locator('#again').click()
   await page.clock.runFor(COUNTDOWN_MS)
   await expect(page.locator('#result')).toBeHidden()
@@ -119,7 +119,7 @@ test('60秒で終わり、結果と最高得点が出て、もう一度遊べる
   // 次は1つも打ち切らずに終える
   await page.keyboard.press(await nextKey(page))
   await page.clock.runFor(60_000 + RESULT_MS)
-  await expect(spoken(page, '#result-best')).toHaveText(`最高得点 ${points}点`)
+  await expect(page.locator('#result-best')).toHaveText(`最高得点 ${points}点`)
   const records = `最高記録: 1位 ${points}点。直近3回: 前回 0点、2回前 ${points}点`
   const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual([records, none, none])
@@ -222,7 +222,7 @@ test.describe('スマホ', () => {
     expect(await page.locator('#flick').boundingBox()).toEqual(board)
 
     await page.clock.runFor(60_000 + RESULT_MS)
-    await expect(page.locator('#result-title')).toHaveText('フリック ふつう')
+    await expect(page.locator('#result-level')).toHaveText('フリック ふつう')
     await page.locator('#change').click()
     await expect(page.locator('#levels .best .spoken')).toHaveText(`最高 ${points}点`)
     await page.locator('#methods label', { hasText: 'QWERTY' }).click()

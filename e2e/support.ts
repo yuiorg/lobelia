@@ -108,6 +108,10 @@ export async function hidePage(page: Page) {
   })
 }
 
+/** 終わった画面の結果を、「得点 120」のような1行ずつの文にする。 */
+export const resultRows = (page: Page) =>
+  page.locator('#result-rows > div').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' ')))
+
 /** 絵で見せている所の、読み上げの文。画面の絵と同じことを伝えている。 */
 export const spoken = (page: Page, selector: string) => page.locator(`${selector} .spoken`)
 

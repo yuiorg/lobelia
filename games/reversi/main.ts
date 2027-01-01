@@ -16,6 +16,7 @@ import { TURN_MS, playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
+import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -33,8 +34,6 @@ const newButton = element<HTMLButtonElement>('new')
 const pass = element('pass')
 const panel = element('panel')
 const panelTitle = element('panel-title')
-const panelScore = element('panel-score')
-const panelRecord = element('panel-record')
 const againButton = element<HTMLButtonElement>('again')
 const chooser = element('chooser')
 
@@ -253,17 +252,21 @@ const stone = (color: Color) => `<span data-disc="${color === BLACK ? 'black' : 
 
 function finish(byPlayer: boolean) {
   const { level, color, game, undos } = match
-  const { title, picture, field, sound: event } = resultOf(color, game.board)
+  const { title, field, sound: event } = resultOf(color, game.board)
   const record = recordOf(level)
   record[field]++
   records.set(level, formatRecord(record))
   save(recordKey(level), formatRecord(record))
   render()
   sound(event, byPlayer)
-  showSign(panelTitle, picture, title)
+  panelTitle.textContent = title
   const [mine, theirs] = [count(game.board, color), count(game.board, -color as Color)]
-  showSign(panelScore, `${stone(color)}${mine} − ${theirs}${stone(-color as Color)}${undosPicture(undos)}`, `${mine}対${theirs}、戻した回数 ${undos}`)
-  showRecord(panelRecord, level)
+  showResultRows([
+    ['あなた', `${stone(color)}${mine}個`],
+    ['相手', `${stone(-color as Color)}${theirs}個`],
+    ['戻した回数', `${undos}回`],
+    [`通算 ${LEVEL_NAMES[level]}`, describeRecord(record)],
+  ])
   recordPlay(recordBook(level), mine - theirs, { undos })
   panelTimer = window.setTimeout(() => {
     panel.hidden = false

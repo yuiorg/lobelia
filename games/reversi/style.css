@@ -340,8 +340,14 @@ h2 {
 
 #panel h2 {
   color: #a36d00;
-  font-size: 2.5rem;
+  font-size: 2rem;
   line-height: 1.2;
+}
+
+#result-rows .stone {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -3px;
 }
 
 #message .icon {
@@ -350,11 +356,6 @@ h2 {
 
 #message.passed .icon {
   color: inherit;
-}
-
-#panel-score {
-  font-size: 1.25rem;
-  font-weight: 700;
 }
 
 .actions {

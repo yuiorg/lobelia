@@ -478,20 +478,14 @@ function draw() {
   } else if (game.phase === 'completed') {
     drawSign('trophy', '#c98a06')
     // 残ったボールの分のボーナス
-    drawIcon(context, 'star', FIELD.width / 2 + 16, 491, '#e0a313', 0.85)
-    drawText(`+${BONUS_PER_LIFE * game.lives}`, FIELD.width / 2 + 32, 498, '600 20px', TEXT, 'left')
-    drawText(`×${game.lives}`, FIELD.width / 2 - 14, 498, '600 20px', TEXT, 'right')
-    context.beginPath()
-    context.fillStyle = BALL_COLOR
-    context.arc(FIELD.width / 2 - 58, 491, 7, 0, Math.PI * 2)
-    context.fill()
+    drawText(`残りのボール${game.lives}個で +${BONUS_PER_LIFE * game.lives}`, FIELD.width / 2, 498, '600 20px', TEXT, 'center')
   } else if (game.phase === 'over') {
     drawIcon(context, 'dizzy', FIELD.width / 2, 330, BALL_COLOR, 4)
   }
   if ((game.phase === 'completed' || game.phase === 'over') && isNewBest(best)) {
     // 王冠をかぶせて、最高得点を更新したことを知らせる
     drawIcon(context, 'crown', FIELD.width / 2, 270, '#e0a313', 2.2)
-    drawText(String(best.best), FIELD.width / 2, 550, '700 28px', '#a36d00', 'center')
+    drawText(`最高得点 ${best.best}`, FIELD.width / 2, 550, '700 26px', '#a36d00', 'center')
   }
 }
 

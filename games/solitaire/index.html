@@ -36,14 +36,15 @@
       <div class="stage">
         <div id="board" role="group" aria-label="盤面"></div>
         <button id="finish" type="button" aria-label="残りを片付ける" data-icon="cards fast" hidden></button>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-result panel-joker panel-best" hidden>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-note panel-best result-rows panel-joker" hidden>
           <h2 id="panel-title"></h2>
-          <p id="panel-result"></p>
-          <p id="panel-joker"><span class="spoken">ジョーカーを使ったので、最高記録には載りません</span><span data-icon="joker noCrown"></span></p>
-          <p id="panel-best"><span class="spoken">最短時間！</span><span data-icon="crown"></span></p>
+          <p id="panel-note" class="spoken">今のゲームには戻れなくなります。</p>
+          <p id="panel-best"><span data-icon="crown"></span>最短時間！</p>
+          <dl id="result-rows"></dl>
+          <p id="panel-joker"><span data-icon="joker"></span>を使ったので、最高記録には載りません</p>
           <div class="actions">
-            <button id="continue" type="button" aria-label="続ける" data-icon="play"></button>
-            <button id="again" type="button" aria-label="新しく配る" data-icon="retry"></button>
+            <button id="continue" type="button" >続ける</button>
+            <button id="again" type="button">新しく配る</button>
           </div>
         </div>
       </div>
