@@ -208,6 +208,27 @@ for (const game of games) for (const name of ['遊び方', '記録']) {
   })
 }
 
+for (const game of games) {
+  test(`${game}: 遊び方に未読の印が付き、開くと消えて、中身が変わると戻る`, async ({ page }) => {
+    await page.goto(`games/${game}/index.html`)
+    const button = page.locator('#help-button')
+    const mark = () => button.evaluate((element) => getComputedStyle(element, '::after').content)
+    await expect(button).toHaveAccessibleDescription('未読')
+    expect(await mark()).toBe('""')
+    await button.click()
+    await page.keyboard.press('Escape')
+    await expect(button).toHaveAccessibleDescription('遊び方')
+    expect(await mark()).toBe('none')
+    await page.reload()
+    await expect(button).toHaveAccessibleDescription('遊び方')
+
+    // 前に見たのが、今とは違う中身だったとき
+    await page.evaluate((key) => localStorage.setItem(key, '前の中身'), `${game}-help-seen`)
+    await page.reload()
+    await expect(button).toHaveAccessibleDescription('未読')
+  })
+}
+
 /** 難しさを選ぶゲーム。棒の絵では伝わらなかったので、画面に見える言葉で出す。 */
 const LEVEL_WORDS: Record<string, string[]> = {
   minesweeper: ['初級', '中級', '上級'],

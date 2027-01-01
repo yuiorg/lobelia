@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import type { Plugin } from 'vite'
+import { helpVersions } from './src/helpVersions.ts'
 import { icon } from './src/icons.ts'
 import { dayOf, readNames, readUpdates } from './updates.ts'
 import type { Update } from './updates.ts'
@@ -17,10 +18,16 @@ const clutter = () =>
 const CLUTTER = ['pencil', 'marble', 'acorn', 'clip', 'eraser', 'star', 'crayon', 'button']
 
 /** タブのアイコン。ゲームのページには、そのゲームのアイコンを付ける。 */
-function favicon(path: string): string {
-  const game = /^\/games\/([^/]+)\//.exec(path)?.[1]
+function favicon(game: string | undefined): string {
   return `<link rel="icon" type="image/svg+xml" href="${game ? `/games/${game}/icon.svg` : '/src/site/favicon.svg'}" />
     <link rel="apple-touch-icon" href="/src/site/apple-touch-icon.png" />`
+}
+
+/** 遊び方のダイアログに、中身の目印を付ける。未読の印を出すかを src/help.ts が決めるのに使う。 */
+function markHelp(html: string, game: string): string {
+  const help = /(<dialog id="help")(.*?)(?=<form|<\/dialog>)/s
+  if (!help.test(html)) throw new Error(`games/${game}/index.html に、遊び方の <dialog id="help"> がありません`)
+  return html.replace(help, (_, open, items) => `${open} data-game="${game}" data-versions="${helpVersions(items).join(' ')}"${items}`)
 }
 
 /** 「デッキ構築カードゲーム」のような長い名前を、カタカナの言葉の前で折り返せるようにする。 */
@@ -73,7 +80,9 @@ export function gameList(): Plugin {
       // アイコンも、ほかの画像と同じようにビルドの対象にする
       order: 'pre',
       handler(source, { path }) {
-        const html = source.replace('<link rel="icon" href="data:," />', () => favicon(path))
+        const game = /^\/games\/([^/]+)\//.exec(path)?.[1]
+        const html = source.replace('<link rel="icon" href="data:," />', () => favicon(game))
+        if (game) return markHelp(html, game)
         const updates = readUpdates().filter(({ hidden }) => !hidden)
         if (path === '/index.html') return addToList(html, updates).replace('<!-- clutter -->', clutter)
         if (path === '/updates.html') {
