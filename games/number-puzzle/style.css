@@ -366,10 +366,6 @@ p {
 
 /* 幅の狭いスマホや、横向きのスマホでも、得点の行と、大きさの選択の行を、それぞれ1行に収める */
 @media (max-width: 380px), (orientation: landscape) and (max-height: 500px) {
-  h1 {
-    font-size: 1.125rem;
-  }
-
   fieldset label {
     padding-inline: 8px;
   }

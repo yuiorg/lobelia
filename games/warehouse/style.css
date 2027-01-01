@@ -308,6 +308,10 @@ h2 {
     font-size: 1rem;
   }
 
+  header {
+    flex-wrap: wrap;
+  }
+
   .controls {
     flex-wrap: wrap;
   }

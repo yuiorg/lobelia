@@ -13,6 +13,7 @@
         <h1>デッキ構築カードゲーム</h1>
         <nav>
           <button id="sound" type="button"></button>
+          <button id="records-button" type="button" aria-haspopup="dialog" aria-label="記録" data-icon="crown"></button>
           <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
           <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
@@ -50,7 +51,6 @@
         <div id="choice" class="cover" role="dialog" aria-labelledby="choice-title" hidden>
           <h2 id="choice-title"></h2>
           <p id="choice-text"></p>
-          <div id="choice-records" class="compact" hidden></div>
           <div id="choice-cards"></div>
           <div id="choice-actions" class="actions"></div>
         </div>
@@ -62,7 +62,6 @@
             <label><input type="radio" name="level" value="normal" autocomplete="off" checked /><span data-icon="level2"></span><span class="spoken">ふつう</span><small></small></label>
             <label><input type="radio" name="level" value="hard" autocomplete="off" /><span data-icon="level3"></span><span class="spoken">むずかしい</span><small></small></label>
           </fieldset>
-          <div id="level-records" class="compact"></div>
           <div class="actions">
             <button id="start" type="button" aria-label="始める" data-icon="play"></button>
             <button id="close" type="button" class="sub" aria-label="閉じる" data-icon="close"></button>

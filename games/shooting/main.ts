@@ -1,7 +1,7 @@
 import { parseBest } from '../../src/best.ts'
-import { loadRecords, recordPlay } from '../../src/records.ts'
+import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { DIFFICULTIES, bestKey } from './difficulty.ts'
@@ -17,7 +17,7 @@ import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
 import { STAGES } from './stages.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon } from '../../src/icons.ts'
+import { icon, levelIcon } from '../../src/icons.ts'
 import type { Icon } from '../../src/icons.ts'
 import { fillIcons, showButton, showSound } from '../../src/signs.ts'
 
@@ -46,8 +46,6 @@ let best = parseBest(load(bestKey(difficulty)))
 let isNewBest = false
 /** 今のゲームを始めたときの最高得点。 */
 let bestBefore = best
-/** 終わった回が、最高記録の何番目か。 */
-let rank: number | undefined
 let effects = createEffects()
 /** 終わってからの秒数。 */
 let endedFor = 0
@@ -95,7 +93,6 @@ function reset() {
   best = Math.max(best, parseBest(load(bestKey(difficulty))))
   isNewBest = false
   bestBefore = best
-  rank = undefined
   setState('ready')
 }
 
@@ -108,23 +105,18 @@ function react(events: readonly GameEvent[]) {
   updateBest()
   if (game.phase === 'over' || game.phase === 'completed') {
     endedFor = 0
-    rank = recordPlay(recordBook(), game.score).rank
+    recordPlay(recordBook(difficulty), game.score)
     setState('ended')
   }
 }
 
-const recordsElement = document.querySelector<HTMLElement>('#records')!
-const recordBook = (): RecordBook => ({ key: `shooting-records-${difficulty}`, oldBest: bestBefore })
+const LEVELS: [Difficulty, string][] = [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'むずかしい']]
 
-/** 始める前と、結果が出ている間だけ、記録を画面に重ねる。毎回の描画で呼ばれるので、変わるときだけ読み直す。 */
-let shownRecords = ''
-function updateRecords() {
-  recordsElement.hidden = state !== 'ready' && (state !== 'ended' || endedFor < resultDelay())
-  const now = recordsElement.hidden ? '' : `${state} ${difficulty}`
-  if (now === shownRecords) return
-  shownRecords = now
-  if (now) showRecords(recordsElement, loadRecords(recordBook()), { speak: (score) => `${score}点`, rank })
-}
+/** 今の難しさでは、遊んでいる間に最高得点を書き換えるので、始めたときの最高得点を渡す。 */
+const recordBook = (of: Difficulty): RecordBook => ({
+  key: `shooting-records-${of}`,
+  oldBest: of === difficulty ? bestBefore : parseBest(load(bestKey(of))),
+})
 
 function updateBest() {
   if (game.score <= best) return
@@ -169,6 +161,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseIfPlaying()
 })
 setUpHelp({ onOpen: pauseIfPlaying })
+setUpRecords(
+  () => LEVELS.map(([of, name], i) => ({ book: recordBook(of), picture: levelIcon(i), name })),
+  { speak: (score) => `${score}点` },
+  { onOpen: pauseIfPlaying },
+)
 window.addEventListener('blur', () => {
   // キーを押したまま移ると keyup が届かないので、離したことにする
   keys.clear()
@@ -391,7 +388,6 @@ function frame(now: number) {
   const description = describe()
   if (canvas.getAttribute('aria-label') !== description) canvas.setAttribute('aria-label', description)
   showGuide()
-  updateRecords()
   requestAnimationFrame(frame)
 }
 

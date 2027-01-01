@@ -1,7 +1,7 @@
 import { setUpHelp } from '../../src/help.ts'
 import { icon, levelIcon } from '../../src/icons.ts'
-import { loadRecords, recordPlay } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import { recordPlay } from '../../src/records.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import { fillIcons, showButton, showSign, showSound, sign } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
@@ -62,7 +62,6 @@ const sound = (name: Sound) => soundOn && playSound(name)
 
 const LEVEL_KEY = 'flash-math-level'
 const bookOf = (level: Level) => ({ key: `flash-math-records-${level}` })
-const speak = (score: number) => `${score}問`
 
 // ---- ゲーム ----
 
@@ -179,7 +178,7 @@ function answer() {
 function finish() {
   setPhase('over')
   const { level, cleared, numbers } = game
-  const { records, rank } = recordPlay(bookOf(level), cleared)
+  const { rank } = recordPlay(bookOf(level), cleared)
   showSign(
     element('result-title'),
     `${levelIcon(LEVELS.indexOf(level))}${icon('check')}${cleared}`,
@@ -188,7 +187,6 @@ function finish() {
   const sum = `${numbers.join(' + ')} = `
   const wrong = typed ? `${icon('close')}<s>${typed}</s>` : ''
   showSign(element('result-sum'), `<span>${sum}<b>${totalOf(game)}</b></span>${wrong}`, `${sum}${totalOf(game)}、入れた答えは${typed}`)
-  showRecords(element('result-records'), records, { speak, rank })
   result.hidden = false
   play.inert = true
   sound(rank === 0 ? 'best' : 'finish')
@@ -245,14 +243,11 @@ window.addEventListener('keydown', (event) => {
 
 const option = (level: Level) => chooser.querySelector<HTMLInputElement>(`input[value="${level}"]`)!
 const chosen = () => LEVELS.find((level) => option(level).checked)!
-const showChosenRecords = () => showRecords(element('chooser-records'), loadRecords(bookOf(chosen())), { speak })
-element('levels').addEventListener('change', showChosenRecords)
 
 function showChooser() {
   if (!chooser.hidden) return
   pause()
   option(game.level).checked = true
-  showChosenRecords()
   // 途中のゲームがあるときだけ、戻れるようにする
   closeButton.hidden = phase === 'over'
   chooser.hidden = false
@@ -282,4 +277,9 @@ chooser.addEventListener('keydown', (event) => {
 
 document.addEventListener('visibilitychange', () => document.hidden && pause())
 setUpHelp({ onOpen: pause })
+setUpRecords(
+  () => LEVELS.map((level, i) => ({ book: bookOf(level), picture: levelIcon(i), name: LEVEL_NAMES[level] })),
+  { speak: (score) => `${score}問` },
+  { onOpen: pause },
+)
 showChooser()

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { PHONE, expect, hidePage, openGame, reload, spoken, test } from './support.ts'
+import { PHONE, expect, hidePage, openGame, readRecords, reload, spoken, test } from './support.ts'
 
 /** 数字が全部出終わるまで時計を進め、画面に出た数字の合計を返す。 */
 async function watch(page: Page): Promise<number> {
@@ -26,7 +26,7 @@ const answer = async (page: Page, value: number) => {
   await page.keyboard.type(String(value))
   await page.keyboard.press('Enter')
 }
-const records = (page: Page, where: 'result' | 'chooser') => spoken(page, `#${where}-records`)
+const NO_RECORD = '最高記録: なし。直近の記録: なし'
 
 test.beforeEach(({ page }) => openGame(page, 'flash-math'))
 
@@ -51,19 +51,15 @@ test('まちがえると終わり、最高記録と直近の記録に載る', as
   await expect(spoken(page, '#message')).toHaveText('ちがいます')
   await page.clock.runFor(1000)
   await expect(spoken(page, '#result-sum')).toContainText(`= ${total}、入れた答えは${total + 1}`)
-  await expect(records(page, 'result')).toHaveText('最高記録: 1位 1問。直近の記録: 1問')
-  await expect(page.locator('#result-records .now')).toHaveCount(2)
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近の記録: 1問', NO_RECORD, NO_RECORD])
   // もう一度は、0問で終える
   await page.locator('#again').click()
   await answer(page, (await watch(page)) + 1)
   // 知らせている間に別のタブへ移っても、記録は残る
   await hidePage(page)
-  await expect(records(page, 'result')).toHaveText('最高記録: 1位 1問。直近の記録: 0問、1問')
+  await expect(page.locator('#result')).toBeVisible()
   await reload(page)
-  await expect(records(page, 'chooser')).toHaveText('最高記録: 1位 1問。直近の記録: 0問、1問')
-  // 記録は難しさごとに分かれる
-  await page.locator('#chooser label', { hasText: 'ふつう' }).click()
-  await expect(records(page, 'chooser')).toHaveText('最高記録: なし。直近の記録: なし')
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近の記録: 0問、1問', NO_RECORD, NO_RECORD])
 })
 
 test('見ている途中で別のタブへ移ると止まり、別の問題で続けられる', async ({ page }) => {

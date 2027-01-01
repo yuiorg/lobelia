@@ -1,7 +1,7 @@
 import { parseBest } from '../../src/best.ts'
-import { loadRecords, recordPlay } from '../../src/records.ts'
+import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
@@ -36,7 +36,6 @@ const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
 const panelScore = document.querySelector<HTMLElement>('#panel-score')!
 const panelBest = document.querySelector<HTMLElement>('#panel-best')!
-const panelRecords = document.querySelector<HTMLElement>('#panel-records')!
 const continueButton = document.querySelector<HTMLButtonElement>('#continue')!
 const againButton = document.querySelector<HTMLButtonElement>('#again')!
 
@@ -81,8 +80,6 @@ let state: 'playing' | 'reached' | 'over' | 'asking' = 'playing'
 let continued = false
 /** 今のゲームを始めたときの最高得点。 */
 let before = 0
-/** 終わった回が、最高記録の何番目か。 */
-let rank: number | undefined
 /** 数字の番号ごとの、画面の部品。同じ部品を動かし続けると、場所の変化が滑る動きになる。 */
 const elements = new Map<number, HTMLElement>()
 /** 合わさって消える途中の部品。 */
@@ -146,15 +143,17 @@ function showScore() {
   showSign(bestText, `${icon('crown')}${bests[size]}`, `最高 ${bests[size]}`)
 }
 
+const SIZES: readonly Size[] = [3, 4, 5]
+
 /** 今の最高得点がこのゲームで出したものなら、始めたときの最高得点を渡す。 */
-function recordBook(): RecordBook {
-  const best = bests[board.size]
-  return { key: `number-puzzle-records-${board.size}`, oldBest: best > score ? best : before }
+function recordBook(size: Size): RecordBook {
+  const best = Math.max(bests[size], parseBest(load(bestKey(size))))
+  return { key: `number-puzzle-records-${size}`, oldBest: size === board.size && best <= score ? before : best }
 }
 
 /** 1回のゲームの終わりに記録する。動かせなくなったときと、途中でやり直したとき。 */
 function recordGame() {
-  rank = recordPlay(recordBook(), score).rank
+  recordPlay(recordBook(board.size), score)
 }
 
 /** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */
@@ -185,7 +184,6 @@ function updatePanel() {
   panelScore.hidden = state === 'asking'
   showSign(panelScore, `${icon('star')}${score}`, `得点 ${score}`)
   panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
-  showRecords(panelRecords, loadRecords(recordBook()), { speak: (score) => `${score}点`, rank })
   continueButton.hidden = state === 'over'
   // キーボードだけでも、すぐ選べるようにする
   // 矢印キーで大きさを選んでいる途中なら、続けて選べるように焦点を動かさない
@@ -212,7 +210,6 @@ function start(game: Game) {
   const best = Math.max(bests[board.size], parseBest(load(bestKey(board.size))))
   // 始めたときの値がなければ、今の最高得点が、このゲームで出したものでないときだけ使う
   before = game.before ?? (best > score || isStuck(board) ? best : 0)
-  rank = undefined
   updateState()
   showScore()
   showGain(0)
@@ -337,6 +334,10 @@ sizeChoice.addEventListener('click', (event) => {
 })
 
 setUpHelp()
+setUpRecords(
+  () => SIZES.map((size) => ({ book: recordBook(size), picture: `${size}×${size}`, name: `${size}×${size}` })),
+  { speak: (score) => `${score}点` },
+)
 
 window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない

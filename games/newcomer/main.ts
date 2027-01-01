@@ -1,8 +1,7 @@
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { loadRecords, recordPlay } from '../../src/records.ts'
-import type { Records } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import { recordPlay } from '../../src/records.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import { fillIcons, showButton, showSign, showSound } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
@@ -21,7 +20,6 @@ const messageText = element('message')
 const stage = element('stage')
 const crowd = element('crowd')
 const startButton = element<HTMLButtonElement>('start')
-const recordsBox = element('records')
 const soundButton = element<HTMLButtonElement>('sound')
 
 /** 当てた子が喜ぶのを見せる時間（ミリ秒）。 */
@@ -58,8 +56,6 @@ let game: Game = parseGame(load(GAME_KEY)) ?? createGame(Math.random)
 let changing = false
 
 const BOOK = { key: 'newcomer-records' }
-/** 始める前と終わったあとに見せる記録。rank は、終わった回が最高記録の何番目に入ったか。 */
-let result: { records: Records; rank?: number } = { records: loadRecords(BOOK) }
 
 function update(changed: Game) {
   game = changed
@@ -90,7 +86,7 @@ function select(index: number) {
   const chosen = choose(game, index)
   if (chosen === game) return
   const finished = chosen.phase === 'over' || chosen.phase === 'cleared'
-  if (finished) result = recordPlay(BOOK, scoreOf(chosen))
+  if (finished) recordPlay(BOOK, scoreOf(chosen))
   update(chosen)
   if (game.phase === 'found') {
     sound('found', scoreOf(game))
@@ -105,10 +101,7 @@ function select(index: number) {
 function start() {
   if (game.phase === 'ready') goOn()
   else if (isFinished()) {
-    changeBehindCurtain(() => {
-      result = { records: loadRecords(BOOK) }
-      return createGame(Math.random)
-    })
+    changeBehindCurtain(() => createGame(Math.random))
   }
 }
 
@@ -163,8 +156,6 @@ function render() {
   showSign(messageText, picture, text)
   messageText.dataset.phase = phase
   const waiting = phase === 'ready' || isFinished()
-  recordsBox.hidden = !waiting
-  if (waiting) showRecords(recordsBox, result.records, { speak: (score) => `${score}人`, rank: result.rank })
   startButton.hidden = !waiting
   if (phase === 'ready') showButton(startButton, icon('play'), '始める')
   else showButton(startButton, icon('retry'), 'もう一度')
@@ -172,6 +163,7 @@ function render() {
 
 startButton.addEventListener('click', start)
 setUpHelp()
+setUpRecords(() => [{ book: BOOK }], { speak: (score) => `${score}人` })
 render()
 // 当てた直後に閉じていたら、その次から続ける
 if (game.phase === 'found') goOn()

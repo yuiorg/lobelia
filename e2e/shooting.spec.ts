@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { FIELD } from '../games/shooting/field.ts'
 import { BULLET_RADIUS } from '../games/shooting/pattern.ts'
 import { PLAYER, START } from '../games/shooting/player.ts'
-import { PHONE, centerOf, createFinger, drawn, expect, hidePage, openGame, reload, test } from './support.ts'
+import { PHONE, centerOf, createFinger, drawn, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
 
 /** 自機の位置。当たり判定の丸から読む。 */
 async function player(page: Page) {
@@ -84,7 +84,8 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await lose(page)
   expect(await described(page)).toContain('残り 0')
   const score = scoreOf(await described(page))
-  await expect(page.locator('#records')).toContainText(`最高記録: 1位 ${score}点。直近の記録: ${score}点`)
+  const none = '最高記録: なし。直近の記録: なし'
+  expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点。直近の記録: ${score}点`, none])
   await expect(page.locator('[value=easy]')).toBeEnabled()
 
   await page.clock.runFor(1100)
@@ -92,7 +93,6 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await page.clock.runFor(50)
   expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 1']))
   expect(await described(page)).not.toContain('ゲームオーバー')
-  await expect(page.locator('#records')).toBeHidden()
 })
 
 test('遊び方を開いている間は止まり、キーを押してもゲームは進まない', async ({ page }) => {

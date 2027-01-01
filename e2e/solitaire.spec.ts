@@ -6,7 +6,7 @@ import type { Move } from '../games/solitaire/rules.ts'
 import { autoMove, finishMoves } from '../games/solitaire/auto.ts'
 import { formatGame } from '../games/solitaire/saved.ts'
 import { shuffleSolvable, solve } from '../games/solitaire/solver.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, reload, seededRandom, spoken, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, seededRandom, spoken, test } from './support.ts'
 
 /** openGame と同じ順の乱数で配った、最初のゲームと、クリアまでの操作。 */
 const first = createGame(shuffleSolvable(seededRandom(), 1), 1)
@@ -117,7 +117,8 @@ test('最後の1枚を組札に重ねるとクリアになり、新しく配れ�
   await expect(spoken(page, '#time'), 'クリアしたら時計が止まる').toHaveText('1分05秒')
 
   await expect(panel).toContainText('最短時間！')
-  await expect(panel).toContainText('最高記録: 1位 1分05秒。直近の記録: 1分05秒')
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 1分05秒。直近の記録: 1分05秒', '最高記録: なし。直近の記録: なし'])
+  await page.locator('#again').focus()
 
   await page.keyboard.press('Enter')
   await expect(spoken(page, '#best')).toHaveText('最短 1分05秒')
@@ -161,7 +162,7 @@ test('最短より遅いクリアでは、記録を変えない。開き直し�
   const panel = page.getByRole('dialog', { name: 'クリア！' })
   await expect(panel).toContainText('時間 1分05秒')
   await expect(page.getByText('最短時間！')).toBeHidden()
-  await expect(panel).toContainText('最高記録: 1位 1分00秒、2位 1分05秒。直近の記録: 1分05秒')
+  expect((await readRecords(page))[0]).toBe('最高記録: 1位 1分00秒、2位 1分05秒。直近の記録: 1分05秒')
   await expect(spoken(page, '#best')).toHaveText('最短 1分00秒')
 })
 

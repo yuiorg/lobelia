@@ -1,6 +1,6 @@
-import { loadRecords, recordPlay } from '../../src/records.ts'
+import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { chooseMove } from './ai.ts'
@@ -33,8 +33,6 @@ const panel = element('panel')
 const panelTitle = element('panel-title')
 const panelScore = element('panel-score')
 const panelRecord = element('panel-record')
-const panelRecords = element('panel-records')
-const levelRecords = element('level-records')
 const againButton = element<HTMLButtonElement>('again')
 const chooser = element('chooser')
 
@@ -259,8 +257,7 @@ function finish(byPlayer: boolean) {
   const [mine, theirs] = [count(game.board, color), count(game.board, -color as Color)]
   showSign(panelScore, `${stone(color)}${mine} − ${theirs}${stone(-color as Color)}`, `${mine}対${theirs}`)
   showRecord(panelRecord, level)
-  const { records: played, rank } = recordPlay(recordBook(level), mine - theirs)
-  showRecords(panelRecords, played, { ...differenceView, rank })
+  recordPlay(recordBook(level), mine - theirs)
   panelTimer = window.setTimeout(() => {
     panel.hidden = false
     if (chooser.hidden) againButton.focus({ preventScroll: true })
@@ -275,14 +272,9 @@ function jump(game: Game) {
 
 const option = (value: string) => chooser.querySelector<HTMLInputElement>(`input[value="${value}"]`)!
 
-const chosenLevel = () => LEVELS.find((level) => option(level).checked)!
-const showLevelRecords = () => showRecords(levelRecords, loadRecords(recordBook(chosenLevel())), differenceView)
-element('levels').addEventListener('change', showLevelRecords)
-
 function showChooser() {
   for (const level of LEVELS) option(level).parentElement!.querySelector('small')!.textContent = markRecord(recordOf(level))
   option(match.level).checked = true
-  showLevelRecords()
   option(match.color === BLACK ? 'black' : 'white').checked = true
   chooser.hidden = false
   render()
@@ -297,7 +289,7 @@ function closeChooser() {
 }
 
 function start() {
-  match.level = chosenLevel()
+  match.level = LEVELS.find((level) => option(level).checked)!
   match.color = option('black').checked ? BLACK : WHITE
   closeChooser()
   jump(createGame())
@@ -317,6 +309,10 @@ element('look').addEventListener('click', () => {
   newButton.focus({ preventScroll: true })
 })
 setUpHelp()
+setUpRecords(
+  () => LEVELS.map((level, i) => ({ book: recordBook(level), picture: levelIcon(i), name: LEVEL_NAMES[level] })),
+  differenceView,
+)
 
 window.addEventListener('keydown', (event) => event.key === 'Escape' && closeChooser())
 

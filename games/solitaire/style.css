@@ -334,6 +334,10 @@ button[hidden] {
     font-size: 1rem;
   }
 
+  header {
+    flex-wrap: wrap;
+  }
+
   fieldset {
     margin-left: 0;
   }

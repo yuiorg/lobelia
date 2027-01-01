@@ -13,6 +13,7 @@
         <h1>リバーシ</h1>
         <nav>
           <button id="sound" type="button"></button>
+          <button id="records-button" type="button" aria-haspopup="dialog" aria-label="記録" data-icon="crown"></button>
           <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
           <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
@@ -37,7 +38,6 @@
           <h2 id="panel-title"></h2>
           <p id="panel-score"></p>
           <p id="panel-record"></p>
-          <div id="panel-records" class="compact"></div>
           <div class="actions">
             <button id="again" type="button" aria-label="もう一度" data-icon="retry"></button>
             <button id="change" type="button" aria-label="強さを変える" data-icon="robot level2"></button>
@@ -52,7 +52,6 @@
             <label><input type="radio" name="level" value="normal" autocomplete="off" /><span data-icon="level2"></span><span class="spoken">ふつう</span><small></small></label>
             <label><input type="radio" name="level" value="hard" autocomplete="off" /><span data-icon="level3"></span><span class="spoken">つよい</span><small></small></label>
           </fieldset>
-          <div id="level-records" class="compact"></div>
           <fieldset id="colors">
             <legend><span data-icon="person"></span><span class="spoken">あなたの石</span></legend>
             <label><input type="radio" name="color" value="black" autocomplete="off" /><span class="pick" data-disc="black"><span class="stone"></span>1</span><span class="spoken">黒、先に置く</span></label>

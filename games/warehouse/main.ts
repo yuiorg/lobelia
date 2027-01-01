@@ -1,6 +1,7 @@
 import { parseBest } from '../../src/best.ts'
 import { recordPlay } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import type { RecordBook } from '../../src/records.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
@@ -31,7 +32,6 @@ const panel = element('panel')
 const panelTitle = element('panel-title')
 const panelResult = element('panel-result')
 const panelBest = element('panel-best')
-const panelRecords = element('panel-records')
 const nextButton = element<HTMLButtonElement>('next')
 const againButton = element<HTMLButtonElement>('again')
 const chooser = element('chooser')
@@ -106,6 +106,12 @@ function loadBest(index: number): number {
   bests[index] = records.length > 0 ? Math.min(...records) : 0
   return bests[index]
 }
+
+const recordBook = (index: number): RecordBook => ({
+  key: `warehouse-records-${LEVELS[index].id}`,
+  lowerIsBetter: true,
+  oldBest: loadBest(index) || null,
+})
 
 function createPiece(className: string, cell: number, content = ''): HTMLElement {
   const piece = document.createElement('div')
@@ -225,9 +231,7 @@ function finish() {
   const { fewest } = LEVELS[current]
   const count = game.moves.length
   const best = loadBest(current)
-  const book = { key: `warehouse-records-${LEVELS[current].id}`, lowerIsBetter: true, oldBest: best || null }
-  const { records, rank } = recordPlay(book, count)
-  showRecords(panelRecords, records, { speak: (moves) => `${moves}手`, rank })
+  recordPlay(recordBook(current), count)
   const improved = best === 0 || count < best
   if (improved) {
     bests[current] = count
@@ -420,6 +424,11 @@ for (const type of ['pointerup', 'pointercancel', 'pointerleave']) undoButton.ad
 undoButton.addEventListener('click', (event) => event.detail === 0 && undoMove())
 
 setUpHelp()
+// 面が多いので、今の面の記録だけを見せる
+setUpRecords(
+  () => [{ book: recordBook(current), picture: `${icon('flag')}${current + 1}`, name: `${current + 1}面` }],
+  { speak: (moves) => `${moves}手` },
+)
 for (const piece of document.querySelectorAll<HTMLElement>('[data-piece]')) piece.innerHTML = piece.dataset.piece === 'box' ? BOX : PLAYER
 
 window.addEventListener('keydown', (event) => {

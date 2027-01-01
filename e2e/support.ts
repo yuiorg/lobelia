@@ -110,3 +110,13 @@ export async function hidePage(page: Page) {
 
 /** 絵で見せている所の、読み上げの文。画面の絵と同じことを伝えている。 */
 export const spoken = (page: Page, selector: string) => page.locator(`${selector} .spoken`)
+
+/** 記録のダイアログを開いて、難しさなどで分かれた記録の読み上げの文を読み、閉じる。 */
+export async function readRecords(page: Page): Promise<string[]> {
+  await page.locator('#records-button').click()
+  await expect(page.getByRole('dialog', { name: '記録' })).toBeVisible()
+  const texts = await spoken(page, '#records .records').allTextContents()
+  await page.locator('#records form button').click()
+  await expect(page.locator('#records')).toBeHidden()
+  return texts
+}

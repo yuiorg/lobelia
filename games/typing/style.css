@@ -686,13 +686,6 @@ fieldset small {
     padding: 4px;
   }
 
-  /* 結果は数が多いので、横にも並べて1画面に収める */
-  #result {
-    flex-flow: row wrap;
-    align-content: center;
-    gap: 8px 16px;
-  }
-
   fieldset label {
     min-height: 66px;
   }

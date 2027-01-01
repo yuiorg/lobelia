@@ -1,7 +1,7 @@
 import { parseBest } from '../../src/best.ts'
-import { loadRecords, recordPlay } from '../../src/records.ts'
+import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
@@ -106,7 +106,6 @@ const recordBook = (level: Level, method: Method): RecordBook => ({
   key: `typing-records-${method === 'flick' ? 'flick-' : ''}${level}`,
   oldBest: bestOf(level, method),
 })
-const speakScore = (score: number) => `${score}点`
 
 // ---- ゲーム ----
 
@@ -197,8 +196,7 @@ function finish() {
   const key = bestKey(level, game.method)
   const best = bestOf(level, game.method)
   const isBest = game.score > best
-  const { records, rank } = recordPlay(recordBook(level, game.method), game.score)
-  showRecords(element('result-records'), records, { speak: speakScore, rank })
+  recordPlay(recordBook(level, game.method), game.score)
   if (isBest) {
     bests.set(key, game.score)
     save(key, String(game.score))
@@ -419,12 +417,7 @@ function showBests() {
     showSign(option(level).parentElement!.querySelector('.best')!, `${icon('crown')}${best}`, best > 0 ? `最高 ${best}点` : '')
   }
 }
-const showLevelRecords = () => {
-  const level = LEVELS.find((level) => option(level).checked)!
-  showRecords(element('level-records'), loadRecords(recordBook(level, chosenMethod())), { speak: speakScore })
-}
 element('methods').addEventListener('change', showBests)
-chooser.addEventListener('change', showLevelRecords)
 
 function showChooser() {
   if (!chooser.hidden) return
@@ -432,7 +425,6 @@ function showChooser() {
   option(level).checked = true
   option(game.method).checked = true
   showBests()
-  showLevelRecords()
   // 途中のゲームがあるときだけ、戻れるようにする
   closeButton.hidden = !playing
   chooser.hidden = false
@@ -488,6 +480,19 @@ window.addEventListener('keydown', (event) => {
 
 document.addEventListener('visibilitychange', () => document.hidden && pause())
 setUpHelp({ onOpen: pause })
+// 選ぶ画面が出ていれば、そこで選んでいる打ち方の記録を見せる
+setUpRecords(
+  () => {
+    const method = chooser.hidden ? game.method : chosenMethod()
+    return LEVELS.map((level, i) => ({
+      book: recordBook(level, method),
+      picture: `${canFlick ? icon(method === 'flick' ? 'tap' : 'keyboard') : ''}${levelIcon(i)}`,
+      name: `${LEVEL_NAMES[level]}${method === 'flick' ? '（フリック）' : ''}`,
+    }))
+  },
+  { speak: (score) => `${score}点` },
+  { onOpen: pause },
+)
 
 render()
 showTime()

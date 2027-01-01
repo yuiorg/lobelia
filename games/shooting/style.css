@@ -110,20 +110,6 @@ canvas {
   background: #16244a;
 }
 
-/* 始める前と終わったあとに、記録を画面に重ねる。押しても、ゲームの操作になる */
-.screen {
-  position: relative;
-}
-
-#records {
-  position: absolute;
-  bottom: 6px;
-  left: 50%;
-  width: min(100% - 16px, 320px);
-  translate: -50%;
-  pointer-events: none;
-}
-
 /* 機体が隠れないように、遊んでいる間は矢印を消す */
 .playing canvas {
   cursor: none;
@@ -172,17 +158,8 @@ canvas {
     width: auto;
   }
 
-  .screen {
+  canvas {
     grid-area: 1 / 2 / 4 / 3;
-  }
-
-  /* 画面が小さいので、左の空いている所に出す */
-  .screen #records {
-    right: calc(100% + 24px);
-    bottom: 0;
-    left: auto;
-    width: 352px;
-    translate: none;
   }
 }
 

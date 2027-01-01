@@ -43,11 +43,11 @@ for (const game of games) {
   })
 }
 
-for (const game of games) {
-  test(`${game}: 遊び方はダイアログで出し、閉じるとゲームに戻る`, async ({ page }) => {
+for (const game of games) for (const name of ['遊び方', '記録']) {
+  test(`${game}: ${name}はダイアログで出し、閉じるとゲームに戻る`, async ({ page }) => {
     await page.goto(`games/${game}/index.html`)
-    const help = page.getByRole('dialog', { name: '遊び方' })
-    const button = page.getByRole('button', { name: '遊び方' })
+    const help = page.getByRole('dialog', { name })
+    const button = page.getByRole('button', { name, exact: true })
     await expect(help).toBeHidden()
 
     await button.click()
@@ -57,7 +57,7 @@ for (const game of games) {
 
     // 枠の中を押しても閉じず、外を押すと閉じる
     await button.click()
-    await help.getByRole('heading').click()
+    await help.getByRole('heading', { level: 2 }).click()
     await expect(help).toBeVisible()
     await page.mouse.click(3, 3)
     await expect(help).toBeHidden()
@@ -82,10 +82,10 @@ test.describe('スマホ', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width)
     })
 
-    test(`${game}: 遊び方を指で開いて閉じられ、1画面に収まる`, async ({ page }) => {
+    for (const name of ['遊び方', '記録']) test(`${game}: ${name}を指で開いて閉じられ、1画面に収まる`, async ({ page }) => {
       await page.goto(`games/${game}/index.html`)
-      const help = page.getByRole('dialog', { name: '遊び方' })
-      await page.getByRole('button', { name: '遊び方' }).tap()
+      const help = page.getByRole('dialog', { name })
+      await page.getByRole('button', { name, exact: true }).tap()
       await expect(help).toBeVisible()
       expect(await help.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true)
       await help.getByRole('button', { name: '閉じる' }).tap()

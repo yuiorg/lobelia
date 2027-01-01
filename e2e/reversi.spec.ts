@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { placeable } from '../games/reversi/rules.ts'
 import { parseMatch } from '../games/reversi/saved.ts'
-import { PHONE, expect, openGame, reload, spoken, test } from './support.ts'
+import { PHONE, expect, openGame, readRecords, reload, spoken, test } from './support.ts'
 
 /** 相手が置くまでの時間と、パスのときの時間、結果が出るまでの時間。 */
 const REPLY_MS = 800
@@ -82,15 +82,12 @@ test('最後まで対局でき、結果と成績が出て、もう一度遊べ�
   const difference = Math.abs(Number(mine) - Number(theirs))
   const played = difference === 0 ? '引き分け' : `${difference}個差で${Number(mine) > Number(theirs) ? '勝ち' : '負け'}`
   const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played}` : 'なし'}。直近の記録: ${played}`
-  await expect(spoken(page, '#panel-records')).toHaveText(records)
+  const none = '最高記録: なし。直近の記録: なし'
+  expect(await readRecords(page)).toEqual([records, none, none])
   await page.locator('#look').click()
   await expect(page.locator('#panel')).toBeHidden()
   await page.locator('#new').click()
   await expect(page.locator('#levels small').first()).toHaveText(marks)
-  await expect(spoken(page, '#level-records')).toHaveText(records)
-  await page.locator('#chooser label', { hasText: 'つよい' }).click()
-  await expect(spoken(page, '#level-records')).toHaveText('最高記録: なし。直近の記録: なし')
-  await page.locator('#chooser label', { hasText: 'やさしい' }).click()
   await page.locator('#start').click()
   await expect(page.locator('#mine b')).toHaveText('2')
   await expect(spoken(page, '#record')).toHaveText(`やさしい ${record}`)

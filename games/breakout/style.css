@@ -39,35 +39,3 @@ canvas {
   border-radius: 0;
   background: none;
 }
-
-/* 始める前と終わったあとに、記録を画面に重ねる。押しても、ゲームの操作になる */
-.screen {
-  position: relative;
-}
-
-#records {
-  position: absolute;
-  left: 50%;
-  width: min(100% - 24px, 320px);
-  translate: -50%;
-  pointer-events: none;
-}
-
-#records[data-phase='ready'] {
-  top: 38%;
-}
-
-#records[data-phase='finished'] {
-  bottom: 8px;
-}
-
-/* 横向きのスマホでは画面が小さいので、横に出す */
-@media (orientation: landscape) and (max-height: 500px) {
-  #records[data-phase] {
-    top: auto;
-    bottom: 0;
-    left: calc(100% + 12px);
-    width: min(250px, (100vw - 100%) / 2 - 20px);
-    translate: none;
-  }
-}

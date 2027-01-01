@@ -5,7 +5,7 @@ import { parseLevel } from '../games/warehouse/rules.ts'
 import type { State } from '../games/warehouse/rules.ts'
 import { solve } from '../games/warehouse/solver.ts'
 import type { Direction } from '../src/swipe.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, reload, spoken, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, spoken, test } from './support.ts'
 
 const KEYS: Record<Direction, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
 /** クリアの知らせが出るまでの時間。 */
@@ -56,7 +56,8 @@ test('矢印キーで荷物を押し、クリアすると次の面へ進める',
   await expect(spoken(page, '#panel-title')).toHaveText('クリア！')
   await expect(spoken(page, '#panel-result')).toHaveText('3手（最短は3手）')
   await expect(spoken(page, '#panel-best')).toHaveText('最短の手数でクリア！')
-  await expect(spoken(page, '#panel-records')).toHaveText('最高記録: 1位 3手。直近の記録: 3手')
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 3手。直近の記録: 3手'])
+  await page.locator('#next').focus()
   // クリアしたあとは動かない
   await page.keyboard.press('ArrowLeft')
   await expect(spoken(page, '#moves')).toHaveText('3手')

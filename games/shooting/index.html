@@ -13,6 +13,7 @@
         <h1>シューティング</h1>
         <nav>
           <button id="sound" type="button"></button>
+          <button id="records-button" type="button" aria-haspopup="dialog" aria-label="記録" data-icon="crown"></button>
           <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
           <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
@@ -26,10 +27,7 @@
         </fieldset>
         <button id="pause" type="button" disabled></button>
       </div>
-      <div class="screen">
-        <canvas id="game" role="img" aria-label="シューティングの画面"></canvas>
-        <div id="records" class="compact" hidden></div>
-      </div>
+      <canvas id="game" role="img" aria-label="シューティングの画面"></canvas>
     </main>
     <div id="guide" aria-hidden="true" hidden><span data-icon="drag"></span></div>
     <dialog id="help" aria-labelledby="help-title">

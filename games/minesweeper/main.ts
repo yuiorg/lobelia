@@ -1,8 +1,8 @@
 import { playNotes, unlockSound } from '../../src/sound.ts'
 import { isFaster, parseBest } from './best.ts'
-import { loadRecords, recordPlay } from '../../src/records.ts'
+import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
-import { showRecords } from '../../src/recordsView.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
 import {
   LEVELS,
   type Board,
@@ -20,7 +20,7 @@ import { SOUNDS, eventBetween } from './events.ts'
 import { placeSolvableMines } from './solver.ts'
 import { clockTime, formatTime } from '../../src/time.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon } from '../../src/icons.ts'
+import { icon, levelIcon } from '../../src/icons.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -79,51 +79,41 @@ let finalTime: number | null = null
 let best: number | null = null
 /** 今クリアした盤面で、前の最短時間を縮めたか */
 let isRecord = false
-/** 今クリアした回が、最高記録の何番目か */
-let rank: number | undefined
 
-const bestKey = () => `minesweeper-best-${level}`
+const bestKey = (of: Level) => `minesweeper-best-${of}`
 
 /** 読み書きが禁止されているブラウザでも、開いている間は覚えておく。 */
 const bestInMemory: Partial<Record<Level, number>> = {}
 
-function loadBest(): number | null {
+function loadBest(of: Level): number | null {
   try {
-    return parseBest(localStorage.getItem(bestKey())) ?? bestInMemory[level] ?? null
+    return parseBest(localStorage.getItem(bestKey(of))) ?? bestInMemory[of] ?? null
   } catch {
-    return bestInMemory[level] ?? null
+    return bestInMemory[of] ?? null
   }
 }
 
 function recordTime(milliseconds: number) {
   // 別のタブで縮めた記録を上書きしないように、読み直してから比べる
-  best = loadBest()
-  rank = recordPlay(recordBook(), milliseconds).rank
+  best = loadBest(level)
+  recordPlay(recordBook(level), milliseconds)
   if (!isFaster(milliseconds, best)) return
   isRecord = best !== null
   best = milliseconds
   bestInMemory[level] = milliseconds
   try {
-    localStorage.setItem(bestKey(), String(milliseconds))
+    localStorage.setItem(bestKey(level), String(milliseconds))
   } catch {
     // 保存できなくても、開いている間は表示する
   }
 }
 
-const recordsElement = document.querySelector<HTMLElement>('#records')!
-/** 前からある最短時間には、ミリ秒より細かい端数がある */
-const recordBook = (): RecordBook => ({
-  key: `minesweeper-records-${level}`,
-  lowerIsBetter: true,
-  oldBest: best === null ? null : Math.max(1, Math.round(best)),
-})
+const LEVEL_NAMES: [Level, string][] = [['beginner', '初級'], ['intermediate', '中級'], ['expert', '上級']]
 
-function updateRecords() {
-  showRecords(recordsElement, loadRecords(recordBook()), {
-    speak: (time) => formatTime(time, 1),
-    format: (time) => clockTime(time, 1),
-    rank,
-  })
+/** 前からある最短時間には、ミリ秒より細かい端数がある */
+function recordBook(of: Level): RecordBook {
+  const best = loadBest(of)
+  return { key: `minesweeper-records-${of}`, lowerIsBetter: true, oldBest: best === null ? null : Math.max(1, Math.round(best)) }
 }
 
 /** 今の難しさで、新しい盤面を始める。 */
@@ -131,10 +121,8 @@ function start() {
   board = createBoard(size)
   startedAt = null
   finalTime = null
-  best = loadBest()
+  best = loadBest(level)
   isRecord = false
-  rank = undefined
-  updateRecords()
   // 前の盤面の演出が残っていれば止める
   for (const animation of boardElement.getAnimations({ subtree: true })) animation.cancel()
   render()
@@ -176,10 +164,7 @@ function open(index: number) {
   }
   board = board.cells[index].open ? openAround(board, index) : openCell(board, index)
   if (isExploded(board) || isCleared(board)) finalTime = Math.max(1, Math.round(performance.now() - startedAt))
-  if (finalTime !== null && isCleared(board)) {
-    recordTime(finalTime)
-    updateRecords()
-  }
+  if (finalTime !== null && isCleared(board)) recordTime(finalTime)
   render()
   respond(before, index)
 }
@@ -263,16 +248,22 @@ function render() {
   renderTime()
 }
 
-/** 遊び方を開いた時刻。閉じている間は null */
+/** 遊び方か記録を開いた時刻。閉じている間は null */
 let helpOpenedAt: number | null = null
-setUpHelp({
+const stopClock = {
   onOpen: () => (helpOpenedAt = performance.now()),
   onClose: () => {
     // 読んでいた時間は数えない
     if (startedAt !== null && helpOpenedAt !== null) startedAt += performance.now() - helpOpenedAt
     helpOpenedAt = null
   },
-})
+}
+setUpHelp(stopClock)
+setUpRecords(
+  () => LEVEL_NAMES.map(([of, name], i) => ({ book: recordBook(of), picture: levelIcon(i), name })),
+  { speak: (time) => formatTime(time, 1), format: (time) => clockTime(time, 1) },
+  stopClock,
+)
 
 /** 遊んでいる間は秒まで、終わったら小数第1位まで出す。 */
 function renderTime() {

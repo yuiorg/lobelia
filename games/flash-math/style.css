@@ -258,10 +258,6 @@ h2 {
   color: var(--miss);
 }
 
-.cover .records {
-  width: min(100%, 360px);
-}
-
 fieldset {
   display: flex;
   gap: 6px;
@@ -347,20 +343,6 @@ fieldset label:has(:focus-visible) {
 
   #keypad button {
     min-height: 44px;
-  }
-
-  /* 記録を右に置いて、高さを抑える */
-  .cover:not([hidden]) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    place-items: center;
-    align-content: center;
-    gap: 8px 16px;
-    padding: 4px;
-  }
-
-  .cover .records {
-    grid-area: 1 / 2 / span 3 / 3;
   }
 
   .cover h2 {

@@ -103,9 +103,9 @@ header nav #sound[aria-pressed='false'] {
 }
 
 /* 幅の狭いスマホでも、見出しとボタンを1行に収める */
-@media (max-width: 350px) {
+@media (max-width: 380px) {
   h1 {
-    font-size: 1rem;
+    font-size: 1.125rem;
   }
 
   header nav {
@@ -115,6 +115,17 @@ header nav #sound[aria-pressed='false'] {
   header nav #sound,
   header nav [data-icon] {
     width: 38px;
+  }
+}
+
+@media (max-width: 350px) {
+  h1 {
+    font-size: 1rem;
+  }
+
+  header nav #sound,
+  header nav [data-icon] {
+    width: 34px;
   }
 }
 
@@ -129,11 +140,11 @@ header nav #sound[aria-pressed='false'] {
 .record-list {
   display: grid;
   justify-items: center;
-  gap: 2px;
-  padding: 8px;
+  padding: 6px;
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--text);
+  font-size: 0.875rem;
   background: var(--surface);
 }
 
@@ -163,36 +174,21 @@ header nav #sound[aria-pressed='false'] {
   font-weight: 400;
 }
 
-/* 盤面や結果と一緒に出すときの、小さい形 */
-.records.compact {
-  width: min(100%, 360px);
-  font-size: 0.875rem;
-}
-
-.records.compact > .sign {
-  font-size: inherit;
-}
-
-.compact .record-list {
-  gap: 0;
-  padding: 6px;
-}
-
 /* 横向きのスマホでは、1つの記録を1行に並べて低くする */
 @media (orientation: landscape) and (max-height: 500px) {
-  .records.compact > .sign {
+  .records > .sign {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
 
-  .compact .record-list {
+  .record-list {
     grid-template-columns: auto repeat(3, minmax(0, 1fr));
     column-gap: 6px;
     align-items: center;
     padding: 2px 6px;
   }
 
-  .compact .record {
+  .record {
     display: flex;
     justify-content: center;
     gap: 4px;
@@ -200,19 +196,24 @@ header nav #sound[aria-pressed='false'] {
   }
 }
 
-/* 今終わった回 */
-.record.now {
-  color: #fff;
-  background: var(--accent);
+#records section {
+  margin-top: 12px;
 }
 
-.record.now small {
-  color: inherit;
+#records h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: center;
 }
 
-/* ---- 遊び方。開く動きは help.ts にある ---- */
+#records h3 .icon {
+  color: var(--accent);
+}
 
-#help {
+/* ---- 遊び方と記録のダイアログ。開く動きは dialog.ts にある ---- */
+
+dialog {
   width: min(100% - 32px, 440px);
   max-height: calc(100dvh - 32px);
   padding: 20px;
@@ -227,28 +228,28 @@ header nav #sound[aria-pressed='false'] {
   touch-action: pan-y pinch-zoom;
 }
 
-#help::backdrop {
+dialog::backdrop {
   background: rgb(34 48 74 / 0.5);
 }
 
-#help h2 {
+dialog h2 {
   margin: 0;
   font-size: 1.25rem;
 }
 
-#help p {
+dialog p {
   margin: 10px 0 0;
   color: var(--text);
   font-size: 1rem;
   text-align: left;
 }
 
-#help form {
+dialog form {
   margin: 18px 0 0;
   text-align: center;
 }
 
-#help form button {
+dialog form button {
   min-width: 120px;
   min-height: 44px;
   padding: 6px 16px;

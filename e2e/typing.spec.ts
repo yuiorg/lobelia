@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { PHONE, centerOf, createFinger, expect, hidePage, openGame, reload, spoken, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, hidePage, openGame, readRecords, reload, spoken, test } from './support.ts'
 
 /** 時間が切れてから、結果の画面が出るまでの時間。 */
 const RESULT_MS = 1300
@@ -75,11 +75,10 @@ test('60秒で終わり、結果と最高得点が出て、もう一度遊べる
   await page.clock.runFor(60_000 + RESULT_MS)
   await expect(spoken(page, '#result-best')).toHaveText(`最高得点 ${points}点`)
   const records = `最高記録: 1位 ${points}点。直近の記録: 0点、${points}点`
-  await expect(spoken(page, '#result-records')).toHaveText(records)
+  const none = '最高記録: なし。直近の記録: なし'
+  expect(await readRecords(page)).toEqual([records, none, none])
   await reload(page)
-  await expect(spoken(page, '#level-records')).toHaveText(records)
-  await page.locator('#chooser label', { hasText: 'むずかしい' }).click()
-  await expect(spoken(page, '#level-records')).toHaveText('最高記録: なし。直近の記録: なし')
+  expect(await readRecords(page)).toEqual([records, none, none])
   await expect(page.locator('#chooser .best .spoken').first()).toHaveText(`最高 ${points}点`)
 })
 
