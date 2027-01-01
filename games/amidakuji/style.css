@@ -1,0 +1,470 @@
+@import '../../src/base.css';
+
+html {
+  /* 続けて押したときに、拡大しないようにする */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 24px, 560px);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* ---- 人数と、名前を書くボタン ---- */
+
+.settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.people {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.people output {
+  min-width: 3em;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.settings button,
+.kinds button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  font-weight: 700;
+  background: var(--surface);
+}
+
+.settings button[aria-disabled='true'] {
+  opacity: 0.35;
+}
+
+#edit-button .icon {
+  margin-right: 6px;
+  color: var(--accent);
+}
+
+/* ---- 紙 ---- */
+
+#paper {
+  --line: #a99c85;
+
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  max-height: 720px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: #fffdf6;
+  box-shadow: 0 0 0 1px #e9dfc8, 0 4px 14px rgb(34 48 74 / 0.13);
+}
+
+#starts,
+#goals {
+  display: grid;
+  grid-template-columns: repeat(var(--people), minmax(0, 1fr));
+}
+
+/* 名前と結果は、紙のあみだくじのように縦に書く。長いときは2行になる */
+.text {
+  max-height: 5.3em;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.15;
+  writing-mode: vertical-rl;
+  overflow-wrap: anywhere;
+}
+
+.upright {
+  text-combine-upright: all;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0 0;
+  border: 0;
+  background: none;
+}
+
+.named .start .text {
+  min-height: 1em;
+}
+
+.toy {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--color);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.toy img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.toy.slant img {
+  width: 36px;
+  rotate: -50deg;
+}
+
+.start .toy {
+  box-shadow: 0 3px 0 var(--color);
+  transition: translate 120ms ease-out;
+}
+
+.start:active .toy {
+  translate: 0 3px;
+}
+
+/* 出かけたあとは、跡だけ残す */
+.start[aria-disabled='true'] .toy {
+  translate: none;
+  box-shadow: none;
+}
+
+.start[aria-disabled='true'] img {
+  opacity: 0.3;
+}
+
+#lanes {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  margin: 3px 0 16px;
+}
+
+#lanes > * {
+  position: absolute;
+  inset: 0;
+}
+
+#lanes svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+#lanes path {
+  vector-effect: non-scaling-stroke;
+}
+
+#own {
+  /* 遊ぶ人が鉛筆で足した線 */
+  stroke: #22304a !important;
+}
+
+#trails {
+  stroke-width: 6 !important;
+}
+
+/* 線を隠している紙。上と下の2段ずつは見せる。高さは kuji.ts の ROWS と VISIBLE に合わせる */
+#lanes > #cover {
+  inset: calc(100% * 2.5 / 14) 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed #b9d3bd;
+  border-radius: 8px;
+  color: #3d6a4c;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  background: repeating-linear-gradient(-45deg, rgb(214 236 214 / 0.82) 0 12px, rgb(226 243 224 / 0.82) 12px 24px);
+  pointer-events: none;
+  transition: opacity 500ms;
+}
+
+.over #cover {
+  opacity: 0;
+}
+
+#gaps {
+  display: grid;
+  grid-template-columns: repeat(calc(var(--people) - 1), minmax(0, 1fr));
+  padding: 0 calc(50% / var(--people));
+}
+
+.gap {
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.started .gap {
+  visibility: hidden;
+}
+
+#runners {
+  pointer-events: none;
+}
+
+#runners .toy {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+.goal {
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  margin: 0 2px;
+  padding: 8px 0 6px;
+  border: 2px solid #e4d9c0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.goal.arrived {
+  border-color: var(--color);
+  animation: arrive 420ms ease-out;
+}
+
+@keyframes arrive {
+  40% {
+    transform: translateY(4px) scale(1.12);
+  }
+}
+
+/* ---- 紙の下 ---- */
+
+#message {
+  min-height: 1.6em;
+  margin-top: 10px;
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#summary li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+#summary .toy {
+  width: 30px;
+  height: 30px;
+  border-width: 2px;
+}
+
+#summary .toy img {
+  width: 19px;
+  height: 19px;
+}
+
+#summary .slant img {
+  width: 26px;
+}
+
+#summary .who {
+  flex: 0 1 auto;
+}
+
+#summary b {
+  flex: 1 0 3.2em;
+}
+
+#summary .arrow {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.actions button {
+  flex: 0 1 220px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  background: var(--accent);
+}
+
+/* 途中では、残りをたどるほうを目立たせる */
+#all:not([hidden]) + #again {
+  color: var(--accent);
+  background: var(--surface);
+}
+
+.actions [aria-disabled='true'] {
+  opacity: 0.4;
+}
+
+/* ---- 名前と結果を書くダイアログ ---- */
+
+#edit form {
+  margin: 0;
+}
+
+#edit h3 {
+  margin: 12px 0 6px;
+  font-size: 1rem;
+  text-align: left;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fields label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fields .toy {
+  width: 34px;
+  height: 34px;
+}
+
+.fields .toy img {
+  width: 22px;
+  height: 22px;
+}
+
+.fields .slant img {
+  width: 30px;
+}
+
+/* 文字が16pxより小さいと、iPhoneで書き始めたときに画面が拡大する */
+.fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  background: #fff;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.fields input::placeholder {
+  color: #7d8aa1;
+}
+
+#edit .kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#edit .kinds button {
+  padding: 4px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+#edit .kinds [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #e3effd;
+}
+
+#edit [type='submit'] {
+  margin-top: 16px;
+}
+
+/* 横向きのスマホでは、紙を低くして、下のボタンまで見えるようにする */
+@media (orientation: landscape) and (max-height: 500px) {
+  #lanes {
+    min-height: 200px;
+  }
+
+  #summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal.arrived {
+    animation: none;
+  }
+
+  #cover,
+  .start .toy {
+    transition: none;
+  }
+}
