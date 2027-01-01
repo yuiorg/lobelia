@@ -1,20 +1,17 @@
-import { setUpDialog } from '../../src/dialog.ts'
 import { setUpHelp } from '../../src/help.ts'
+import { recordPlay } from '../../src/records.ts'
+import { setUpRecords } from '../../src/recordsView.ts'
+import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSound } from '../../src/signs.ts'
 import acorn from '../../src/site/acorn.svg'
 import button from '../../src/site/button.svg'
-import clip from '../../src/site/clip.svg'
-import crayon from '../../src/site/crayon.svg'
 import eraser from '../../src/site/eraser.svg'
 import marble from '../../src/site/marble.svg'
-import pencil from '../../src/site/pencil.svg'
 import star from '../../src/site/star.svg'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
-import { MAX_PEOPLE, MIN_PEOPLE, ROWS, createRound, isHidden, parseRound, pathFrom, pathLength, pathUntil, resultOf, toggleBar } from './kuji.ts'
-import type { Bar, Point, Round } from './kuji.ts'
-import { MAX_LENGTH, clampPeople, defaultResult, isHit, parseSetup, resultText } from './setup.ts'
-import type { Kind } from './setup.ts'
+import { LANES, LOOK_MS, ROWS, VISIBLE, createGame, endOf, isHidden, isHit, missesAt, parseGame, pathFrom, pathLength, pathUntil } from './kuji.ts'
+import type { Bar, Point } from './kuji.ts'
 import { playSound } from './sound.ts'
 import type { Sound } from './sound.ts'
 
@@ -22,26 +19,24 @@ fillIcons()
 
 const element = <T extends Element = HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const paper = element('paper')
-const allButton = element<HTMLButtonElement>('all')
-const againButton = element<HTMLButtonElement>('again')
+const goButton = element<HTMLButtonElement>('go')
 const soundButton = element<HTMLButtonElement>('sound')
 
-/** 一覧の引き出しに転がっている物を、1人に1つずつ使う。色は、たどる線の色。 */
+/** 一覧の引き出しに転がっている物を、縦線の上に1つずつ置く。色は、たどる線の色。 */
 const TOYS = [
   { name: 'ビー玉', image: marble, color: '#ee7b22' },
   { name: 'どんぐり', image: acorn, color: '#4f8a3a' },
   { name: 'ボタン', image: button, color: '#7a4fa3' },
   { name: '星', image: star, color: '#d9a400' },
   { name: '消しゴム', image: eraser, color: '#2f6fc4' },
-  { name: 'クリップ', image: clip, color: '#e0559b' },
-  { name: 'クレヨン', image: crayon, color: '#35b5d8', slant: true },
-  { name: '鉛筆', image: pencil, color: '#8a5a33', slant: true },
 ]
 
-/** 1人がたどる速さ。図の縦1段を進む時間（ミリ秒）。 */
-const ROW_MS = 190
-/** 大勢で同時に進むときに、渡る音が重なりすぎないようにする間隔（ミリ秒）。 */
-const CROSS_SOUND_MS = 90
+/** たどる速さ。図の縦1段を進む時間（ミリ秒）。 */
+const ROW_MS = 130
+/** 当たってから、次のくじが出るまでの時間（ミリ秒）。 */
+const NEXT_MS = 1400
+/** 「よく見て！」と出してから、線を見せるまでの時間（ミリ秒）。 */
+const CUE_MS = 900
 
 // ---- 音 ----
 
@@ -63,283 +58,196 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 
 const sound = (name: Sound) => soundOn && playSound(name)
 
-// ---- くじ ----
+// ---- ゲーム ----
 
-// 名前と結果は、この端末に保存するだけで、どこへも送らない
-const SETUP_KEY = 'amidakuji-setup'
-const ROUND_KEY = 'amidakuji-round'
-const setup = parseSetup(load(SETUP_KEY))
-let round: Round = parseRound(load(ROUND_KEY), setup.people) ?? createRound(setup.people)
+const GAME_KEY = 'amidakuji-game'
+const BOOK = { key: 'amidakuji-records' }
+// 名前を書けたころの保存が残っていたら、もう使わないので空にする
+for (const key of ['amidakuji-setup', 'amidakuji-round']) if (load(key)) save(key, '')
 
-const saveSetup = () => save(SETUP_KEY, JSON.stringify(setup))
-const saveRound = () => save(ROUND_KEY, JSON.stringify(round))
+let game = parseGame(load(GAME_KEY)) ?? createGame()
+// 開き直して同じくじを何度も見られないように、選ぶ前なら新しいくじにする
+if (game.phase === 'choosing') game = createGame(game.streak)
+const saveGame = () => save(GAME_KEY, JSON.stringify(game))
 
-/** 今たどっている人。 */
-type Run = { lane: number; points: Point[]; length: number; startedAt: number; crossed: number }
-let runs: Run[] = []
-let lastCross = 0
+/** 選ぶ前に線を見せる流れの、今どこか。waiting は、ボタンを押すのを待っている。 */
+let look: 'waiting' | 'cue' | 'looking' | 'done' = 'waiting'
+/** たどり終えて、隠れていた線も見せているか。 */
+let arrived = game.phase === 'over'
+/** はずれた回が、最高記録の1位になったか。 */
+let isBest = false
 
-const lanes = () => Array.from({ length: round.people }, (_, lane) => lane)
-const started = () => runs.length > 0 || round.done.length > 0
-const finished = () => round.done.length === round.people
-const isWaiting = (lane: number) => !round.done.includes(lane) && !runs.some((run) => run.lane === lane)
-const nameOf = (lane: number) => setup.names[lane] || TOYS[lane].name
+/** 着いた結果を決める。はずれなら終わりにして記録し、当たりなら、次のくじを返す。 */
+function settle() {
+  const { kuji, picked, streak } = game
+  if (isHit(kuji, picked!)) return createGame(streak + 1)
+  game = { ...game, phase: 'over' }
+  isBest = recordPlay(BOOK, streak).rank === 0
+  return null
+}
+
+// たどっている途中で閉じたときは、着いたことにして続ける
+if (game.phase === 'moving') {
+  game = settle() ?? game
+  arrived = game.phase === 'over'
+  saveGame()
+}
 
 // ---- 画面 ----
 
-const create = <T extends keyof HTMLElementTagNameMap>(tag: T, className = '', text = '') => {
-  const created = document.createElement(tag)
-  created.className = className
-  created.textContent = text
-  return created
-}
+const lanes = Array.from({ length: LANES }, (_, lane) => lane)
 
 function toy(lane: number): HTMLElement {
-  const { image, color, slant } = TOYS[lane]
-  const created = create('span', slant ? 'toy slant' : 'toy')
+  const { image, color } = TOYS[lane]
+  const created = document.createElement('span')
+  created.className = 'toy'
   created.style.setProperty('--color', color)
-  const img = create('img')
+  const img = document.createElement('img')
   img.src = image
   img.alt = ''
   created.append(img)
   return created
 }
 
-/** 縦書きの文。「1番」「10番」の数字は、横倒しにせず、1文字分にまとめて立てる。 */
-function showVertical(target: HTMLElement, text: string) {
-  target.replaceChildren(...text.split(/((?<!\d)\d{1,2}(?!\d))/).map((part, i) => (i % 2 === 1 ? create('span', 'upright', part) : part)))
-}
-
-const barPath = ({ gap, row, tilt: [left, right] }: Bar) => `M${gap} ${row + left}L${gap + 1} ${row + right}`
-const line = (d: string, color = '') => `<path d="${d}"${color && ` stroke="${color}"`} />`
-const trail = (points: readonly Point[], color: string) => line(`M${points.map(({ x, y }) => `${x} ${y}`).join('L')}`, color)
-
-function place(target: HTMLElement, { x, y }: Point) {
-  target.style.left = `${((x + 0.5) / round.people) * 100}%`
-  target.style.top = `${((y + 1) / (ROWS + 1)) * 100}%`
-}
-
-const startButtons: HTMLButtonElement[] = []
-const goals: HTMLElement[] = []
-const runners = new Map<number, HTMLElement>()
-
-/** 人数が変わったときと、新しいくじにしたときに、紙を作り直す。 */
-function build() {
-  paper.style.setProperty('--people', String(round.people))
-  for (const id of ['lines', 'own', 'trails']) element(id).setAttribute('viewBox', `-0.5 -1 ${round.people} ${ROWS + 1}`)
-  startButtons.length = goals.length = 0
-  runners.clear()
-  element('runners').replaceChildren()
-  for (const lane of lanes()) {
-    const start = create('button', 'start')
-    start.type = 'button'
-    start.append(create('span', 'text'), toy(lane))
-    start.addEventListener('click', () => trace([lane]))
-    startButtons.push(start)
-    const goal = create('div', 'goal')
-    goal.append(create('span', 'text'))
-    goals.push(goal)
-  }
-  element('starts').replaceChildren(...startButtons)
-  element('goals').replaceChildren(...goals)
-  element('gaps').replaceChildren(...lanes().slice(1).map((lane) => gapButton(lane - 1)))
-  // 終わっている人は、着いた所に置く
-  for (const lane of round.done) place(runnerOf(lane), pathFrom(round, lane).at(-1)!)
-  render()
-}
-
-function gapButton(gap: number): HTMLButtonElement {
-  const created = create('button', 'gap')
+const startButtons = lanes.map((lane) => {
+  const created = document.createElement('button')
   created.type = 'button'
-  created.setAttribute('aria-label', `左から${gap + 1}本目と${gap + 2}本目の間に、線を足す`)
-  created.addEventListener('click', (event) => {
-    if (started()) return
-    const { top, height } = created.getBoundingClientRect()
-    // キーボードで押したときは位置がないので、どこかに足す
-    const at = event.detail === 0 ? Math.random() : (event.clientY - top) / height
-    const bars = toggleBar(round.bars, gap, at * (ROWS + 1) - 1)
-    if (!bars) return
-    sound(bars.length > round.bars.length ? 'add' : 'remove')
-    round.bars = bars
-    saveRound()
-    render()
-  })
+  created.className = 'start'
+  created.setAttribute('aria-label', TOYS[lane].name)
+  created.append(toy(lane))
+  created.addEventListener('click', () => pick(lane))
   return created
+})
+element('starts').replaceChildren(...startButtons)
+const goals = lanes.map(() => document.createElement('div'))
+element('goals').replaceChildren(...goals)
+for (const id of ['lines', 'trail']) element(id).setAttribute('viewBox', `-0.5 -1 ${LANES} ${ROWS + 1}`)
+
+const canPick = () => game.phase === 'choosing' && look === 'done' && !arrived
+
+element('cover').style.setProperty('--cover', `${((VISIBLE + 0.5) / (ROWS + 1)) * 100}%`)
+
+const line = (d: string, color = '') => `<path d="${d}"${color && ` stroke="${color}"`} />`
+const barPath = ({ gap, row, tilt: [left, right] }: Bar) => `M${gap} ${row + left}L${gap + 1} ${row + right}`
+
+/** たどった線と、その先のおもちゃ。 */
+function drawTrail(points: readonly Point[]) {
+  const runner = element('runner').firstElementChild as HTMLElement
+  const { x, y } = points.at(-1)!
+  runner.style.left = `${((x + 0.5) / LANES) * 100}%`
+  runner.style.top = `${((y + 1) / (ROWS + 1)) * 100}%`
+  element('trail').innerHTML = line(`M${points.map(({ x, y }) => `${x} ${y}`).join('L')}`, TOYS[game.picked!].color)
 }
 
-function runnerOf(lane: number): HTMLElement {
-  const runner = runners.get(lane) ?? toy(lane)
-  if (!runners.has(lane)) element('runners').append(runner)
-  runners.set(lane, runner)
-  return runner
+function messageNow(): string {
+  const { kuji, streak, picked, phase } = game
+  if (phase === 'over') return isBest ? 'はずれ… でも最高記録！' : 'はずれ…'
+  if (arrived && picked !== null && isHit(kuji, picked)) return 'あたり！'
+  if (phase === 'moving') return ''
+  if (look === 'done') return '上から1つ選ぶ'
+  if (look === 'waiting') return '線が見えるのは一瞬だけ'
+  return streak > 0 && missesAt(streak) > missesAt(streak - 1) ? 'はずれが増えた！ よく見て！' : 'よく見て！'
 }
 
-const arrivedAt = (slot: number) => round.done.find((lane) => pathFrom(round, lane).at(-1)!.x === slot)
-
-/** 紙に書いてある物を、今の様子に合わせる。たどっている線は drawRuns で描く。 */
 function render() {
-  const over = finished()
-  element('people').textContent = `${round.people}人`
-  // disabled にすると焦点が外れてしまうので、押しても何も起きないことだけを伝える
-  element('fewer').setAttribute('aria-disabled', String(round.people === MIN_PEOPLE))
-  element('more').setAttribute('aria-disabled', String(round.people === MAX_PEOPLE))
-
-  paper.classList.toggle('started', started())
-  paper.classList.toggle('over', over)
-  const bars = round.bars.filter((bar) => !bar.own && (over || !isHidden(bar)))
-  element('lines').innerHTML = [...lanes().map((lane) => `M${lane} -1V${ROWS}`), ...bars.map(barPath)].map((d) => line(d)).join('')
-  element('own').innerHTML = round.bars.filter(({ own }) => own).map((bar) => line(barPath(bar))).join('')
-  // 線を足せることは、足すか、たどり始めるまで伝える
-  element('cover').textContent = started() || round.bars.some(({ own }) => own) ? '' : '間を押すと線が増える'
-
+  const { kuji, streak, picked, phase } = game
+  const hit = arrived && phase !== 'over'
+  element('streak').querySelector('b')!.textContent = String(hit ? streak + 1 : streak)
+  const looking = look === 'looking'
+  paper.classList.toggle('arrived', arrived)
+  paper.classList.toggle('looking', looking)
+  // 隠れている線は、見せるときのほかは、ページのどこにも置かない
+  const bars = kuji.bars.filter((bar) => arrived || looking || !isHidden(bar))
+  element('lines').innerHTML = [...lanes.map((lane) => `M${lane} -1V${ROWS}`), ...bars.map(barPath)].map((d) => line(d)).join('')
   for (const [lane, start] of startButtons.entries()) {
-    showVertical(start.querySelector('.text')!, setup.names[lane])
-    start.setAttribute('aria-label', `${nameOf(lane)}の線をたどる`)
-    start.setAttribute('aria-disabled', String(!isWaiting(lane)))
+    // disabled にすると焦点が外れてしまうので、押しても何も起きないことだけを伝える
+    start.setAttribute('aria-disabled', String(!canPick()))
+    start.classList.toggle('picked', lane === picked)
   }
-  paper.classList.toggle('named', setup.names.slice(0, round.people).some(Boolean))
   for (const [slot, goal] of goals.entries()) {
-    const lane = arrivedAt(slot)
-    showVertical(goal.querySelector('.text')!, resultText(setup, round.order[slot]))
-    goal.classList.toggle('arrived', lane !== undefined)
-    goal.style.setProperty('--color', lane === undefined ? '' : TOYS[lane].color)
+    goal.textContent = kuji.hits[slot] ? 'あたり' : 'はずれ'
+    goal.className = 'goal'
+    goal.classList.toggle('hit', kuji.hits[slot])
+    goal.classList.toggle('chosen', arrived && slot === endOf(kuji, picked!))
   }
-
-  const message = element('message')
-  const last = round.done.at(-1)
-  message.hidden = over
-  message.textContent = last === undefined ? (started() ? '' : '上から1つ選ぶ') : `${nameOf(last)} → ${resultText(setup, resultOf(round, last))}`
-  element('summary').hidden = !over
-  element('summary').replaceChildren(
-    ...(over ? lanes() : []).map((lane) => {
-      const row = create('li')
-      row.append(toy(lane), create('span', setup.names[lane] ? 'who' : 'spoken', nameOf(lane)), create('span', 'arrow', '→'), create('b', '', resultText(setup, resultOf(round, lane))))
-      return row
-    }),
-  )
-  const left = lanes().filter(isWaiting).length
-  allButton.hidden = left === 0
-  allButton.textContent = left === round.people ? 'みんなでたどる' : '残りもたどる'
-  againButton.hidden = !started()
-  againButton.setAttribute('aria-disabled', String(runs.length > 0))
-  drawTrails()
+  element('runner').replaceChildren(...(picked === null ? [] : [toy(picked)]))
+  if (picked === null) element('trail').innerHTML = ''
+  else drawTrail(arrived ? pathFrom(kuji, picked) : pathFrom(kuji, picked).slice(0, 1))
+  element('message').textContent = messageNow()
+  showResultRows(phase === 'over' ? [['連続あたり', `${streak}回`]] : [])
+  const waiting = phase === 'choosing' && look === 'waiting'
+  goButton.hidden = !waiting && phase !== 'over'
+  goButton.textContent = waiting ? 'はじめる' : 'もう一度'
 }
 
-function drawTrails(now = performance.now()) {
-  element('trails').innerHTML =
-    round.done.map((lane) => trail(pathFrom(round, lane), TOYS[lane].color)).join('') +
-    runs.map((run) => trail(pathUntil(run.points, (now - run.startedAt) / ROW_MS), TOYS[run.lane].color)).join('')
+// ---- 一瞬だけ見せる ----
+
+/** 声をかけてから、隠れた線を LOOK_MS だけ見せ、隠してから選べるようにする。 */
+function showLines() {
+  const steps = [['cue', CUE_MS], ['looking', LOOK_MS], ['done', 0]] as const
+  const go = (index: number) => {
+    const [now, ms] = steps[index]
+    look = now
+    render()
+    if (now !== 'done') setTimeout(() => go(index + 1), ms)
+  }
+  go(0)
 }
 
 // ---- たどる ----
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-function trace(chosen: readonly number[]) {
-  const waiting = chosen.filter(isWaiting)
-  if (waiting.length === 0) return
-  const resting = runs.length === 0
-  for (const lane of waiting) {
-    const points = pathFrom(round, lane)
-    // 動きを減らす設定の端末では、すぐに結果を出す
-    const startedAt = calm.matches ? -Infinity : performance.now()
-    runs.push({ lane, points, length: pathLength(points), startedAt, crossed: 0 })
-    place(runnerOf(lane), points[0])
-  }
+function pick(lane: number) {
+  if (!canPick()) return
+  // たどっている間に閉じても、選び直せないようにする
+  game = { ...game, picked: lane, phase: 'moving' }
+  saveGame()
   render()
-  if (resting) requestAnimationFrame(step)
-}
-
-function step() {
-  const now = performance.now()
-  const arrived: Run[] = []
-  for (const run of runs) {
-    const gone = (now - run.startedAt) / ROW_MS
-    const passed = pathUntil(run.points, gone)
-    place(runnerOf(run.lane), passed.at(-1)!)
+  const points = pathFrom(game.kuji, lane)
+  const length = pathLength(points)
+  // 動きを減らす設定の端末では、すぐに結果を出す
+  const startedAt = calm.matches ? -Infinity : performance.now()
+  let crossed = 0
+  const step = () => {
+    const gone = (performance.now() - startedAt) / ROW_MS
+    if (gone >= length) return arrive()
+    const passed = pathUntil(points, gone)
+    drawTrail(passed)
     // 道の点は、はじめの1つのあと、横線ごとに2つずつある
-    const crossed = Math.floor((passed.length - 1) / 2)
-    if (crossed > run.crossed && now - lastCross >= CROSS_SOUND_MS) {
-      sound('cross')
-      lastCross = now
-    }
-    run.crossed = crossed
-    if (gone >= run.length) arrived.push(run)
+    const now = Math.floor((passed.length - 1) / 2)
+    if (now > crossed) sound('cross')
+    crossed = now
+    requestAnimationFrame(step)
   }
-  if (arrived.length > 0) {
-    runs = runs.filter((run) => !arrived.includes(run))
-    round.done.push(...arrived.map(({ lane }) => lane))
-    saveRound()
-    sound(arrived.some(({ lane }) => isHit(resultText(setup, resultOf(round, lane)))) ? 'hit' : 'arrive')
-    render()
-  } else drawTrails(now)
-  if (runs.length > 0) requestAnimationFrame(step)
+  requestAnimationFrame(step)
 }
 
-function restart(people = round.people) {
-  runs = []
-  round = createRound(people)
-  saveRound()
-  build()
+function arrive() {
+  arrived = true
+  const next = settle()
+  save(GAME_KEY, JSON.stringify(next ?? game))
+  render()
+  sound(next ? 'hit' : 'miss')
+  if (!next) return goButton.focus({ preventScroll: true })
+  setTimeout(() => {
+    game = next
+    arrived = false
+    showLines()
+  }, NEXT_MS)
 }
 
-allButton.addEventListener('click', () => trace(lanes()))
-againButton.addEventListener('click', () => {
-  if (runs.length > 0) return
-  restart()
-  // 押したボタンが消えるので、キーボードで続けられるように、次のボタンへ焦点を移す
-  allButton.focus({ preventScroll: true })
+goButton.addEventListener('click', () => {
+  if (game.phase === 'over') {
+    game = createGame()
+    arrived = isBest = false
+    saveGame()
+  }
+  showLines()
+  // 押したボタンが消えるので、キーボードで続けられるように、縦線の上へ焦点を移す
+  startButtons[0].focus({ preventScroll: true })
 })
-for (const [id, change] of [['fewer', -1], ['more', 1]] as const) {
-  element(id).addEventListener('click', () => {
-    const people = clampPeople(round.people + change)
-    if (people === round.people) return
-    setup.people = people
-    saveSetup()
-    restart(people)
-  })
-}
-
-// ---- 名前と結果 ----
-
-function field(list: string[], index: number, name: string, placeholder: string): HTMLInputElement {
-  const input = create('input')
-  input.type = 'text'
-  input.maxLength = MAX_LENGTH
-  input.value = list[index]
-  input.placeholder = placeholder
-  input.setAttribute('aria-label', name)
-  input.addEventListener('input', () => {
-    list[index] = input.value.trim()
-    saveSetup()
-    render()
-  })
-  return input
-}
-
-function renderFields() {
-  element('names').replaceChildren(
-    ...lanes().map((lane) => {
-      const row = create('label')
-      row.append(toy(lane), field(setup.names, lane, `${TOYS[lane].name}の名前`, TOYS[lane].name))
-      return row
-    }),
-  )
-  element('results').replaceChildren(...lanes().map((index) => field(setup.results, index, `結果${index + 1}`, defaultResult(setup.kind, index))))
-  for (const kind of kindButtons) kind.setAttribute('aria-pressed', String(kind.dataset.kind === setup.kind))
-}
-
-const kindButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-kind]')]
-for (const kind of kindButtons) {
-  kind.addEventListener('click', () => {
-    setup.kind = kind.dataset.kind as Kind
-    setup.results.fill('')
-    saveSetup()
-    renderFields()
-    render()
-  })
-}
 
 setUpHelp()
-setUpDialog(element<HTMLButtonElement>('edit-button'), element<HTMLDialogElement>('edit'), { onOpen: renderFields })
-build()
+setUpRecords(() => [{ book: BOOK }], { speak: (score) => `${score}回` })
+render()

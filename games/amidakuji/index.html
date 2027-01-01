@@ -13,59 +13,35 @@
         <h1>あみだくじ</h1>
         <nav>
           <button id="sound" type="button"></button>
+          <button id="records-button" type="button" aria-haspopup="dialog" aria-label="記録" data-icon="crown"></button>
           <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
           <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
-      <div class="settings">
-        <div class="people" role="group" aria-label="人数">
-          <button id="fewer" type="button" aria-label="1人減らす">−</button>
-          <output id="people"></output>
-          <button id="more" type="button" aria-label="1人増やす">＋</button>
-        </div>
-        <button id="edit-button" type="button" aria-haspopup="dialog" aria-label="名前と結果を書く" data-icon="pencil">名前と結果</button>
-      </div>
+      <p id="streak">連続<b></b>回</p>
       <div id="paper">
         <div id="starts"></div>
         <div id="lanes">
           <svg id="lines" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div id="cover" aria-hidden="true"></div>
-          <svg id="own" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <svg id="trails" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <div id="gaps"></div>
-          <div id="runners" aria-hidden="true"></div>
+          <svg id="trail" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="runner" aria-hidden="true"></div>
         </div>
         <div id="goals"></div>
       </div>
-      <p id="message" role="status"></p>
-      <ul id="summary" hidden></ul>
-      <div class="actions">
-        <button id="all" type="button"></button>
-        <button id="again" type="button">もう一度</button>
+      <div class="below">
+        <p id="message" role="status"></p>
+        <dl id="result-rows" hidden></dl>
+        <button id="go" type="button"></button>
       </div>
     </main>
-    <dialog id="edit" aria-labelledby="edit-title">
-      <h2 id="edit-title">名前と結果</h2>
-      <form method="dialog" autocomplete="off">
-        <h3>名前</h3>
-        <div id="names" class="fields"></div>
-        <h3>結果</h3>
-        <div class="kinds">
-          <button type="button" data-kind="hit">あたりとはずれ</button>
-          <button type="button" data-kind="order">1番、2番…</button>
-        </div>
-        <div id="results" class="fields"></div>
-        <button type="submit" aria-label="閉じる" data-icon="check"></button>
-      </form>
-    </dialog>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
       <ul class="items">
-        <li><span data-icon="tap"></span>上の絵を押すと、線をたどる</li>
-        <li><span data-icon="people"></span>「みんなでたどる」で、全員まとめて進む</li>
-        <li><span data-icon="hiddenLine"></span>紙の下の線は、たどるまで見えない</li>
-        <li><span data-icon="ladder"></span>たどる前に縦線の間を押すと、線が増える。足した線は、もう一度押すと消える</li>
-        <li><span data-icon="pencil"></span>名前と結果を書きかえる。書いた内容は、この端末の中だけに残る</li>
+        <li><span data-icon="eye"></span>はじめに一瞬だけ、隠れた線が見える</li>
+        <li><span data-icon="tap"></span>上から1つ選ぶと、線をたどる</li>
+        <li><span data-icon="star"></span>当たったら次のくじへ。続けて当てた回数が記録になる</li>
+        <li><span data-icon="dizzy"></span>はずれたら終わり。2回当てるごとに、はずれが1つ増える</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

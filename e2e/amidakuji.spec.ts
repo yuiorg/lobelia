@@ -1,162 +1,193 @@
 import type { Page } from '@playwright/test'
-import { PHONE, centerOf, expect, openGame, reload, test } from './support.ts'
+import { PHONE, centerOf, expect, openGame, readRecords, reload, test } from './support.ts'
 
-/** いちばん長い道でも、たどり終わる時間。 */
-const TRACE_MS = 9000
+/** いちばん長い道でも、着くまでの時間。次のくじが出る前に止まる長さ。 */
+const TRACE_MS = 6000
+const NEXT_MS = 1500
+const CUE_MS = 900
+const LOOK_MS = 700
 
-const starts = (page: Page) => page.locator('.start')
 const message = (page: Page) => page.locator('#message')
-const own = (page: Page) => page.locator('#own path')
-const people = (page: Page) => page.locator('#people')
+const streak = (page: Page) => page.locator('#streak b')
+const again = (page: Page) => page.getByRole('button', { name: 'もう一度' })
+const lines = (page: Page) => page.locator('#lines path').count()
 
-const trace = async (page: Page, lane: number) => {
-  await starts(page).nth(lane).click()
-  await page.clock.runFor(TRACE_MS)
+/** 線を見せる流れを、選べるところまで進める。 */
+const look = (page: Page) => page.clock.runFor(CUE_MS + LOOK_MS + 50)
+async function begin(page: Page) {
+  await page.getByRole('button', { name: 'はじめる' }).click()
+  await look(page)
 }
-/** 全員の「→」のあとの結果。 */
-const summary = (page: Page) => page.locator('#summary b').allTextContents()
-/** 下に並ぶ結果。 */
-const goals = (page: Page) => page.locator('.goal .text').allTextContents()
+
+/** 着いたところで時間を止める。 */
+async function pick(page: Page, lane: number) {
+  await page.locator('.start').nth(lane).click()
+  for (let passed = 0; passed < TRACE_MS; passed += 200) {
+    await page.clock.runFor(200)
+    if ((await message(page).textContent()) !== '') return
+  }
+}
+
+/** はずれるまで選び続け、続けて当てた回数を返す。 */
+async function playToEnd(page: Page): Promise<number> {
+  for (let hits = 0; hits < 30; hits++) {
+    await expect(streak(page)).toHaveText(String(hits))
+    await pick(page, hits % 5)
+    if (await again(page).isVisible()) return hits
+    await expect(message(page)).toHaveText('あたり！')
+    await expect(streak(page)).toHaveText(String(hits + 1))
+    await page.clock.runFor(NEXT_MS)
+    await look(page)
+  }
+  throw new Error('30回続けて当たった')
+}
 
 test.beforeEach(({ page }) => openGame(page, 'amidakuji'))
 
-test('何も入力しなくても、1人ずつたどれて、残りをまとめてたどると全員の結果が出る', async ({ page }) => {
-  await expect(starts(page)).toHaveCount(4)
+test('当たると次へ進み、はずれると終わって、続けて当てた回数が記録に残り、すぐやり直せる', async ({ page }) => {
+  await begin(page)
   await expect(message(page)).toHaveText('上から1つ選ぶ')
-  await starts(page).nth(1).click()
-  await page.clock.runFor(600)
-  await expect(message(page)).toHaveText('')
-  await expect(page.locator('.goal.arrived')).toHaveCount(0)
-  await page.clock.runFor(TRACE_MS)
-  await expect(message(page)).toHaveText(/^どんぐり → (あたり|はずれ)$/)
-  await expect(page.locator('.goal.arrived')).toHaveCount(1)
-  const first = (await message(page).innerText()).split(' → ')[1]
-  await expect(page.locator('#summary')).toBeHidden()
-
-  await page.getByRole('button', { name: '残りもたどる' }).click()
-  await page.clock.runFor(TRACE_MS)
-  const results = await summary(page)
-  expect(results.toSorted()).toEqual(['あたり', 'はずれ', 'はずれ', 'はずれ'])
-  expect(results[1]).toBe(first)
-  await expect(page.locator('#all')).toBeHidden()
-
-  await page.getByRole('button', { name: 'もう一度' }).click()
-  await expect(message(page)).toHaveText('上から1つ選ぶ')
-  await expect(page.locator('#runners .toy')).toHaveCount(0)
-  await expect(page.locator('#trails path')).toHaveCount(0)
-  await expect(page.locator('#all')).toBeFocused()
+  await expect(page.locator('.goal.hit')).toHaveCount(4)
+  const played: number[] = []
+  for (let i = 0; i < 3; i++) {
+    const hits = await playToEnd(page)
+    played.unshift(hits)
+    await expect(page.locator('#result-rows')).toHaveText(`連続あたり${hits}回`)
+    await expect(again(page)).toBeFocused()
+    await again(page).click()
+    await look(page)
+    await expect(streak(page)).toHaveText('0')
+    await expect(page.locator('.goal.hit')).toHaveCount(4)
+    await expect(page.locator('#result-rows')).toBeHidden()
+  }
+  expect(Math.max(...played), '1回も当たらない乱数では、確かめたことにならない').toBeGreaterThan(0)
+  const [records] = await readRecords(page)
+  expect(records).toContain(`最高記録: 1位 ${Math.max(...played)}回`)
+  expect(records).toContain(`前回 ${played[0]}回、2回前 ${played[1]}回、3回前 ${played[2]}回`)
 })
 
-test('たどった人は、線の先の結果の所に着く', async ({ page }) => {
-  await trace(page, 0)
-  const runner = await centerOf(page, '#runners .toy')
-  const goal = await centerOf(page, '.goal.arrived')
+test('おもちゃは線の先に着き、そこに書いてあるとおりの結果になる', async ({ page }) => {
+  await begin(page)
+  await pick(page, 2)
+  const runner = await centerOf(page, '#runner .toy')
+  const goal = await centerOf(page, '.goal.chosen')
   expect(Math.abs(runner.x - goal.x)).toBeLessThan(2)
-  await expect(message(page)).toHaveText(`ビー玉 → ${await page.locator('.goal.arrived .text').innerText()}`)
+  expect(await message(page).innerText()).toContain(await page.locator('.goal.chosen').innerText())
 })
 
-test('隠れた線は、全員がたどり終わるまで、ページのどこにも出さない', async ({ page }) => {
-  const count = () => page.locator('#lines path').count()
-  const before = await count()
-  await trace(page, 0)
-  expect(await count()).toBe(before)
-  await page.locator('#all').click()
-  await page.clock.runFor(TRACE_MS)
-  expect(await count()).toBeGreaterThan(before)
+test('隠れた線は、はじめに一瞬だけ見せ、そのあとは着くまでページのどこにも出さない', async ({ page }) => {
+  const before = await lines(page)
+  await page.getByRole('button', { name: 'はじめる' }).click()
+  await expect(message(page)).toHaveText('よく見て！')
+  await page.clock.runFor(CUE_MS - 50)
+  expect(await lines(page)).toBe(before)
+  await page.clock.runFor(100)
+  const all = await lines(page)
+  expect(all).toBeGreaterThan(before)
+  await expect(page.locator('#cover')).toHaveCSS('opacity', '0')
+  // 見えている間は、まだ選べない
+  await page.locator('.start').nth(3).click({ force: true })
+  await expect(page.locator('#runner .toy')).toHaveCount(0)
+  await page.clock.runFor(LOOK_MS)
+  expect(await lines(page)).toBe(before)
+  await expect(page.locator('#cover')).toHaveCSS('opacity', '1')
+  await page.locator('.start').nth(0).click()
+  await page.clock.runFor(1000)
+  expect(await lines(page)).toBe(before)
+  await expect(message(page)).toHaveText('')
+  await page.clock.runFor(200)
+  // 着くまでは、ほかを選び直せない
+  await page.locator('.start').nth(3).click({ force: true })
+  await expect(page.locator('#runner .toy')).toHaveCount(1)
+  await expect(page.locator('.start.picked')).toHaveAccessibleName('ビー玉')
+  for (let i = 0; i < 30 && (await message(page).textContent()) === ''; i++) await page.clock.runFor(200)
+  expect(await lines(page)).toBe(all)
 })
 
-test('間を押すと線が増え、もう一度押すと消え、たどり始めたら足せない', async ({ page }) => {
-  const gap = page.locator('.gap').nth(1)
-  await expect(page.locator('#cover')).toHaveText('間を押すと線が増える')
-  await gap.click({ position: { x: 20, y: 120 } })
-  await expect(own(page)).toHaveCount(1)
-  await expect(page.locator('#cover')).toHaveText('')
-  await gap.click({ position: { x: 20, y: 60 } })
-  await expect(own(page)).toHaveCount(2)
-  await gap.click({ position: { x: 20, y: 120 } })
-  await expect(own(page)).toHaveCount(1)
-  // キーボードでも足せる
-  await page.locator('.gap').nth(0).focus()
-  await page.keyboard.press('Enter')
-  await expect(own(page)).toHaveCount(2)
-  await trace(page, 0)
-  await expect(gap).toBeHidden()
-  await expect(own(page)).toHaveCount(2)
-})
-
-test('人数は2人から8人まで変えられる', async ({ page }) => {
-  for (let i = 0; i < 4; i++) await page.locator('#more').click()
-  await expect(people(page)).toHaveText('8人')
-  await expect(page.locator('#more')).toBeDisabled()
-  await expect(starts(page)).toHaveCount(8)
-  await page.locator('#all').click()
-  await page.clock.runFor(TRACE_MS)
-  expect((await summary(page)).filter((text) => text === 'あたり')).toHaveLength(1)
-  for (let i = 0; i < 6; i++) await page.locator('#fewer').click()
-  await expect(people(page)).toHaveText('2人')
-  await expect(page.locator('#fewer')).toBeDisabled()
-  await expect(starts(page)).toHaveCount(2)
-})
-
-test('名前と結果を書きかえられ、次に開いたときも残る。外へは何も送らない', async ({ page }) => {
-  const sent: string[] = []
-  // 絵は data: で入っていて、アイコンの読み込みだけがある
-  page.on('request', (request) => /^data:|\/assets\/icon-[\w-]+\.svg$/.test(request.url()) || sent.push(request.url()))
-  await page.locator('#edit-button').click()
-  await page.getByLabel('ビー玉の名前').fill('<b>たろう</b>')
-  await page.getByLabel('どんぐりの名前').fill('はなこ')
-  await page.getByRole('button', { name: '1番、2番…' }).click()
-  await page.getByLabel('結果1').fill('そうじ')
-  await page.keyboard.press('Enter')
-  await expect(page.locator('#edit')).toBeHidden()
-  expect((await goals(page)).toSorted()).toEqual(['2番', '3番', '4番', 'そうじ'])
-  await expect(starts(page).nth(0)).toHaveText('<b>たろう</b>')
-  await trace(page, 1)
-  await expect(message(page)).toHaveText(/^はなこ → /)
-  expect(sent).toEqual([])
-
-  const before = await goals(page)
-  const said = await message(page).innerText()
+/** hits 回当てたあとのくじで、0番目を選んですぐ閉じ、開き直したことにする。 */
+async function reopen(page: Page, hit: boolean, hits: number) {
+  await page.evaluate(
+    ({ hit, hits }) => {
+      const misses = Math.min(4, 1 + Math.floor(hits / 2))
+      const row = [0, 1, 2, 3, 4].map((slot) => (hit ? slot < 5 - misses : slot >= misses))
+      localStorage.setItem('amidakuji-game', JSON.stringify({ kuji: { bars: [], hits: row }, streak: hits, picked: 0, phase: 'moving' }))
+    },
+    { hit, hits },
+  )
   await reload(page)
-  await expect(message(page)).toHaveText(said)
-  expect(await goals(page)).toEqual(before)
-  await expect(page.locator('#runners .toy')).toHaveCount(1)
-  await expect(starts(page).nth(1)).toHaveAttribute('aria-disabled', 'true')
+}
+
+test('2回当てるごとに、はずれが増えたことを知らせる', async ({ page }) => {
+  await reopen(page, true, 1)
+  await expect(streak(page)).toHaveText('2')
+  await expect(page.locator('.goal.hit')).toHaveCount(3)
+  await page.getByRole('button', { name: 'はじめる' }).click()
+  await expect(message(page)).toHaveText('はずれが増えた！ よく見て！')
+  await look(page)
+  await expect(message(page)).toHaveText('上から1つ選ぶ')
 })
 
-test('保存が読めない値でも遊べる', async ({ page }) => {
+test('選んだあとに閉じても、選び直せず、はずれなら1回だけ記録する', async ({ page }) => {
+  // 選んだところで保存される
+  await begin(page)
+  await page.locator('.start').nth(2).click()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('amidakuji-game')!))).toMatchObject({ picked: 2, phase: 'moving' })
+
+  await reopen(page, false, 5)
+  for (let i = 0; i < 2; i++) {
+    await expect(again(page)).toBeVisible()
+    await expect(page.locator('#result-rows')).toHaveText('連続あたり5回')
+    expect(await readRecords(page)).toEqual(['最高記録: 1位 5回。直近3回: 前回 5回'])
+    await reload(page)
+  }
+})
+
+test('選ぶ前に開き直すと、回数はそのままで、新しいくじになる', async ({ page }) => {
+  await reopen(page, true, 3)
+  await begin(page)
+  const saved = () => page.evaluate(() => localStorage.getItem('amidakuji-game'))
+  await expect(streak(page)).toHaveText('4')
+  const shown = () => page.locator('#lines').innerHTML()
+  const before = await shown()
+  // 乱数の順番が同じだと同じくじになるので、ずらす
+  await page.addInitScript(() => Math.random())
+  await reload(page)
+  await expect(streak(page)).toHaveText('4')
+  expect(await shown()).not.toBe(before)
+  expect(await saved()).toContain('"streak":4')
+})
+
+test('保存が読めない値でも遊べ、前に書いた名前は消す', async ({ page }) => {
   await page.evaluate(() => {
-    localStorage.setItem('amidakuji-setup', '{')
-    localStorage.setItem('amidakuji-round', '{"bars":5}')
+    localStorage.setItem('amidakuji-setup', '{"names":["たろう"]}')
+    localStorage.setItem('amidakuji-game', '{"kuji":5}')
   })
   await reload(page)
-  await trace(page, 0)
-  await expect(message(page)).toHaveText(/^ビー玉 → /)
+  await expect(streak(page)).toHaveText('0')
+  expect(await page.evaluate(() => localStorage.getItem('amidakuji-setup'))).toBe('')
 })
 
 test('動きを減らす設定では、待たずに結果が出る', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.locator('#all').click()
+  await begin(page)
+  await page.locator('.start').nth(1).click()
   await page.clock.runFor(100)
-  await expect(page.locator('#summary li')).toHaveCount(4)
+  await expect(page.locator('.goal.chosen')).toHaveCount(1)
 })
 
 test.describe('スマホ', () => {
   test.use(PHONE)
 
-  test('8人でも指で押せる大きさで、横にはみ出さない', async ({ page }) => {
-    for (let i = 0; i < 4; i++) await page.locator('#more').tap()
-    for (const start of await starts(page).all()) expect((await start.boundingBox())!.width).toBeGreaterThanOrEqual(40)
-    await page.locator('.gap').nth(6).tap()
-    await expect(own(page)).toHaveCount(1)
-    await starts(page).nth(7).tap()
-    await page.clock.runFor(TRACE_MS)
-    await expect(message(page)).toHaveText(/^鉛筆 → /)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width)
-  })
-
-  test('はじめの画面は、下のボタンまで1画面に収まる', async ({ page }) => {
-    const { y, height } = (await page.locator('#all').boundingBox())!
+  test('指で選べて、終わったあとのボタンまで1画面に収まる', async ({ page }) => {
+    await page.getByRole('button', { name: 'はじめる' }).tap()
+    await look(page)
+    await page.locator('.start').nth(0).tap()
+    await expect(page.locator('.start.picked')).toHaveCount(1)
+    await reopen(page, false, 0)
+    const { y, height } = (await again(page).boundingBox())!
     expect(y + height).toBeLessThanOrEqual(PHONE.viewport.height)
+    await again(page).tap()
+    await look(page)
+    await expect(message(page)).toHaveText('上から1つ選ぶ')
   })
 })

@@ -4,8 +4,6 @@ import { PHONE, expect, test } from './support.ts'
 
 /** games/ に置いたゲームは、ここのテストの対象に自動で入る。 */
 const games = readdirSync('games')
-/** ダイアログを開くボタン。あみだくじは競う遊びではないので、記録がない。 */
-const dialogsOf = (game: string) => (game === 'amidakuji' ? ['遊び方'] : ['遊び方', '記録'])
 
 // 一覧は、引き出しを開けておいた状態で調べる。開け閉めは drawer.spec.ts にある
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('drawer', 'open')))
@@ -174,7 +172,7 @@ for (const game of games) {
   })
 }
 
-for (const game of games) for (const name of dialogsOf(game)) {
+for (const game of games) for (const name of ['遊び方', '記録']) {
   test(`${game}: ${name}はダイアログで出し、閉じるとゲームに戻る`, async ({ page }) => {
     await page.goto(`games/${game}/index.html`)
     const help = page.getByRole('dialog', { name })
@@ -301,7 +299,7 @@ test.describe('スマホ', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width)
     })
 
-    for (const name of dialogsOf(game)) test(`${game}: ${name}を指で開いて閉じられ、1画面に収まる`, async ({ page }) => {
+    for (const name of ['遊び方', '記録']) test(`${game}: ${name}を指で開いて閉じられ、1画面に収まる`, async ({ page }) => {
       await page.goto(`games/${game}/index.html`)
       const help = page.getByRole('dialog', { name })
       await page.getByRole('button', { name, exact: true }).tap()

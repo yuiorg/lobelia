@@ -36,47 +36,20 @@ button[aria-disabled='true'] {
   cursor: default;
 }
 
-/* ---- 人数と、名前を書くボタン ---- */
+/* ---- 続けて当てた回数 ---- */
 
-.settings {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.people {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.people output {
-  min-width: 3em;
-  font-size: 1.125rem;
+#streak {
+  margin-bottom: 8px;
   font-weight: 700;
   text-align: center;
 }
 
-.settings button,
-.kinds button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 4px 12px;
-  border: 1.5px solid var(--border);
-  border-radius: 12px;
-  font-weight: 700;
-  background: var(--surface);
-}
-
-.settings button[aria-disabled='true'] {
-  opacity: 0.35;
-}
-
-#edit-button .icon {
-  margin-right: 6px;
+#streak b {
+  margin: 0 4px 0 8px;
   color: var(--accent);
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- 紙 ---- */
@@ -97,21 +70,7 @@ button[aria-disabled='true'] {
 #starts,
 #goals {
   display: grid;
-  grid-template-columns: repeat(var(--people), minmax(0, 1fr));
-}
-
-/* 名前と結果は、紙のあみだくじのように縦に書く。長いときは2行になる */
-.text {
-  max-height: 5.3em;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: 1.15;
-  writing-mode: vertical-rl;
-  overflow-wrap: anywhere;
-}
-
-.upright {
-  text-combine-upright: all;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .start {
@@ -124,10 +83,6 @@ button[aria-disabled='true'] {
   padding: 2px 0 0;
   border: 0;
   background: none;
-}
-
-.named .start .text {
-  min-height: 1em;
 }
 
 .toy {
@@ -149,11 +104,6 @@ button[aria-disabled='true'] {
   pointer-events: none;
 }
 
-.toy.slant img {
-  width: 36px;
-  rotate: -50deg;
-}
-
 .start .toy {
   box-shadow: 0 3px 0 var(--color);
   transition: translate 120ms ease-out;
@@ -163,13 +113,21 @@ button[aria-disabled='true'] {
   translate: 0 3px;
 }
 
-/* 出かけたあとは、跡だけ残す */
+/* 選んだあとは押せない。選んだ所には、跡だけ残す */
 .start[aria-disabled='true'] .toy {
   translate: none;
   box-shadow: none;
 }
 
-.start[aria-disabled='true'] img {
+.start[aria-disabled='true'] {
+  opacity: 0.35;
+}
+
+.start.picked {
+  opacity: 1;
+}
+
+.start.picked img {
   opacity: 0.3;
 }
 
@@ -201,73 +159,59 @@ button[aria-disabled='true'] {
   vector-effect: non-scaling-stroke;
 }
 
-#own {
-  /* 遊ぶ人が鉛筆で足した線 */
-  stroke: #22304a !important;
-}
-
-#trails {
+#trail {
   stroke-width: 6 !important;
 }
 
-/* 線を隠している紙。上と下の2段ずつは見せる。高さは kuji.ts の ROWS と VISIBLE に合わせる */
+/* 線を隠している紙。--cover は、上と下の見せておく所の高さ。main.ts が決める */
 #lanes > #cover {
-  inset: calc(100% * 2.5 / 14) 0;
-  display: grid;
-  place-items: center;
+  inset: var(--cover) 0;
   border: 1.5px dashed #b9d3bd;
   border-radius: 8px;
-  color: #3d6a4c;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  background: repeating-linear-gradient(-45deg, rgb(214 236 214 / 0.82) 0 12px, rgb(226 243 224 / 0.82) 12px 24px);
+  background: repeating-linear-gradient(-45deg, rgb(214 236 214 / 0.9) 0 12px, rgb(226 243 224 / 0.9) 12px 24px);
   pointer-events: none;
-  transition: opacity 500ms;
 }
 
-.over #cover {
+/* 見せるときは、見える時間が変わらないように、すぐに消してすぐに戻す */
+.looking #cover {
   opacity: 0;
 }
 
-#gaps {
-  display: grid;
-  grid-template-columns: repeat(calc(var(--people) - 1), minmax(0, 1fr));
-  padding: 0 calc(50% / var(--people));
+.arrived #cover {
+  opacity: 0;
+  transition: opacity 500ms;
 }
 
-.gap {
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-}
-
-.started .gap {
-  visibility: hidden;
-}
-
-#runners {
+#runner {
   pointer-events: none;
 }
 
-#runners .toy {
+#runner .toy {
   position: absolute;
   translate: -50% -50%;
 }
 
 .goal {
-  display: grid;
-  justify-items: center;
-  align-items: start;
   margin: 0 2px;
-  padding: 8px 0 6px;
-  border: 2px solid #e4d9c0;
+  padding: 9px 0;
+  border: 2px solid #c9c5bb;
   border-radius: 10px;
-  background: #fff;
+  color: #67645c;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  background: #f1efe9;
 }
 
-.goal.arrived {
-  border-color: var(--color);
+.goal.hit {
+  border-color: #efb81e;
+  color: var(--text);
+  background: #ffe88a;
+}
+
+.goal.chosen {
   animation: arrive 420ms ease-out;
 }
 
@@ -279,76 +223,29 @@ button[aria-disabled='true'] {
 
 /* ---- 紙の下 ---- */
 
+/* 終わったときに結果とボタンが出ても、紙の大きさが変わらないようにする */
+.below {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  min-height: 150px;
+  margin-top: 10px;
+}
+
 #message {
   min-height: 1.6em;
-  margin-top: 10px;
-  overflow: hidden;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 700;
+  line-height: 1.6;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-#summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-#summary li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 0.9375rem;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-#summary .toy {
-  width: 30px;
-  height: 30px;
-  border-width: 2px;
-}
-
-#summary .toy img {
-  width: 19px;
-  height: 19px;
-}
-
-#summary .slant img {
-  width: 26px;
-}
-
-#summary .who {
-  flex: 0 1 auto;
-}
-
-#summary b {
-  flex: 1 0 3.2em;
-}
-
-#summary .arrow {
-  flex: none;
-  color: var(--text-muted);
-}
-
-.actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.actions button {
-  flex: 0 1 220px;
+#go {
+  min-width: 220px;
   min-height: 48px;
   padding: 6px 12px;
-  border: 2px solid var(--accent);
+  border: 0;
   border-radius: 12px;
   color: #fff;
   font-size: 1.0625rem;
@@ -356,110 +253,19 @@ button[aria-disabled='true'] {
   background: var(--accent);
 }
 
-/* 途中では、残りをたどるほうを目立たせる */
-#all:not([hidden]) + #again {
-  color: var(--accent);
-  background: var(--surface);
-}
-
-.actions [aria-disabled='true'] {
-  opacity: 0.4;
-}
-
-/* ---- 名前と結果を書くダイアログ ---- */
-
-#edit form {
-  margin: 0;
-}
-
-#edit h3 {
-  margin: 12px 0 6px;
-  font-size: 1rem;
-  text-align: left;
-}
-
-.fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.fields label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.fields .toy {
-  width: 34px;
-  height: 34px;
-}
-
-.fields .toy img {
-  width: 22px;
-  height: 22px;
-}
-
-.fields .slant img {
-  width: 30px;
-}
-
-/* 文字が16pxより小さいと、iPhoneで書き始めたときに画面が拡大する */
-.fields input {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 4px 10px;
-  border: 1.5px solid var(--border);
-  border-radius: 10px;
-  color: var(--text);
-  font: inherit;
-  font-size: 1rem;
-  background: #fff;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.fields input::placeholder {
-  color: #7d8aa1;
-}
-
-#edit .kinds {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-#edit .kinds button {
-  padding: 4px;
-  color: var(--text);
-  background: var(--surface);
-}
-
-#edit .kinds [aria-pressed='true'] {
-  border-color: var(--accent);
-  background: #e3effd;
-}
-
-#edit [type='submit'] {
-  margin-top: 16px;
-}
-
 /* 横向きのスマホでは、紙を低くして、下のボタンまで見えるようにする */
 @media (orientation: landscape) and (max-height: 500px) {
-  #lanes {
-    min-height: 200px;
+  #streak {
+    margin-bottom: 2px;
   }
 
-  #summary {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  #lanes {
+    min-height: 180px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .goal.arrived {
+  .goal.chosen {
     animation: none;
   }
 
