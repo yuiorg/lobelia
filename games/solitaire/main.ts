@@ -1,4 +1,5 @@
 import { parseBest } from '../../src/best.ts'
+import { cardFace } from '../../src/cardView.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
@@ -7,7 +8,7 @@ import { load, save } from '../../src/storage.ts'
 import type { Direction } from '../../src/swipe.ts'
 import { clockTime, formatTime } from '../../src/time.ts'
 import { autoMove, finishMoves } from './auto.ts'
-import { JOKER, cardName, isRed, rankLabel, rankOf, suitMark, suitOf } from './cards.ts'
+import { JOKER, cardName, isRed, rankOf, suitMark } from './cards.ts'
 import type { Card } from './cards.ts'
 import { neighbor } from './focus.ts'
 import { createGame, play, tableOf, undo } from './game.ts'
@@ -84,8 +85,7 @@ function createCard(card: Card): HTMLElement {
     element.innerHTML = `<div class="corner">${icon('joker')}</div><div class="mark">${icon('joker')}</div>`
     return element
   }
-  const mark = suitMark(suitOf(card))
-  element.innerHTML = `<div class="corner">${rankLabel(card)}<span>${mark}</span></div><div class="mark">${mark}</div>`
+  element.innerHTML = cardFace(card)
   return element
 }
 

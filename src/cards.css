@@ -1,0 +1,48 @@
+/* トランプのカード。大きさは、置く側で --w（幅）と --h（高さ）に決める。中身は cardView.ts が作る */
+
+.card {
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  border: 1px solid #8fa3bd;
+  border-radius: calc(var(--w) * 0.1);
+  color: #1c2740;
+  line-height: 1;
+  background: #fff;
+}
+
+.card.red {
+  color: #c3202f;
+}
+
+/* 裏の模様 */
+.card.down {
+  border-color: #fff;
+  background: repeating-linear-gradient(45deg, #2f6fc4 0 4px, #4a86d6 4px 8px);
+}
+
+/* 重なっても見えるように、左上に数字とマークを並べる */
+.corner {
+  position: absolute;
+  top: calc(var(--w) * 0.05);
+  left: calc(var(--w) * 0.06);
+  display: flex;
+  align-items: center;
+  font-size: calc(var(--w) * 0.4);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+
+.corner span {
+  margin-left: 0.12em;
+  font-size: 0.85em;
+}
+
+.mark {
+  position: absolute;
+  right: calc(var(--w) * 0.08);
+  bottom: calc(var(--w) * 0.08);
+  font-size: calc(var(--w) * 0.68);
+}

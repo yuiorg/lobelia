@@ -19,6 +19,7 @@
 | [今日のおみくじ](https://yuiorg.github.io/lobelia/games/omikuji/) | 公開中 |
 | [すごろく](https://yuiorg.github.io/lobelia/games/sugoroku/) | 公開中 |
 | [あみだくじ](https://yuiorg.github.io/lobelia/games/amidakuji/) | 公開中 |
+| [ブラックジャック](https://yuiorg.github.io/lobelia/games/blackjack/) | 公開中 |
 
 ## 手元で動かす
 

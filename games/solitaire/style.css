@@ -1,4 +1,5 @@
 @import '../../src/base.css';
+@import '../../src/cards.css';
 
 html {
   /* カードを動かすときに、ページが動かないようにする。2本指の拡大は残す */
@@ -144,7 +145,7 @@ button:disabled {
   height: 100%;
 }
 
-/* カードと置き場の大きさ（--w と --h）と場所は、main.ts で決める */
+/* カードと置き場の大きさ（--w と --h）と場所は、main.ts で決める。カードの絵は src/cards.css にある */
 .card,
 .pile {
   position: absolute;
@@ -176,11 +177,6 @@ button:disabled {
 }
 
 .card {
-  overflow: hidden;
-  border: 1px solid #8fa3bd;
-  color: #1c2740;
-  line-height: 1;
-  background: #fff;
   cursor: grab;
   transition: translate var(--motion) ease-out;
 }
@@ -215,43 +211,12 @@ button:disabled {
   }
 }
 
-.card.red {
-  color: #c3202f;
-}
-
 .card.down {
   cursor: default;
-  /* 裏の模様 */
-  background: repeating-linear-gradient(45deg, #2f6fc4 0 4px, #4a86d6 4px 8px);
-  border-color: #fff;
 }
 
 .card.down > * {
   visibility: hidden;
-}
-
-/* 重なっても見えるように、左上に数字とマークを並べる */
-.corner {
-  position: absolute;
-  top: calc(var(--w) * 0.05);
-  left: calc(var(--w) * 0.06);
-  display: flex;
-  align-items: center;
-  font-size: calc(var(--w) * 0.4);
-  font-weight: 700;
-  letter-spacing: -0.05em;
-}
-
-.corner span {
-  margin-left: 0.12em;
-  font-size: 0.85em;
-}
-
-.mark {
-  position: absolute;
-  right: calc(var(--w) * 0.08);
-  bottom: calc(var(--w) * 0.08);
-  font-size: calc(var(--w) * 0.68);
 }
 
 .held {

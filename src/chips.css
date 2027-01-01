@@ -1,0 +1,25 @@
+/* 遊びのチップ。大きさは、置く側で --chip に決める。中身は chips.ts が作る */
+
+.chip {
+  display: block;
+  flex: none;
+  width: var(--chip, 40px);
+  height: var(--chip, 40px);
+}
+
+/* 額面ごとの山を、横に並べる */
+.chips {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.chips > span {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.chips .chip + .chip {
+  margin-bottom: calc(var(--chip, 40px) * -0.82);
+}
