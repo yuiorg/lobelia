@@ -1,28 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 190">
-  <path transform="translate(100 128) scale(1 .78) rotate(8)" d="M-76-52H78V58H-76z" fill="#6b3a10" opacity=".22"/>
-  <path transform="translate(100 123) scale(1 .78) rotate(8)" d="M-74.0 -54.0h142q6 0 6 6v96q0 6-6 6h-142z" fill="#36806a"/>
-  <path transform="translate(100 120) scale(1 .78) rotate(8)" d="M-71.0 -50.0h139v100h-139z" fill="#e6dcc4"/>
-  <path transform="translate(100 118) scale(1 .78) rotate(8)" d="M-71.0 -50.0h139v100h-139z" fill="#fffaf0"/>
-  <path transform="translate(100 116) scale(1 .78) rotate(8)" d="M-71.0 -50.0h139v100h-139z" fill="#e6dcc4"/>
-  <path transform="translate(100 114) scale(1 .78) rotate(8)" d="M-71.0 -50.0h139v100h-139z" fill="#fffaf0"/>
-  <path transform="translate(100 112) scale(1 .78) rotate(8)" d="M-71.0 -50.0h139v100h-139z" fill="#e6dcc4"/>
-  <path transform="translate(100 108) scale(1 .78) rotate(8)" d="M-74.0 -54.0h142q6 0 6 6v96q0 6-6 6h-142z" fill="#4fa886"/>
-  <path transform="translate(100 108) scale(1 .78) rotate(8)" d="M-74.0 -54.0h12v108h-12z" fill="#36806a"/>
-  <path transform="translate(104 105) scale(1 .78) rotate(-9)" d="M-68.0 -50.0h130q6 0 6 6v88q0 6-6 6h-130z" fill="#cc9c22"/>
-  <path transform="translate(104 102) scale(1 .78) rotate(-9)" d="M-65.0 -46.0h127v92h-127z" fill="#e6dcc4"/>
-  <path transform="translate(104 100) scale(1 .78) rotate(-9)" d="M-65.0 -46.0h127v92h-127z" fill="#fffaf0"/>
-  <path transform="translate(104 98) scale(1 .78) rotate(-9)" d="M-65.0 -46.0h127v92h-127z" fill="#e6dcc4"/>
-  <path transform="translate(104 96) scale(1 .78) rotate(-9)" d="M-65.0 -46.0h127v92h-127z" fill="#fffaf0"/>
-  <path transform="translate(104 94) scale(1 .78) rotate(-9)" d="M-65.0 -46.0h127v92h-127z" fill="#e6dcc4"/>
-  <path transform="translate(104 90) scale(1 .78) rotate(-9)" d="M-68.0 -50.0h130q6 0 6 6v88q0 6-6 6h-130z" fill="#f2c443"/>
-  <path transform="translate(104 90) scale(1 .78) rotate(-9)" d="M-68.0 -50.0h12v100h-12z" fill="#cc9c22"/>
-  <path transform="translate(96 87) scale(1 .78) rotate(5)" d="M-61.0 -45.0h116q6 0 6 6v78q0 6-6 6h-116z" fill="#3a7fb3"/>
-  <path transform="translate(96 84) scale(1 .78) rotate(5)" d="M-58.0 -41.0h113v82h-113z" fill="#e6dcc4"/>
-  <path transform="translate(96 82) scale(1 .78) rotate(5)" d="M-58.0 -41.0h113v82h-113z" fill="#fffaf0"/>
-  <path transform="translate(96 80) scale(1 .78) rotate(5)" d="M-58.0 -41.0h113v82h-113z" fill="#e6dcc4"/>
-  <path transform="translate(96 78) scale(1 .78) rotate(5)" d="M-58.0 -41.0h113v82h-113z" fill="#fffaf0"/>
-  <path transform="translate(96 76) scale(1 .78) rotate(5)" d="M-58.0 -41.0h113v82h-113z" fill="#e6dcc4"/>
-  <path transform="translate(96 72) scale(1 .78) rotate(5)" d="M-61.0 -45.0h116q6 0 6 6v78q0 6-6 6h-116z" fill="#58a7dd"/>
-  <path transform="translate(96 72) scale(1 .78) rotate(5)" d="M-61.0 -45.0h12v90h-12z" fill="#3a7fb3"/>
-  <path transform="translate(96 72) scale(1 .78) rotate(5)" d="M-30-22h66v18h-66z" fill="#fff"/><path transform="translate(96 72) scale(1 .78) rotate(5)" d="M4 10l6 12 13 2-10 9 3 13-12-7-12 7 3-13-10-9 13-2z" fill="#ffe27a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 196">
+  <path transform="translate(3 7) translate(100 96.0) scale(1 0.929) rotate(8)" d="M-74.0 -59.0h142q6 0 6 6v106q0 6-6 6h-142z" fill="#6b3a10" opacity=".22"/>
+  <path transform="translate(100 96.0) scale(1 0.929) rotate(8)" d="M-74.0 -59.0h142q6 0 6 6v106q0 6-6 6h-142z" fill="#4fa886"/>
+  <path transform="translate(100 96.0) scale(1 0.929) rotate(8)" d="M-74.0 -59.0h12v118h-12z" fill="#36806a"/>
+  <path transform="translate(3 7) translate(104 96.0) scale(1 0.929) rotate(-11)" d="M-68.0 -54.0h130q6 0 6 6v96q0 6-6 6h-130z" fill="#6b3a10" opacity=".22"/>
+  <path transform="translate(104 96.0) scale(1 0.929) rotate(-11)" d="M-68.0 -54.0h130q6 0 6 6v96q0 6-6 6h-130z" fill="#f2c443"/>
+  <path transform="translate(104 96.0) scale(1 0.929) rotate(-11)" d="M-68.0 -54.0h12v108h-12z" fill="#cc9c22"/>
+  <path transform="translate(3 7) translate(96 96.0) scale(1 0.929) rotate(6)" d="M-59.0 -46.0h112q6 0 6 6v80q0 6-6 6h-112z" fill="#6b3a10" opacity=".22"/>
+  <path transform="translate(96 96.0) scale(1 0.929) rotate(6)" d="M-59.0 -46.0h112q6 0 6 6v80q0 6-6 6h-112z" fill="#58a7dd"/>
+  <path transform="translate(96 96.0) scale(1 0.929) rotate(6)" d="M-59.0 -46.0h12v92h-12z" fill="#3a7fb3"/>
+  <path transform="translate(96 96.0) scale(1 0.929) rotate(6)" d="M-30-26h66v18h-66z" fill="#fff"/><path transform="translate(96 96.0) scale(1 0.929) rotate(6)" d="M4 6l6 12 13 2-10 9 3 13-12-7-12 7 3-13-10-9 13-2z" fill="#ffe27a"/>
 </svg>

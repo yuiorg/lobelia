@@ -16,31 +16,12 @@ main {
 
 .desk {
   margin: 0 -12px;
-  padding-top: 52px;
-  padding-bottom: 28px;
-  background: none;
-}
-
-/* 上から見た天板。奥ほど狭く、木目も詰まって見える */
-.desk::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 16px 0 0;
-  background:
-    linear-gradient(
-      transparent 8%,
-      rgb(154 90 36 / 0.16) 0 9.5%,
-      transparent 0 20%,
-      rgb(154 90 36 / 0.16) 0 21.5%,
-      transparent 0 37%,
-      rgb(154 90 36 / 0.16) 0 38.5%,
-      transparent 0 62%,
-      rgb(154 90 36 / 0.16) 0 63.5%,
-      transparent 0
-    ),
-    var(--wood-light);
-  clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 100%, 0 100%);
+  padding-top: 72px;
+  padding-bottom: 56px;
+  border-bottom: 3px solid #cf9250;
+  border-radius: 0 0 8px 8px;
+  background: repeating-linear-gradient(177deg, transparent 0 25px, rgb(154 90 36 / 0.14) 25px 27px), var(--wood-light);
+  box-shadow: 0 7px 12px rgb(90 48 14 / 0.5);
 }
 
 .desk p {
@@ -90,18 +71,15 @@ main {
   position: relative;
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 4px;
   width: 100%;
-  min-height: 84px;
   margin: 0;
-  padding: 12px 0 6px;
+  padding: 16px 0 2px;
   border: 0;
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 6px 6px;
   color: var(--text);
-  font: 400 1.125rem / 1.4 'Title', 'Hiragino Maru Gothic ProN', sans-serif;
-  background: linear-gradient(var(--wood-light) 0 10px, var(--wood) 10px);
-  box-shadow: 0 8px 0 var(--wood-dark);
+  font: 400 1.25rem / 1.4 'Title', 'Hiragino Maru Gothic ProN', sans-serif;
+  background: linear-gradient(var(--wood-light) 4px, var(--wood) 0 15px, var(--wood-dark) 0 17px, transparent 0);
+  filter: drop-shadow(0 7px 5px rgb(107 58 16 / 0.32));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -110,16 +88,15 @@ main {
 /* 取っ手 */
 .front::before {
   content: '';
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d9a06a 0 12%, #8a4f1d 48%);
-  box-shadow: 0 7px 5px rgb(34 84 120 / 0.3);
+  width: 44px;
+  height: 34px;
+  background: url('./site/under/knob.svg');
   transition: scale 120ms ease-out;
 }
 
 .front span {
-  padding: 2px 16px 1px;
+  margin-top: -3px;
+  padding: 4px 20px 3px;
   border-radius: 4px;
   background: #ffe27a;
   box-shadow: 0 2px 3px rgb(34 84 120 / 0.25);
@@ -163,11 +140,9 @@ main {
 
 /* ---- 机の下に置いてある物。開けた引き出しは、この前に出てくる ---- */
 
-/* 机の前に立って、斜め上から見下ろした絵にそろえる。奥の壁、床、側板、置いた物の順に重ねる */
+/* 机、引き出し、床、置いた物を、どれも真上から見た絵にそろえる */
 body {
-  background:
-    url('./site/under/floor.svg') top 236px center / max(100%, 700px) auto no-repeat,
-    linear-gradient(var(--bg) 228px, #c99a63 0 236px, #f3e2c4 0);
+  background: url('./site/under/floor.svg') top center / max(100%, 700px) auto, #f3e2c4;
 }
 
 .slot {
@@ -179,39 +154,28 @@ body {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: calc(100svh - 150px);
-  /* 机の下の暗がりと、床に落ちる影 */
-  background: linear-gradient(rgb(90 48 14 / 0.62) 84px, rgb(107 58 16 / 0.3) 190px, transparent 236px) no-repeat 50% 0 /
-    calc(100% - 30px) 236px;
+  height: calc(100svh - 190px);
 }
 
-.under::before,
-.under::after {
+/* 床に落ちる机の影 */
+.under::before {
   content: '';
   position: absolute;
-  top: 70px;
-  left: 0;
-  width: 56px;
-  height: 150px;
-  background: url('./site/under/side.svg');
-}
-
-.under::after {
-  right: 0;
-  left: auto;
-  scale: -1 1;
+  inset: 0 0 auto;
+  height: 22px;
+  box-shadow: 0 8px 22px 6px rgb(107 58 16 / 0.42);
 }
 
 .under div {
   position: absolute;
-  inset: 196px 0 0;
-  --s: min((100svh - 346px) * 0.46, 48vw, 230px);
+  inset: 70px 0 0;
+  --s: min((100svh - 260px) * 0.42, 46vw, 230px);
   background:
-    url('./site/under/satchel.svg') left 2% top 2% / auto var(--s),
-    url('./site/under/books.svg') right 4% top 10% / auto calc(var(--s) * 0.74),
-    url('./site/under/ball.svg') left 24% bottom 12% / auto calc(var(--s) * 0.48),
-    url('./site/under/bag.svg') right 12% bottom 6% / auto calc(var(--s) * 0.74),
-    url('./site/under/rug.svg') center bottom 8px / min(100%, 620px) 86%;
+    url('./site/under/satchel.svg') left 3% top 3% / auto var(--s),
+    url('./site/under/books.svg') right 4% top 8% / auto calc(var(--s) * 0.76),
+    url('./site/under/ball.svg') left 20% bottom 9% / auto calc(var(--s) * 0.48),
+    url('./site/under/bag.svg') right 9% bottom 5% / auto calc(var(--s) * 0.76),
+    url('./site/under/rug.svg') center 58% / min(96%, 440px, (100svh - 290px) * 0.9) auto;
   background-repeat: no-repeat;
 }
 
@@ -235,9 +199,9 @@ body {
 .pencil { top: 8.5%; left: 36%; width: 104px; rotate: 64deg; }
 .marble { top: 5%; left: 4%; width: 30px; }
 .acorn { top: 21%; left: 46%; width: 30px; rotate: 24deg; }
-.eraser { top: 38.5%; left: 42%; width: 56px; rotate: -24deg; }
-.star { top: 55%; left: 3%; width: 36px; rotate: 12deg; }
-.clip { top: 55%; right: 4%; width: 18px; rotate: -32deg; }
+.eraser { top: 33%; left: 42%; width: 56px; rotate: -24deg; }
+.star { top: 48%; left: 3%; width: 36px; rotate: 12deg; }
+.clip { top: 48%; right: 4%; width: 18px; rotate: -32deg; }
 .crayon { top: 74%; left: 38%; width: 84px; rotate: -58deg; }
 .button { top: 89%; left: 46%; width: 28px; }
 
@@ -245,10 +209,10 @@ body {
   .pencil { top: 14%; left: 17.5%; }
   .marble { top: 8%; left: 48%; }
   .acorn { top: 9%; left: 73%; }
-  .eraser { top: 43%; left: 46%; }
-  .star { top: 42%; left: 2%; }
-  .clip { top: 42%; right: 2%; }
-  .crayon { top: 77%; left: 69%; }
+  .eraser { top: 34%; left: 46%; }
+  .star { top: 33%; left: 2%; }
+  .clip { top: 33%; right: 2%; }
+  .crayon { top: 83%; left: 62%; }
   .button { top: 75%; left: 23.5%; }
 }
 
