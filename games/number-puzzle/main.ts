@@ -225,7 +225,8 @@ function showFinal() {
   showSign(finalScore, String(ending === 'count' ? 0 : score), String(score))
   finalUndos.textContent = `戻した回数 ${undos}回`
   finalRank.textContent = rankText(records, rank, toEntry(score, undos))
-  finalRank.dataset.rank = String(rank)
+  // 新記録のほかは、表を見ればわかるので、読み上げだけにする
+  finalRank.classList.toggle('spoken', rank !== 0)
   ranking.setAttribute('aria-label', `${board.size}×${board.size}の最高得点`)
   ranking.innerHTML = rankingRows(records, rank)
 }
@@ -285,6 +286,8 @@ function updatePanel() {
   if (state === 'over') showFinal()
   const goal = GOALS[board.size]
   panelTitle.textContent = { reached: `${goal}を達成！`, over: 'もう動かせません', asking: 'リトライ？' }[state]
+  // 終わったことは見ればわかるので、読み上げだけにする
+  panelTitle.classList.toggle('spoken', state === 'over')
   // 聞いているときは、文のすぐ下にボタンを置く。今の得点は、盤面の上にも出ている
   showResultRows(state !== 'reached' ? [] : [['得点', String(score)], ['戻した回数', `${undos}回`]])
   panelBest.hidden = state !== 'reached' || score === 0 || score < bests[board.size]

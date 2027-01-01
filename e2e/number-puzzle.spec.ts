@@ -226,6 +226,7 @@ test('最高得点が大きさごとに残る', async ({ page }) => {
   await expect(best).toHaveText(`最高 ${score}`)
   await finishEnding(page)
   await expect(page.getByRole('dialog')).toContainText('新記録！')
+  await expect(page.locator('#final-rank')).not.toHaveClass('spoken')
 
   await page.keyboard.press('Enter')
   await expect(spoken(page, '#score')).toHaveText('得点 0')
@@ -244,6 +245,8 @@ test('最高得点に届かずに終わったら、最高得点とは知らせ�
   await finishEnding(page)
   await expect(page.getByRole('dialog')).toContainText('もう動かせません')
   await expect(page.locator('#final-rank')).toHaveText('2位に入りました！')
+  // 見ればわかることは、読み上げだけにする
+  for (const id of ['#final-rank', '#panel-title']) await expect(page.locator(id)).toHaveClass('spoken')
   await expect(page.locator('#ranking .current')).toContainText('2位 今回')
   await expect(page.locator('.confetti')).toHaveCount(0)
   expect((await readRecords(page))[1]).toMatch(/^最高記録: 1位 99999点 戻した回数0、2位 (\d+点 戻した回数0)。直近3回: 前回 \1$/)
@@ -392,7 +395,9 @@ test('終わると、盤面を見せてから得点を数え上げ、順位を�
   const { x, y } = await centerOf(page, '.biggest')
   const front = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)!.closest('#panel') !== null, [x, y])
   expect(front, '目立たせた数字が、結果の画面に重ならない').toBe(true)
+  for (const id of ['#undo', '#restart']) await expect(page.locator(id), '同じボタンを2つ出さない').toBeHidden()
   await expect(page.locator('#final-rank')).toHaveText(`あと${77777 - score + 4}点で3位`)
+  await expect(page.locator('#final-rank')).toHaveClass('spoken')
   await expect(page.locator('#ranking li .spoken')).toHaveText([
     '1位 99999点 戻した回数0',
     '2位 88888点 戻した回数0',
@@ -402,6 +407,7 @@ test('終わると、盤面を見せてから得点を数え上げ、順位を�
   await page.keyboard.press('z')
   await expect(panel).toBeHidden()
   await expect(page.locator('.biggest')).toHaveCount(0)
+  await expect(page.locator('#restart')).toBeVisible()
   await pressAll(page, keys.slice(-1))
   await expect(panel).toBeHidden()
   await page.keyboard.press('Enter')

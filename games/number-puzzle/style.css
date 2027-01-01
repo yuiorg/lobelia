@@ -337,10 +337,6 @@ button:disabled {
   color: #c98a06;
 }
 
-#panel[data-state='over'] h2 {
-  color: #c2362b;
-}
-
 #panel-best .icon {
   margin-right: 4px;
 }
@@ -407,9 +403,10 @@ button:disabled {
   box-sizing: border-box;
   width: 100%;
   min-height: 100%;
-  gap: 6px;
-  padding: 12px;
-  background: rgb(255 255 255 / 0.94);
+  gap: 12px;
+  padding: 16px 12px;
+  /* 後ろの数字と文字が重ならないように、透かさない */
+  background: #fff;
   box-shadow: 0 6px 24px rgb(34 48 74 / 0.18);
   animation: panel 300ms ease-out both;
 }
@@ -421,8 +418,9 @@ button:disabled {
   }
 }
 
-#panel[data-state='over'] h2 {
-  font-size: 1.25rem;
+/* 結果の画面に同じボタンがあるので、上のボタンは場所だけ空けて隠す */
+main:has(#panel[data-state='over']:not([hidden])) .controls button {
+  visibility: hidden;
 }
 
 #panel[data-state='reached'] h2 {
@@ -444,7 +442,7 @@ button:disabled {
 #final {
   display: grid;
   justify-items: center;
-  gap: 6px;
+  gap: 10px;
   width: min(100%, 300px);
 }
 
@@ -454,8 +452,14 @@ button:disabled {
 
 .final-score {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  gap: 20px;
+}
+
+.final-score dl {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
 }
 
 .final-score dl,
@@ -471,7 +475,7 @@ button:disabled {
 
 #final-score {
   color: var(--text);
-  font-size: 2.25rem;
+  font-size: 2.5rem;
   font-weight: 800;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -479,7 +483,7 @@ button:disabled {
 
 /* いちばん大きい数字。盤面の数字と同じ色にする */
 #final-tile {
-  --cell: 68px;
+  --cell: 72px;
 
   position: static;
   flex: none;
@@ -488,20 +492,11 @@ button:disabled {
 }
 
 #final-rank {
-  min-height: 1.5em;
   margin: 0;
-  color: var(--text-muted);
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-#final-rank[data-rank='0'],
-#final-rank[data-rank='1'],
-#final-rank[data-rank='2'] {
   color: #a36d00;
-  font-size: 1.25rem;
-  line-height: 1.2;
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.3;
 }
 
 #final h3 {
@@ -675,11 +670,11 @@ p {
   }
 
   #final {
-    gap: 3px;
+    gap: 6px;
   }
 
   #final-tile {
-    --cell: 56px;
+    --cell: 64px;
   }
 
   #ranking .sign {
