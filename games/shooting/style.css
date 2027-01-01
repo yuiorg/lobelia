@@ -61,8 +61,9 @@ fieldset input {
 
 fieldset label {
   position: relative;
-  padding: 4px 14px;
+  padding: 5px 8px;
   border-radius: 7px;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
@@ -90,6 +91,13 @@ button {
   padding: 6px 24px;
   border-radius: 8px;
   font-size: 0.875rem;
+}
+
+/* 幅の狭いスマホでも、難しさの言葉と1行に収める */
+@media (max-width: 359px) {
+  #pause {
+    padding: 6px 12px;
+  }
 }
 
 fieldset:disabled,

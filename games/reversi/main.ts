@@ -14,7 +14,7 @@ import type { Match } from './saved.ts'
 import { TURN_MS, playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon, levelIcon } from '../../src/icons.ts'
+import { icon } from '../../src/icons.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -145,7 +145,7 @@ function showRecord(target: HTMLElement, level: Level) {
   const record = recordOf(level)
   const text = describeRecord(record)
   const marks = text === '' ? '' : `<span>${markRecord(record)}</span>`
-  showSign(target, levelIcon(LEVELS.indexOf(level)) + marks, `${LEVEL_NAMES[level]} ${text}`.trim())
+  showSign(target, LEVEL_NAMES[level] + marks, `${LEVEL_NAMES[level]} ${text}`.trim())
 }
 
 /** 石の差を記録にする。勝った対局だけが最高記録に載る。 */
@@ -310,7 +310,7 @@ element('look').addEventListener('click', () => {
 })
 setUpHelp()
 setUpRecords(
-  () => LEVELS.map((level, i) => ({ book: recordBook(level), picture: levelIcon(i), name: LEVEL_NAMES[level] })),
+  () => LEVELS.map((level) => ({ book: recordBook(level), name: LEVEL_NAMES[level] })),
   differenceView,
 )
 

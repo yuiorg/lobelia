@@ -97,6 +97,30 @@ for (const game of games) for (const name of ['遊び方', '記録']) {
   })
 }
 
+/** 難しさを選ぶゲーム。棒の絵では伝わらなかったので、画面に見える言葉で出す。 */
+const LEVEL_WORDS: Record<string, string[]> = {
+  minesweeper: ['初級', '中級', '上級'],
+  reversi: ['やさしい', 'ふつう', 'つよい'],
+  ...Object.fromEntries(['deck-building', 'flash-math', 'shooting', 'typing'].map((game) => [game, ['やさしい', 'ふつう', 'むずかしい']])),
+}
+for (const [game, words] of Object.entries(LEVEL_WORDS)) {
+  test(`${game}: 難しさを、選ぶ所でも記録でも言葉で見せる`, async ({ page }) => {
+    await page.goto(`games/${game}/index.html`)
+    /** 読み上げだけの文を除いた、画面に見える文字。 */
+    const seen = (selector: string) =>
+      page.locator(selector).evaluateAll((all) =>
+        all.map((element) => {
+          const copy = element.cloneNode(true) as HTMLElement
+          for (const hidden of copy.querySelectorAll('.spoken, small, b')) hidden.remove()
+          return copy.textContent!.trim()
+        }),
+      )
+    expect(await seen('label:has([name=level], [name=difficulty])')).toEqual(words)
+    await page.locator('#records-button').click()
+    expect(await seen('#records h3')).toEqual(words)
+  })
+}
+
 test.describe('スマホ', () => {
   test.use(PHONE)
 

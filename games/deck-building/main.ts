@@ -16,7 +16,7 @@ import { describeRecord, formatGame, formatRecord, parseGame, parseRecord, reach
 import { playSound, soundOf } from './sound.ts'
 import type { Sound } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon, levelIcon } from '../../src/icons.ts'
+import { icon } from '../../src/icons.ts'
 import type { Icon } from '../../src/icons.ts'
 import { fillIcons, showButton, showSign, showSound, sign } from '../../src/signs.ts'
 
@@ -227,7 +227,7 @@ function render() {
   const place = Math.floor(fight / FIGHTS_PER_PLACE)
   showSign(
     progressText,
-    `${icon(PLACE_ICONS[place])}${fight + 1}/${FIGHTS}${levelIcon(LEVELS.indexOf(level))}`,
+    `${icon(PLACE_ICONS[place])}${fight + 1}/${FIGHTS} ${LEVEL_NAMES[level]}`,
     `${placeOf(fight).name} ${fight + 1}/${FIGHTS}戦目 ${LEVEL_NAMES[level]}`,
   )
   showButton(deckButton, `${icon('cards')}${deck.length}`, `デッキ${deck.length}`)
@@ -514,11 +514,11 @@ function showResult() {
   const record = describeRecord(recordOf(level))
   const text = won ? `${LEVEL_NAMES[level]}を、体力 ${hp}/${MAX_HP}でクリアしました。` : `${fight + 1}戦目の${enemyOf(battle.enemyId).name}に負けました。`
   const reached = won ? `${icon('heart')}${hp}/${MAX_HP}` : `${icon('skull')}${fight + 1}/${FIGHTS}`
-  const picture = `<span>${levelIcon(LEVELS.indexOf(level))}</span><span>${reached}</span>${record ? `<span>${pictureOfRecord(level)}</span>` : ''}`
+  const picture = `<span>${LEVEL_NAMES[level]}</span><span>${reached}</span>${record ? `<span>${pictureOfRecord(level)}</span>` : ''}`
   const title = won ? { picture: icon('trophy'), text: '全部の敵に勝った！' } : { picture: icon('dizzy'), text: 'ゲームオーバー' }
   showChoice(title, { picture, text: `${text}${record ? `これまでの記録: ${record}` : ''}` }, [], [
     { picture: icon('retry'), label: 'もう一度', run: () => begin(level) },
-    { picture: icon('level2'), label: '難しさを変える', sub: true, run: showChooser },
+    { picture: '難しさを変える', label: '難しさを変える', sub: true, run: showChooser },
     { picture: icon('cards'), label: 'デッキを見る', sub: true, run: () => showCards({ picture: icon('cards'), text: '最後のデッキ' }, game.deck, showResult) },
   ])
 }
@@ -585,7 +585,7 @@ element('start').addEventListener('click', () => begin(LEVELS.find((level) => op
 
 setUpHelp()
 setUpRecords(
-  () => LEVELS.map((level, i) => ({ book: recordBook(level), picture: levelIcon(i), name: LEVEL_NAMES[level] })),
+  () => LEVELS.map((level) => ({ book: recordBook(level), name: LEVEL_NAMES[level] })),
   reachedView,
 )
 

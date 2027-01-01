@@ -20,7 +20,7 @@ import { SOUNDS, eventBetween } from './events.ts'
 import { placeSolvableMines } from './solver.ts'
 import { clockTime, formatTime } from '../../src/time.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon, levelIcon } from '../../src/icons.ts'
+import { icon } from '../../src/icons.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -260,7 +260,7 @@ const stopClock = {
 }
 setUpHelp(stopClock)
 setUpRecords(
-  () => LEVEL_NAMES.map(([of, name], i) => ({ book: recordBook(of), picture: levelIcon(i), name })),
+  () => LEVEL_NAMES.map(([of, name]) => ({ book: recordBook(of), name })),
   { speak: (time) => formatTime(time, 1), format: (time) => clockTime(time, 1) },
   stopClock,
 )

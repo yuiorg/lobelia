@@ -17,7 +17,7 @@ import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
 import { STAGES } from './stages.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon, levelIcon } from '../../src/icons.ts'
+import { icon } from '../../src/icons.ts'
 import type { Icon } from '../../src/icons.ts'
 import { fillIcons, showButton, showSound } from '../../src/signs.ts'
 
@@ -162,7 +162,7 @@ document.addEventListener('visibilitychange', () => {
 })
 setUpHelp({ onOpen: pauseIfPlaying })
 setUpRecords(
-  () => LEVELS.map(([of, name], i) => ({ book: recordBook(of), picture: levelIcon(i), name })),
+  () => LEVELS.map(([of, name]) => ({ book: recordBook(of), name })),
   { speak: (score) => `${score}点` },
   { onOpen: pauseIfPlaying },
 )

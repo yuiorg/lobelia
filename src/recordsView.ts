@@ -5,12 +5,13 @@ import { RECORD_COUNT, loadRecords } from './records.ts'
 import type { RecordBook, Records } from './records.ts'
 import { sign } from './signs.ts'
 
-/** 難しさなどで分けた記録の1つ。分けないゲームでは、picture と name を省く。 */
+/** 難しさなどで分けた記録の1つ。分けないゲームでは、name を省く。 */
 export type RecordSection = {
   book: RecordBook
-  /** 何の記録かを示す絵と、読み上げの名前。 */
-  picture?: string
+  /** 何の記録か。 */
   name?: string
+  /** 名前の代わりに見せる絵。あれば、name は読み上げだけに使う。 */
+  picture?: string
 }
 
 type View = {
@@ -55,7 +56,7 @@ export function setUpRecords(sections: () => readonly RecordSection[], view: Vie
   const render = () => {
     dialog.querySelector('div')!.innerHTML = sections()
       .map(({ book, picture, name }) => {
-        const heading = picture && name ? `<h3>${sign(picture, name)}</h3>` : ''
+        const heading = name ? `<h3>${picture ? sign(picture, name) : name}</h3>` : ''
         return `<section>${heading}<div class="records">${describeRecords(loadRecords(book), view)}</div></section>`
       })
       .join('')

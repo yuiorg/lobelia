@@ -36,8 +36,6 @@ const SHIELD = 'M0-10l9 3v7c0 5.5-4.5 9-9 10-4.5-1-9-4.5-9-10v-7z'
 const CARD = rect(-7, -10, 14, 20)
 const DECK = line('M-9 1v7a2 2 0 0 0 2 2H7a2 2 0 0 0 2-2V1')
 const CYCLE = line('M-8-1.5A8 8 0 0 1 6-5.5M6.5-10.5v5h-5M8 1.5A8 8 0 0 1-6 5.5M-6.5 10.5v-5h5')
-const LEVEL_BARS = [rect(-10, 3, 5, 7, 1), rect(-2.5, -3, 5, 13, 1), rect(5, -10, 5, 20, 1)]
-const level = (count: number) => LEVEL_BARS.map((bar, i) => (i < count ? area(bar) : faint(area(bar))))
 const CROWN = 'M-10 8L-11-6-5 0 0-9 5 0 11-6 10 8z'
 const FLAME = 'M1-12C3-5 9-3 8 4C7 13-7 13-8 4C-8 0-6-2-5-5C-3-4-3-2-2-1C0-4 1-8 1-12z'
 
@@ -69,10 +67,6 @@ const ICONS = {
   ],
   /** かかった時間 */
   clock: [line(`${circle(0, 0, 9.5)}M0-5.5V0l4 2.5`)],
-  /** 難しさ。塗った棒が多いほど難しい */
-  level1: level(1),
-  level2: level(2),
-  level3: level(3),
   undo: [line('M-4-10L-10-4-4 2M-10-4H3a6.5 6.5 0 0 1 0 13H-4', 3)],
   /** もう一度 */
   retry: [line('M6.88-5A8.5 8.5 0 1 1-1.33-8.4', 3), area('M-3-14L5-8.5-3-3z')],
@@ -199,9 +193,6 @@ export function icon(name: Icon): string {
   })
   return `<svg class="icon" data-name="${name}" viewBox="-13 -13 26 26" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths.join('')}</svg>`
 }
-
-/** 難しさは3段階で、どのゲームでも棒の数で見せる。 */
-export const levelIcon = (index: number) => icon((['level1', 'level2', 'level3'] as const)[index])
 
 /** canvas に描く絵。(x, y) が中央。 */
 export function drawIcon(context: CanvasRenderingContext2D, name: Icon, x: number, y: number, color: string, scale = 1) {

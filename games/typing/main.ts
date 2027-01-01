@@ -16,7 +16,7 @@ import type { Sound } from './sound.ts'
 import { LEVELS, WORDS } from './words.ts'
 import type { Level } from './words.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon, levelIcon } from '../../src/icons.ts'
+import { icon } from '../../src/icons.ts'
 import { fillIcons, showButton, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -211,7 +211,7 @@ function showResult(best: number, isBest: boolean) {
   const flicking = game.method === 'flick'
   showSign(
     element('result-title'),
-    `${icon(flicking ? 'flick' : 'keyboard')}${levelIcon(LEVELS.indexOf(level))}`,
+    `${icon(flicking ? 'flick' : 'keyboard')}${LEVEL_NAMES[level]}`,
     `${LEVEL_NAMES[level]}${flicking ? '（フリック）' : ''}の結果`,
   )
   showSign(element('result-score'), `${icon('star')}${game.score}`, `${game.score}点`)
@@ -484,9 +484,9 @@ setUpHelp({ onOpen: pause })
 setUpRecords(
   () => {
     const method = chooser.hidden ? game.method : chosenMethod()
-    return LEVELS.map((level, i) => ({
+    return LEVELS.map((level) => ({
       book: recordBook(level, method),
-      picture: `${canFlick ? icon(method === 'flick' ? 'flick' : 'keyboard') : ''}${levelIcon(i)}`,
+      picture: `${canFlick ? icon(method === 'flick' ? 'flick' : 'keyboard') : ''}${LEVEL_NAMES[level]}`,
       name: `${LEVEL_NAMES[level]}${method === 'flick' ? '（フリック）' : ''}`,
     }))
   },

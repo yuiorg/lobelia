@@ -1,5 +1,5 @@
 import { setUpHelp } from '../../src/help.ts'
-import { icon, levelIcon } from '../../src/icons.ts'
+import { icon } from '../../src/icons.ts'
 import { recordPlay } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
 import { fillIcons, showButton, showSign, showSound, sign } from '../../src/signs.ts'
@@ -181,7 +181,7 @@ function finish() {
   const { rank } = recordPlay(bookOf(level), cleared)
   showSign(
     element('result-title'),
-    `${levelIcon(LEVELS.indexOf(level))}${icon('check')}${cleared}`,
+    `${LEVEL_NAMES[level]}${icon('check')}${cleared}`,
     `${LEVEL_NAMES[level]}の結果、正解 ${cleared}問`,
   )
   const sum = `${numbers.join(' + ')} = `
@@ -278,7 +278,7 @@ chooser.addEventListener('keydown', (event) => {
 document.addEventListener('visibilitychange', () => document.hidden && pause())
 setUpHelp({ onOpen: pause })
 setUpRecords(
-  () => LEVELS.map((level, i) => ({ book: bookOf(level), picture: levelIcon(i), name: LEVEL_NAMES[level] })),
+  () => LEVELS.map((level) => ({ book: bookOf(level), name: LEVEL_NAMES[level] })),
   { speak: (score) => `${score}問` },
   { onOpen: pause },
 )

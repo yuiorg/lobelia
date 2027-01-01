@@ -292,6 +292,11 @@ fieldset label {
   cursor: pointer;
 }
 
+fieldset label span {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
 fieldset label:has(:checked) {
   border-color: var(--accent);
   color: #fff;
