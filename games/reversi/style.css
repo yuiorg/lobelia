@@ -59,6 +59,11 @@ p {
   text-align: right;
 }
 
+/* 数が変わっても、ほかの部品が動かないように右に寄せる */
+#undos {
+  margin-left: auto;
+}
+
 .stone {
   width: 16px;
   height: 16px;

@@ -1,6 +1,7 @@
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
-import { setUpRecords } from '../../src/recordsView.ts'
+import { randomAt, randomSeed } from '../../src/random.ts'
+import { setUpRecords, undosPicture } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { chooseMove } from './ai.ts'
@@ -23,6 +24,7 @@ const element = <T extends HTMLElement>(id: string) => document.querySelector<T>
 const boardElement = element('board')
 const mineText = element('mine')
 const theirsText = element('theirs')
+const undosText = element('undos')
 const messageText = element('message')
 const recordText = element('record')
 const soundButton = element<HTMLButtonElement>('sound')
@@ -43,6 +45,8 @@ const PASS_MS = 2600
 const PASS_SHOW_MS = 500
 /** 最後の石が裏返ったのを見せてから、結果を知らせる。 */
 const PANEL_MS = 1000
+/** 相手の1手に使う乱数の数より大きくする。 */
+const REPLY_DRAWS = 100
 
 const LEVEL_NAMES: Record<Level, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' }
 
@@ -68,7 +72,7 @@ const MATCH_KEY = 'reversi-match'
 const recordKey = (level: Level) => `reversi-record-${level}`
 
 const saved = parseMatch(load(MATCH_KEY))
-let match: Match = saved ?? { level: 'normal', color: BLACK, game: createGame() }
+let match: Match = saved ?? { level: 'normal', color: BLACK, game: createGame(), undos: 0, seed: randomSeed() }
 
 /** 保存が禁止されているブラウザでも、開いている間は成績を残す。 */
 const records = new Map<Level, string>()
@@ -112,7 +116,7 @@ boardElement.addEventListener('keydown', (event) => {
 })
 
 function render() {
-  const { level, color, game } = match
+  const { level, color, game, undos } = match
   const { board, turn, moves } = game
   const last = moves.at(-1)
   const myTurn = turn === color
@@ -134,6 +138,7 @@ function render() {
     text.classList.toggle('turn', turn === side)
     text.querySelector('b')!.textContent = String(count(board, side))
   }
+  showSign(undosText, undosPicture(undos), `戻した回数 ${undos}`)
   showSign(messageText, pictureOfTurn(match), describeTurn(match))
   messageText.classList.toggle('passed', game.passed)
   showRecord(recordText, level)
@@ -151,6 +156,7 @@ function showRecord(target: HTMLElement, level: Level) {
 /** 石の差を記録にする。勝った対局だけが最高記録に載る。 */
 const recordBook = (level: Level): RecordBook => ({ key: `reversi-records-${level}` })
 const differenceView = {
+  undos: true,
   speak: (difference: number) =>
     difference === 0 ? '引き分け' : `${Math.abs(difference)}個差で${difference > 0 ? '勝ち' : '負け'}`,
   format: (difference: number) => (difference === 0 ? '△ 0' : difference > 0 ? `○ +${difference}` : `× −${-difference}`),
@@ -238,14 +244,15 @@ function announcePass() {
 }
 
 function reply() {
-  const { game, level } = match
-  put(chooseMove(game.board, game.turn!, level, Math.random))
+  const { game, level, seed } = match
+  // 戻して同じ手を打ったら、相手も同じ手を返す。良い返事が出るまで引き直せないようにする
+  put(chooseMove(game.board, game.turn!, level, randomAt(seed, game.moves.length * REPLY_DRAWS)))
 }
 
 const stone = (color: Color) => `<span data-disc="${color === BLACK ? 'black' : 'white'}"><span class="stone"></span></span>`
 
 function finish(byPlayer: boolean) {
-  const { level, color, game } = match
+  const { level, color, game, undos } = match
   const { title, picture, field, sound: event } = resultOf(color, game.board)
   const record = recordOf(level)
   record[field]++
@@ -255,9 +262,9 @@ function finish(byPlayer: boolean) {
   sound(event, byPlayer)
   showSign(panelTitle, picture, title)
   const [mine, theirs] = [count(game.board, color), count(game.board, -color as Color)]
-  showSign(panelScore, `${stone(color)}${mine} − ${theirs}${stone(-color as Color)}`, `${mine}対${theirs}`)
+  showSign(panelScore, `${stone(color)}${mine} − ${theirs}${stone(-color as Color)}${undosPicture(undos)}`, `${mine}対${theirs}、戻した回数 ${undos}`)
   showRecord(panelRecord, level)
-  recordPlay(recordBook(level), mine - theirs)
+  recordPlay(recordBook(level), mine - theirs, { undos })
   panelTimer = window.setTimeout(() => {
     panel.hidden = false
     if (chooser.hidden) againButton.focus({ preventScroll: true })
@@ -292,18 +299,26 @@ function start() {
   match.level = LEVELS.find((level) => option(level).checked)!
   match.color = option('black').checked ? BLACK : WHITE
   closeChooser()
+  restart()
+}
+
+function restart() {
+  match.undos = 0
+  match.seed = randomSeed()
   jump(createGame())
 }
 
 undoButton.addEventListener('click', () => {
   const previous = undo(match.game, match.color)
-  if (previous) jump(previous)
+  if (!previous) return
+  match.undos++
+  jump(previous)
 })
 newButton.addEventListener('click', showChooser)
 element('change').addEventListener('click', showChooser)
 element('start').addEventListener('click', start)
 element('close').addEventListener('click', closeChooser)
-againButton.addEventListener('click', () => jump(createGame()))
+againButton.addEventListener('click', restart)
 element('look').addEventListener('click', () => {
   panel.hidden = true
   newButton.focus({ preventScroll: true })

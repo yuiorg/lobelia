@@ -69,19 +69,19 @@ test('最後まで対局でき、結果と成績が出て、もう一度遊べ�
   while ((await page.locator('.score.turn').count()) > 0) {
     const { game } = await current(page)
     if (game.turn === 1) await cell(page, placeable(game.board, 1).at(-1)!).click()
-    else await page.clock.runFor(PASS_MS)
+    else await page.clock.runFor(REPLY_MS)
   }
   await expect(page.locator('#panel')).toBeHidden()
   await page.clock.runFor(PANEL_MS)
   await expect(spoken(page, '#panel-title')).toHaveText(/勝ち|引き分け/)
   const [mine, theirs] = await page.locator('.score b').allTextContents()
-  await expect(spoken(page, '#panel-score')).toHaveText(`${mine}対${theirs}`)
+  await expect(spoken(page, '#panel-score')).toHaveText(`${mine}対${theirs}、戻した回数 0`)
   const marks = Number(mine) > Number(theirs) ? '○1 ×0' : mine === theirs ? '○0 ×0 △1' : '○0 ×1'
   const record = Number(mine) > Number(theirs) ? '1勝0敗' : mine === theirs ? '0勝0敗1分け' : '0勝1敗'
   await expect(spoken(page, '#panel-record')).toHaveText(`やさしい ${record}`)
   const difference = Math.abs(Number(mine) - Number(theirs))
   const played = difference === 0 ? '引き分け' : `${difference}個差で${Number(mine) > Number(theirs) ? '勝ち' : '負け'}`
-  const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played}` : 'なし'}。直近3回: 前回 ${played}`
+  const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played} 戻した回数0` : 'なし'}。直近3回: 前回 ${played} 戻した回数0`
   const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual([records, none, none])
   await page.locator('#look').click()
@@ -127,6 +127,43 @@ test('1手戻すと、自分が前に置く直前に戻る', async ({ page }) =>
   await page.locator('#undo').click()
   await expect(page.locator('#undo')).toBeDisabled()
   expect((await current(page)).game.moves).toEqual([])
+})
+
+test('戻した回数を数え、開き直しても残り、新しい対局で0に戻る', async ({ page }) => {
+  const undos = spoken(page, '#undos')
+  await openMatch(page, 'easy black d3c3')
+  await expect(undos, '回数を残していなかったころの対局').toHaveText('戻した回数 0')
+  const answer = async () => {
+    await cell(page, 26).click()
+    await page.clock.runFor(REPLY_MS)
+    return (await current(page)).game.moves
+  }
+  const first = await answer()
+  for (let i = 1; i <= 5; i++) {
+    await page.locator('#undo').click()
+    await expect(undos).toHaveText(`戻した回数 ${i}`)
+    expect(await answer(), '同じ手には、相手も同じ手を返す').toEqual(first)
+  }
+  await reload(page)
+  await expect(undos).toHaveText('戻した回数 5')
+  await page.locator('#new').click()
+  await page.locator('#start').click()
+  await expect(undos).toHaveText('戻した回数 0')
+})
+
+test('戻した回数を記録に残し、同じ石の差なら少ないほうを最高記録にする', async ({ page }) => {
+  // 黒があと1手で白の石をなくす対局
+  const finish = async (undos: number) => {
+    await openMatch(page, `normal black e6f4e3f6g5d6e7f5 ${undos} 0`)
+    await cell(page, 34).click()
+    await page.clock.runFor(PANEL_MS)
+    await expect(spoken(page, '#panel-score')).toHaveText(`13対0、戻した回数 ${undos}`)
+    return (await readRecords(page))[1]
+  }
+  const won = (undos: number) => `13個差で勝ち 戻した回数${undos}`
+  expect(await finish(3)).toBe(`最高記録: 1位 ${won(3)}。直近3回: 前回 ${won(3)}`)
+  expect(await finish(4)).toBe(`最高記録: 1位 ${won(3)}。直近3回: 前回 ${won(4)}、2回前 ${won(3)}`)
+  expect(await finish(1)).toBe(`最高記録: 1位 ${won(1)}。直近3回: 前回 ${won(1)}、2回前 ${won(4)}、3回前 ${won(3)}`)
 })
 
 test('閉じても、続きから遊べる', async ({ page }) => {

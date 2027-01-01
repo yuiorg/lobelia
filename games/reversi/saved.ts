@@ -6,24 +6,31 @@ import type { Color } from './rules.ts'
 
 export const LEVELS: readonly Level[] = ['easy', 'normal', 'hard']
 
-/** 1回の対局。color は、遊んでいる人の石の色。 */
-export type Match = { level: Level; color: Color; game: Game }
+/** 1回の対局。color は、遊んでいる人の石の色。undos は、この対局で戻した回数。seed は、相手の手を決める乱数の種。 */
+export type Match = { level: Level; color: Color; game: Game; undos: number; seed: number }
 
-/** 強さ、色、置いたマスを残す。マスは、左の列から a〜h、上の行から 1〜8 とする、リバーシの決まった書き方にする。 */
-export function formatMatch({ level, color, game }: Match): string {
+/** 強さ、色、置いたマス、戻した回数、乱数の種を残す。マスは、左の列から a〜h、上の行から 1〜8 とする、リバーシの決まった書き方にする。 */
+export function formatMatch({ level, color, game, undos, seed }: Match): string {
   const moves = game.moves.map((cell) => `${'abcdefgh'[cell % SIZE]}${Math.floor(cell / SIZE) + 1}`)
-  return `${level} ${color === BLACK ? 'black' : 'white'} ${moves.join('')}`
+  return `${level} ${color === BLACK ? 'black' : 'white'} ${moves.join('')} ${undos} ${seed}`
 }
 
-/** 保存した対局に戻す。なかったり壊れていたりしたら null。強さと色が読めれば、終わった対局ははじめからにする。 */
+/**
+ * 保存した対局に戻す。なかったり壊れていたりしたら null。強さと色が読めれば、終わった対局ははじめからにする。
+ * 戻した回数と種を残していなかったころの対局は、どちらも 0 として読む。
+ */
 export function parseMatch(saved: string | null): Match | null {
-  const [name, colorName, moves = ''] = (saved ?? '').split(' ')
+  const [name, colorName, moves = '', undos = '', seed = ''] = (saved ?? '').split(' ')
   const level = LEVELS.find((level) => level === name)
   if (!level || (colorName !== 'black' && colorName !== 'white') || !/^([a-h][1-8])*$/.test(moves)) return null
   const cells = (moves.match(/../g) ?? []).map((move) => 'abcdefgh'.indexOf(move[0]) + (Number(move[1]) - 1) * SIZE)
+  const color = colorName === 'black' ? BLACK : WHITE
   const game = replay(cells)
-  return { level, color: colorName === 'black' ? BLACK : WHITE, game: game?.turn ? game : createGame() }
+  if (!game?.turn) return { level, color, game: createGame(), undos: 0, seed: parseCount(seed) }
+  return { level, color, game, undos: parseCount(undos), seed: parseCount(seed) }
 }
+
+const parseCount = (text: string) => (/^\d{1,10}$/.test(text) ? Number(text) : 0)
 
 /** ある強さの相手との、これまでの成績。 */
 export type Record = { wins: number; losses: number; draws: number }

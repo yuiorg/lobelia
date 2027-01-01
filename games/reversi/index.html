@@ -21,6 +21,7 @@
       <div class="status">
         <p id="mine" class="score"><span class="stone"></span><span data-icon="person"></span><span class="spoken">あなた</span><b></b></p>
         <p id="theirs" class="score"><span class="stone"></span><span data-icon="robot"></span><span class="spoken">相手</span><b></b></p>
+        <p id="undos"></p>
       </div>
       <div class="controls">
         <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
@@ -72,7 +73,7 @@
         <li class="for-mouse"><span data-icon="arrows"></span>移動。スペースキーで置く</li>
         <li><span data-icon="pass"></span>置ける場所がないと、自動でパス</li>
         <li><span data-icon="trophy"></span>最後に石が多いほうの勝ち</li>
-        <li><span data-icon="undo"></span>自分が前に置くところまで戻る</li>
+        <li><span data-icon="undo"></span>自分が前に置くところまで戻る。同じ石の差なら、戻した回数が少ないほうが上</li>
         <li><span><b>○ × △</b></span>勝ち、負け、引き分けの数</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>

@@ -1,3 +1,4 @@
+import { randomAt, randomSeed } from '../../src/random.ts'
 import type { Direction } from '../../src/swipe.ts'
 import { addTile, createBoard, slide } from './board.ts'
 import type { Board, Random, Size, Slide } from './board.ts'
@@ -20,22 +21,12 @@ export type Game = {
   undos: number
 }
 
-const STRIDE = 0x6d2b79f5
-
-/** 種から、step 手目に使う乱数を作る（mulberry32）。1手で使うのは2つまで。 */
-function randomAt(seed: number, step: number): Random {
-  let state = (seed + Math.imul(step * 2, STRIDE)) | 0
-  return () => {
-    state = (state + STRIDE) | 0
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32
-  }
-}
+/** 1手で使う乱数の数。 */
+const DRAWS = 2
 
 export function createGame(size: Size, random: Random): Game {
   const board = createBoard(size, random)
-  return { board, score: 0, continued: false, seed: Math.floor(random() * 2 ** 32), history: [], undos: 0 }
+  return { board, score: 0, continued: false, seed: randomSeed(random), history: [], undos: 0 }
 }
 
 /** 1回動かし、数字を1つ足す。何も動かなければ null。 */
@@ -46,7 +37,7 @@ export function play(game: Game, direction: Direction): { game: Game; result: Sl
   return {
     game: {
       ...game,
-      board: addTile(result.board, randomAt(seed, history.length)),
+      board: addTile(result.board, randomAt(seed, history.length * DRAWS)),
       score: score + result.gained,
       history: [...history, { board, score, direction }],
     },

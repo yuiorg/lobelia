@@ -41,8 +41,13 @@ describe('対局', () => {
 
 describe('保存', () => {
   it('強さ、色、途中の対局に戻る', () => {
-    const saved = 'hard white d3c3c4'
+    const saved = 'hard white d3c3c4 2 4294967295'
     expect(formatMatch(parseMatch(saved)!)).toBe(saved)
+    expect(formatMatch(parseMatch('hard white  2 7')!)).toBe('hard white  2 7')
+  })
+
+  it.each(['hard white d3', 'hard white d3 x', 'hard white d3 -1'])('%s は、戻した回数と種を 0 として読む', (saved) => {
+    expect(parseMatch(saved)).toMatchObject({ undos: 0, seed: 0, game: { moves: [19] } })
   })
 
   it.each([null, '', 'hard', 'strong black d3', 'hard red d3', 'hard black d9', 'hard black d'])('%j は読まない', (saved) => {
@@ -50,7 +55,7 @@ describe('保存', () => {
   })
 
   it.each(['e6f4e3f6g5d6e7f5c5', 'a1'])('終わった対局や、置けない手 %s は、はじめからにする', (moves) => {
-    expect(parseMatch(`hard white ${moves}`)).toEqual({ level: 'hard', color: WHITE, game: createGame() })
+    expect(parseMatch(`hard white ${moves} 3`)).toEqual({ level: 'hard', color: WHITE, game: createGame(), undos: 0, seed: 0 })
   })
 
   it('成績を読み書きし、壊れていたら 0 にする', () => {
