@@ -1,0 +1,615 @@
+@import '../../src/base.css';
+@import '../../src/cards.css';
+@import '../../src/chips.css';
+
+html {
+  /* 続けて押したときに、拡大しないようにする */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 20px, 520px);
+  height: 100dvh;
+  min-height: 540px;
+  max-height: 860px;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+
+p,
+h2 {
+  margin: 0;
+}
+
+.toy {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* ---- 台 ---- */
+
+#table {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 8px;
+  border: 5px solid #e3b878;
+  border-radius: 24px;
+  background: #cdeed6;
+}
+
+.seat {
+  --chip: 16px;
+
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.seat.turn {
+  border-color: #e08a00;
+  background: #fff6d6;
+}
+
+.seat.winner {
+  border-color: #e0a100;
+  background: #ffe48a;
+}
+
+.seat.folded .cards {
+  opacity: 0.28;
+}
+
+.name,
+.stack {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.stack {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cards {
+  display: flex;
+  gap: 4px;
+}
+
+.slot {
+  --h: calc(var(--w) * 1.4);
+
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  border-radius: calc(var(--w) * 0.1);
+}
+
+.slot .card {
+  animation: turn-over 220ms ease-out;
+}
+
+@keyframes turn-over {
+  from {
+    scale: 0 1;
+  }
+}
+
+.slot.bright {
+  box-shadow: 0 0 0 3px #f2a900;
+}
+
+/* 直前にしたこと */
+.last {
+  overflow: hidden;
+  min-height: 22px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.last[data-last='blind'],
+.last[data-last='check'],
+.last[data-last='call'] {
+  color: #1d4f94;
+  background: #dcebfd;
+}
+
+.last[data-last='raise'] {
+  color: #7a3b00;
+  background: #ffd9a8;
+}
+
+.last[data-last='fold'] {
+  color: #4b5568;
+  background: #e4e8ee;
+}
+
+.last[data-last='won'] {
+  color: #5c3a00;
+  font-size: 0.875rem;
+  background: none;
+}
+
+.last:empty {
+  background: none;
+}
+
+/* ---- 相手 ---- */
+
+#rivals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#rivals .seat {
+  --w: 36px;
+
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 4px 3px;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+#rivals .last {
+  width: 100%;
+}
+
+/* ---- 場 ---- */
+
+.center {
+  display: grid;
+  gap: 8px;
+}
+
+.about {
+  --chip: 22px;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 42px;
+  padding: 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+#pot {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+#pot b {
+  display: inline-block;
+  min-width: 3.5em;
+  font-size: 1.0625rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#board {
+  --w: min(54px, (100vw - 82px) / 5);
+
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+}
+
+#board .slot {
+  background: rgb(255 255 255 / 0.55);
+}
+
+/* 勝った5枚のほかは、薄くする */
+#board.decided .slot:not(.bright) .card {
+  opacity: 0.45;
+}
+
+/* ---- 今することと、起きたこと ---- */
+
+#message {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 78px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+#message b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.125rem;
+}
+
+#message span {
+  font-size: 0.875rem;
+}
+
+#message[data-kind='yours'] {
+  background: #fff6d6;
+}
+
+#message[data-kind='won'] {
+  color: #5c3a00;
+  background: #ffe48a;
+}
+
+#message[data-kind='lost'] {
+  background: #fff;
+}
+
+/* ---- あなた ---- */
+
+#you .seat {
+  --w: 54px;
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  height: 126px;
+  padding: 7px;
+}
+
+.mine {
+  display: grid;
+  gap: 2px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.mine .name {
+  flex-wrap: wrap;
+}
+
+.mine .role {
+  font-weight: 700;
+}
+
+.mine .last {
+  justify-self: start;
+  padding: 0 8px;
+}
+
+#hands-button {
+  width: 52px;
+  min-height: 52px;
+  padding: 4px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+/* ---- ボタン ---- */
+
+#controls {
+  display: flex;
+  gap: 6px;
+  height: 62px;
+  margin-top: 10px;
+}
+
+#controls button,
+#again {
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+#controls button {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  padding: 2px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+#controls span {
+  font-size: 0.75rem;
+}
+
+#controls [data-move='fold'],
+#controls [data-move='back'],
+#controls #skip {
+  border: 2px solid #9fb0cb;
+  color: var(--text);
+  background: var(--surface);
+}
+
+#controls [data-move='choose'],
+#controls [data-move='raise'] {
+  background: #b85c00;
+}
+
+/* ---- 終わった画面 ---- */
+
+#panel {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  width: min(100% - 24px, 340px);
+  height: fit-content;
+  margin: auto;
+  padding: 22px 16px;
+  border-radius: 18px;
+  text-align: center;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(34 48 74 / 0.45);
+  animation: pop 250ms ease-out;
+}
+
+#panel[hidden] {
+  display: none;
+}
+
+#panel-toy {
+  display: grid;
+  justify-items: center;
+  color: #e0a100;
+  font-size: 1.75rem;
+}
+
+#panel-toy .toy {
+  width: 64px;
+  height: 64px;
+}
+
+#panel h2 {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+
+#again {
+  min-height: 48px;
+  padding: 8px 32px;
+}
+
+@keyframes pop {
+  from {
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+
+/* ---- 役の一覧 ---- */
+
+#hands h2 small {
+  margin-left: 10px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+#hand-list {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#hand-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  line-height: 1.3;
+}
+
+#hand-list .now {
+  background: #ffe48a;
+}
+
+#hand-list .what {
+  display: grid;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+#hand-list .what small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+#hand-list em {
+  margin-left: 6px;
+  color: #5c3a00;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.mini {
+  display: flex;
+  gap: 2px;
+}
+
+.mini i {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 24px;
+  height: 34px;
+  border: 1px solid #c3cddb;
+  border-radius: 4px;
+  color: #1c2740;
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.05;
+  background: #fff;
+  opacity: 0.4;
+}
+
+.mini .red {
+  color: #c3202f;
+}
+
+.mini .bright {
+  border-color: #f2a900;
+  opacity: 1;
+}
+
+/* 動きを減らす設定の人には、動かさずに見せる */
+@media (prefers-reduced-motion: reduce) {
+  .slot .card,
+  #panel {
+    animation: none;
+  }
+}
+
+/* 背の低いスマホでは、詰めて1画面に収める */
+@media (orientation: portrait) and (max-height: 680px) {
+  #table {
+    gap: 5px;
+    padding: 6px;
+  }
+
+  #rivals .seat {
+    --w: 28px;
+
+    padding: 3px;
+  }
+
+  .center {
+    gap: 4px;
+  }
+
+  .about {
+    height: 32px;
+  }
+
+  #board {
+    --w: min(46px, (100vw - 82px) / 5);
+  }
+
+  #message {
+    min-height: 68px;
+    padding: 2px 8px;
+  }
+
+  #you .seat {
+    --w: 46px;
+
+    height: 112px;
+    padding: 4px 6px;
+  }
+
+  .mine {
+    gap: 0;
+  }
+
+  #controls {
+    height: 54px;
+    margin-top: 6px;
+  }
+}
+
+/* 横向きのスマホでは、相手と場を左、あなたを右に置く */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    width: min(100% - 24px, 900px);
+    min-height: 0;
+    padding: 6px 0;
+  }
+
+  header {
+    margin-bottom: 4px;
+  }
+
+  #table {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: center;
+    padding: 5px 8px;
+    border-width: 3px;
+  }
+
+  #rivals .seat {
+    --w: 25px;
+
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .center {
+    grid-area: 2 / 1;
+    gap: 3px;
+  }
+
+  .about {
+    height: 30px;
+  }
+
+  #board {
+    --w: 46px;
+  }
+
+  #you {
+    grid-area: 2 / 2;
+  }
+
+  #message {
+    grid-area: 1 / 2;
+  }
+
+  #controls {
+    height: 48px;
+    margin-top: 5px;
+  }
+
+  #panel {
+    gap: 5px;
+    padding: 10px 16px;
+  }
+
+  #panel-toy .toy {
+    width: 32px;
+    height: 32px;
+  }
+}
