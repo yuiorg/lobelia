@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { addDrawn, dateKey, dateName, fortuneOf, parseDrawn, recentDates } from './draw.ts'
+import { dateKey, dateName } from '../../src/date.ts'
+import { addDrawn, fortuneOf, parseDrawn, recentDates } from './draw.ts'
 import { GAMES, RANKS } from './fortunes.ts'
 
 const days = Array.from({ length: 4000 }, (_, i) => dateKey(new Date(2027, 0, 1 + i, 12)))

@@ -1,4 +1,6 @@
 [
+  {"at": "2027-01-01T18:23", "games": ["personality-slot"], "text": "公開しました"},
+  {"at": "2027-01-01T18:23", "games": ["omikuji"], "text": "今日のゲームに、スロット性格診断を加えました", "hidden": true},
   {"at": "2027-01-01T18:17", "games": ["texas-poker"], "text": "公開しました"},
   {"at": "2027-01-01T18:17", "games": ["omikuji"], "text": "今日のゲームに、テキサスポーカーを加えました", "hidden": true},
   {"at": "2027-01-01T18:07", "games": ["blackjack"], "text": "公開しました"},

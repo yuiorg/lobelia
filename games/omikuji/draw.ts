@@ -1,3 +1,4 @@
+import { dateKey } from '../../src/date.ts'
 import { COLORS, GAMES, RANKS } from './fortunes.ts'
 
 /** 1日ぶんの結果。あとで文を直しても、引いた日の結果が変わらないように、番号ではなく文のまま残す。 */
@@ -6,21 +7,9 @@ export type Fortune = { date: string; rank: string; message: string; color: stri
 /** 結果を見せる日数。今日を含む。 */
 export const KEPT_DAYS = 3
 
-/** 端末の日付で「2027-01-01」の形にする。 */
-export function dateKey(date: Date): string {
-  const two = (value: number) => String(value).padStart(2, '0')
-  return `${String(date.getFullYear()).padStart(4, '0')}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
-}
-
 /** 今日、昨日、おとといの順。時差のある地域で夏時間に変わる日も、1日ずつずれるようにする。 */
 export const recentDates = (now: Date): string[] =>
   Array.from({ length: KEPT_DAYS }, (_, ago) => dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago, 12)))
-
-/** 「1月1日（金）」の形にする。 */
-export function dateName(key: string): string {
-  const [year, month, day] = key.split('-').map(Number)
-  return `${month}月${day}日（${'日月火水木金土'[new Date(year, month - 1, day, 12).getDay()]}）`
-}
 
 /** 文字列から決まる乱数。同じ文字列なら、いつも同じ順に数を返す。 */
 function randomFrom(text: string): () => number {
