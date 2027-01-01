@@ -69,6 +69,7 @@ test('右クリックで旗を立て、数字を押すと周りをまとめて�
   const number = opened.findIndex((cell, i) => cell.open && cell.count === 1 && closedAround(i).length > 0)
   const mine = neighbors(size, number).find((i) => cells[i].mine)!
 
+  await expect(page.locator('.hint:visible')).toHaveText('右クリック')
   await cell(page, FIRST).click()
   await cell(page, mine).click({ button: 'right' })
   await expect(cell(page, mine)).toHaveClass('flag')
@@ -109,6 +110,8 @@ test.describe('スマホ', () => {
   test.use(PHONE)
 
   test('長押しで旗を立て、タップで開く', async ({ page }) => {
+    const hint = page.locator('.hint:visible')
+    await expect(hint).toHaveText('長押し')
     const finger = await createFinger(page)
     const box = (await cell(page, 0).boundingBox())!
     await finger.down({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
@@ -119,5 +122,6 @@ test.describe('スマホ', () => {
 
     await cell(page, FIRST).tap()
     await expect(cell(page, FIRST)).toHaveClass('open')
+    await expect(hint, '遊んでいる間も、案内を出しておく').toHaveText('長押し')
   })
 })

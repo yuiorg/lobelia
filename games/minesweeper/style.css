@@ -7,7 +7,7 @@ main {
     26px,
     min(
       (100vw - 50px) / var(--columns) - var(--gap),
-      (100dvh - 187px) / var(--rows) - var(--gap)
+      (100dvh - 208px) / var(--rows) - var(--gap)
     ),
     49px
   );
@@ -129,7 +129,8 @@ main {
   cursor: pointer;
 }
 
-#board .flag {
+#board .flag,
+.hint .flag {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14M5.5 19h6' stroke='%2322304a' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M9 4.5l9 4.5-9 4.5z' fill='%23c2362b'/%3E%3C/svg%3E");
   background-position: center;
   background-size: 72%;
@@ -189,6 +190,35 @@ p {
   margin: 8px 0 0;
   color: var(--text-muted);
   font-size: 0.875rem;
+}
+
+/* 旗の立て方を、いつも盤面の上に出しておく */
+.hint {
+  margin: -4px 0 4px;
+  color: var(--text);
+  line-height: 21px;
+}
+
+.hint .flag {
+  display: inline-block;
+  width: 21px;
+  height: 21px;
+  background-size: 100%;
+  vertical-align: top;
+}
+
+.hint.for-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hint.for-mouse {
+    display: none;
+  }
+
+  .hint.for-touch {
+    display: block;
+  }
 }
 
 .status {
