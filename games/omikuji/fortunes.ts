@@ -109,4 +109,5 @@ export const GAMES: Readonly<Record<string, string>> = {
   typing: 'タイピング',
   'flash-math': 'フラッシュ暗算',
   newcomer: '新入りさがし',
+  sugoroku: 'すごろく',
 }

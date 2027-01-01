@@ -1,0 +1,567 @@
+@import '../../src/base.css';
+
+html {
+  /* 続けて押したときに、拡大しないようにする */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 24px, 560px);
+  height: 100dvh;
+  min-height: 480px;
+  margin: 0 auto;
+  padding: 12px 0;
+}
+
+p,
+h2 {
+  margin: 0;
+}
+
+img {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* ---- 3人の様子 ---- */
+
+#players {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+#players p {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 2px 6px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: var(--surface);
+}
+
+#players .turn {
+  border-color: var(--accent);
+  background: #fff6d6;
+}
+
+#players img {
+  width: 30px;
+  height: 32px;
+}
+
+#players .about {
+  display: grid;
+  justify-items: start;
+}
+
+#players b {
+  display: inline-block;
+  min-width: 2ch;
+  font-size: 1.0625rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 盤面 ---- */
+
+.stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  /* 盤面の大きさを、ここの幅と高さから決める */
+  container-type: size;
+}
+
+#board {
+  --columns: 5;
+  --rows: 7;
+  --cell: min((100cqw - 12px) / var(--columns), (100cqh - 12px) / var(--rows), 92px);
+
+  position: relative;
+  box-sizing: content-box;
+  width: calc(var(--cell) * var(--columns));
+  height: calc(var(--cell) * var(--rows));
+  border: 6px solid #fffaf0;
+  border-radius: 14px;
+  background: #fffaf0;
+  box-shadow: 0 0 0 1px #e4d6b8, 0 4px 12px rgb(34 48 74 / 0.15);
+}
+
+#board > svg {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: #ecd9ae;
+  stroke-width: 0.42;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#board > .wide {
+  display: none;
+}
+
+.square,
+.piece {
+  --left: var(--x);
+  --top: calc(6 - var(--y));
+
+  position: absolute;
+  left: calc(var(--left) * var(--cell));
+  top: calc(var(--top) * var(--cell));
+  width: var(--cell);
+  height: var(--cell);
+}
+
+.square {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: calc(var(--cell) - 8px);
+  height: calc(var(--cell) - 8px);
+  margin: 4px;
+  border: 2px solid rgb(34 48 74 / 0.14);
+  border-radius: 26%;
+  font-size: calc(var(--cell) * 0.34);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.square small {
+  font-size: calc(var(--cell) * 0.17);
+  white-space: nowrap;
+}
+
+/* マスの色。サイコロの下と、遊び方でも同じ色を使う */
+[data-square] {
+  color: #5b6b86;
+  background: #fff;
+}
+
+[data-square^='+'] {
+  color: #14633c;
+  background: #bdeccb;
+}
+
+[data-square^='-'] {
+  color: #7a3b00;
+  background: #ffd9a8;
+}
+
+[data-square='again'] {
+  color: #1d4f94;
+  background: #c3defd;
+}
+
+[data-square='rest'] {
+  color: #4b5568;
+  background: #d9dfe8;
+}
+
+[data-square='swap'] {
+  color: #5d3391;
+  background: #e2d0f8;
+}
+
+[data-square='pit'] {
+  color: #fff;
+  background: #4a4254;
+}
+
+[data-square='start'],
+[data-square='goal'] {
+  color: #6b4a00;
+  background: #ffe48a;
+}
+
+/* 選べるマス。進む数を角に出す */
+.square[data-steps] {
+  z-index: 1;
+  outline: 4px solid var(--accent);
+  cursor: pointer;
+  animation: glow 900ms ease-in-out infinite alternate;
+}
+
+.square[data-steps]::after {
+  position: absolute;
+  top: -11px;
+  right: -9px;
+  min-width: 24px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 15px;
+  line-height: 24px;
+  text-align: center;
+  background: var(--accent);
+  content: attr(data-steps);
+}
+
+@keyframes glow {
+  to {
+    outline-color: #8fc0ff;
+  }
+}
+
+.piece {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition:
+    left 160ms ease-in-out,
+    top 160ms ease-in-out;
+}
+
+.piece img {
+  width: 62%;
+  height: 62%;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 3px 2px rgb(34 48 74 / 0.45));
+  transition: translate 160ms;
+}
+
+.piece.turn {
+  z-index: 3;
+}
+
+/* 同じマスに重なったら、小さくして並べる */
+.piece:not([data-corner='']) img {
+  width: 46%;
+  height: 46%;
+}
+
+.piece[data-corner='0'] img {
+  translate: -46% 42%;
+}
+
+.piece[data-corner='1'] img {
+  translate: 46% 42%;
+}
+
+.piece[data-corner='2'] img {
+  translate: 0 -46%;
+}
+
+/* ---- 知らせと結果 ---- */
+
+#notice {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 12px);
+  padding: 14px 18px;
+  border: 3px solid #b87900;
+  border-radius: 14px;
+  color: #5c3a00;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  background: #ffe48a;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  animation: pop 200ms ease-out;
+}
+
+#notice img {
+  width: 40px;
+  height: 40px;
+}
+
+#notice .picture {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+@keyframes pop {
+  from {
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+
+#panel {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(100% - 24px, 320px);
+  padding: 20px 16px;
+  border-radius: 18px;
+  text-align: center;
+  background: rgb(255 255 255 / 0.96);
+  box-shadow: 0 8px 28px rgb(34 48 74 / 0.4);
+  animation: pop 250ms ease-out;
+}
+
+#notice[hidden],
+#panel[hidden] {
+  display: none;
+}
+
+#panel-toy {
+  display: grid;
+  justify-items: center;
+  color: #e0a100;
+  font-size: 1.75rem;
+}
+
+#panel-toy img {
+  width: 76px;
+  height: 76px;
+}
+
+[data-won='true'] #panel-toy img {
+  animation: jump 500ms ease-in-out 4 alternate;
+}
+
+@keyframes jump {
+  to {
+    translate: 0 10px;
+    rotate: 20deg;
+  }
+}
+
+#panel h2 {
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+
+#panel-score b {
+  font-size: 1.5rem;
+}
+
+/* ---- サイコロ ---- */
+
+.controls {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#message {
+  position: relative;
+  min-height: 28px;
+  font-weight: 700;
+  line-height: 28px;
+  text-align: center;
+}
+
+#message img {
+  width: 24px;
+  height: 24px;
+}
+
+#dice {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  /* 出るものが変わっても、盤面の大きさが変わらないようにする */
+  height: 96px;
+}
+
+#roll,
+#again {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 24px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+#roll {
+  width: min(100%, 320px);
+  margin: 8px 0;
+  font-size: 1.25rem;
+}
+
+.choice {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-width: 92px;
+  padding: 4px 10px;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  font: inherit;
+  background: none;
+}
+
+button.choice {
+  border-color: var(--accent);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.choice.chosen {
+  border-color: #e0a100;
+  background: #fff6d6;
+}
+
+.choice.unchosen {
+  opacity: 0.4;
+}
+
+@media (hover: hover) {
+  button.choice:enabled:hover {
+    background: #e3effd;
+  }
+}
+
+.faces {
+  display: flex;
+  gap: 6px;
+}
+
+.die {
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+  border: 1.5px solid #9fb0cb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 0 #9fb0cb;
+}
+
+.pip {
+  place-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22304a;
+}
+
+.rolling .die {
+  animation: roll 300ms linear 2;
+}
+
+.rolling + .rolling .die {
+  animation-direction: reverse;
+}
+
+@keyframes roll {
+  50% {
+    translate: 0 -14px;
+  }
+
+  to {
+    rotate: 360deg;
+  }
+}
+
+.chip {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid rgb(34 48 74 / 0.18);
+  border-radius: 8px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.chip .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* 動きを減らす設定の人には、動かさずに結果だけを見せる */
+@media (prefers-reduced-motion: reduce) {
+  .piece,
+  .piece img {
+    transition: none;
+  }
+
+  .square[data-steps],
+  #notice,
+  #panel,
+  [data-won='true'] #panel-toy img,
+  .rolling .die {
+    animation: none;
+  }
+}
+
+/* 横向きのスマホでは、盤面を寝かせて右に置く */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 16px;
+    width: min(100% - 24px, 900px);
+    min-height: 0;
+    padding: 8px 0;
+  }
+
+  .stage {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: stretch;
+  }
+
+  .controls {
+    align-content: start;
+  }
+
+  #players p {
+    gap: 4px;
+    padding: 2px;
+  }
+
+  #players img {
+    width: 24px;
+  }
+
+  #board {
+    --columns: 7;
+    --rows: 5;
+  }
+
+  #board > .tall {
+    display: none;
+  }
+
+  #board > .wide {
+    display: block;
+  }
+
+  .square,
+  .piece {
+    --left: var(--y);
+    --top: calc(4 - var(--x));
+  }
+
+  #panel {
+    gap: 4px;
+    padding: 12px;
+  }
+}

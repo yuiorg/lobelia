@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>すごろく</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>すごろく</h1>
+        <nav>
+          <button id="sound" type="button"></button>
+          <button id="records-button" type="button" aria-haspopup="dialog" aria-label="記録" data-icon="crown"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
+        </nav>
+      </header>
+      <div id="players"></div>
+      <div class="stage">
+        <div id="board"></div>
+        <!-- 読み上げでは #message が同じことを伝える -->
+        <div id="notice" aria-hidden="true" hidden></div>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" hidden>
+          <div id="panel-toy"></div>
+          <h2 id="panel-title"></h2>
+          <p id="panel-score"></p>
+          <button id="again" type="button">もう一度</button>
+        </div>
+      </div>
+      <div class="controls">
+        <p id="message" role="status"></p>
+        <div id="dice"></div>
+      </div>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <ul class="items">
+        <li><span><i data-icon="dice"></i><i data-icon="dice"></i></span>2つ振って、どちらの目で進むか選ぶ</li>
+        <li><span><i data-icon="dice"></i>＋<i data-icon="dice"></i></span>同じ目なら、足した数でも進める</li>
+        <li><span data-icon="trophy"></span>いちばん先にゴールすると勝ち。ちょうどの目でなくてよい</li>
+        <li><span><b class="chip" data-square="+2">+2</b><b class="chip" data-square="-2">−2</b></span>その数だけ進む、戻る</li>
+        <li><span><b class="chip" data-square="again" data-icon="dice"></b><b class="chip" data-square="rest" data-icon="rest"></b></span>もう1回振る、1回休み</li>
+        <li><span><b class="chip" data-square="swap" data-icon="swap"></b></span>先頭の相手と場所を入れ替わる</li>
+        <li><span><b class="chip" data-square="pit" data-icon="pit"></b></span>落とし穴。スタートに戻る</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
