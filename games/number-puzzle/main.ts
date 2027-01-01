@@ -1,6 +1,6 @@
 import { parseBest } from '../../src/best.ts'
-import { recordPlay, toEntry } from '../../src/records.ts'
-import type { RecordBook } from '../../src/records.ts'
+import { loadRanked, recordPlay, scoreOf, toEntry, undosOf } from '../../src/records.ts'
+import type { Entry, RecordBook } from '../../src/records.ts'
 import { setUpRecords, undosPicture } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
@@ -10,6 +10,8 @@ import { GOALS, hasReachedGoal, isStuck, slide } from './board.ts'
 import type { Size, Tile } from './board.ts'
 import { createGame, play, undo } from './game.ts'
 import type { Game } from './game.ts'
+import { COUNT_MS, LOOK_MS, countedScore, rankText } from './ending.ts'
+import { hideConfetti, rankingRows, showConfetti } from './endingView.ts'
 import { formatGame, parseGame } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
@@ -36,6 +38,13 @@ const scoreText = document.querySelector<HTMLElement>('#score')!
 const undosText = document.querySelector<HTMLElement>('#undos')!
 const bestText = document.querySelector<HTMLElement>('#best')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
+const stage = document.querySelector<HTMLElement>('.stage')!
+const finalResult = document.querySelector<HTMLElement>('#final')!
+const finalTile = document.querySelector<HTMLElement>('#final-tile')!
+const finalScore = document.querySelector<HTMLElement>('#final-score')!
+const finalUndos = document.querySelector<HTMLElement>('#final-undos')!
+const finalRank = document.querySelector<HTMLElement>('#final-rank')!
+const ranking = document.querySelector<HTMLElement>('#ranking')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
 const panelBest = document.querySelector<HTMLElement>('#panel-best')!
@@ -79,6 +88,12 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 let game: Game
 /** reached: 目指す数字を作って、続けるかを選んでいる、over: 動かせなくなって終わった、asking: やり直してよいか聞いている */
 let state: 'playing' | 'reached' | 'over' | 'asking' = 'playing'
+/**
+ * 達成したときと終わったときの演出が、どこまで進んだか。
+ * look: 盤面だけを見せる、count: 結果の画面で得点を数え上げる、done: 結果を全部見せて、次の操作を待つ
+ */
+let ending: 'look' | 'count' | 'done' = 'done'
+let endingTimer = 0
 /** 今のゲームを始めたときの最高得点。 */
 let before = 0
 /** 数字の番号ごとの、画面の部品。同じ部品を動かし続けると、場所の変化が滑る動きになる。 */
@@ -187,18 +202,96 @@ function showGain(gained: number) {
   undosText.after(element)
 }
 
-function updatePanel() {
-  panel.hidden = state === 'playing'
-  if (state === 'playing') return
+const biggestOf = ({ board }: Game) => board.tiles.reduce((a, b) => (b.value > a.value ? b : a))
+const prefersStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const isEnding = () => (state === 'over' || state === 'reached') && ending !== 'done'
+
+/** 今のゲームの順位。戻せるようになる前に終わったゲームは、もう記録にあるので、そこから探す。 */
+function rankGame() {
+  const ranked = loadRanked(recordBook(game.board.size))
+  if (!isRecorded(game)) return ranked
+  const isThis = (entry: Entry) => scoreOf(entry) === game.score && undosOf(entry) === game.undos
+  return { ...ranked, rank: ranked.records.best.findIndex(isThis) }
+}
+
+/** 終わったときの結果。得点、順位、3位までの最高得点を並べる。 */
+function showFinal() {
   const { score, undos, board } = game
+  const { records, rank } = rankGame()
+  const { value } = biggestOf(game)
+  finalTile.textContent = String(value)
+  finalTile.dataset.value = String(value)
+  finalTile.dataset.digits = String(String(value).length)
+  showSign(finalScore, String(ending === 'count' ? 0 : score), String(score))
+  finalUndos.textContent = `戻した回数 ${undos}回`
+  finalRank.textContent = rankText(records, rank, toEntry(score, undos))
+  finalRank.dataset.rank = String(rank)
+  ranking.setAttribute('aria-label', `${board.size}×${board.size}の最高得点`)
+  ranking.innerHTML = rankingRows(records, rank)
+}
+
+/** 盤面を少し見せてから、結果の画面を出す。途中で押したら、finishEnding で最後まで飛ばす。 */
+function startEnding() {
+  ending = 'look'
+  stage.dataset.ending = state
+  elements.get(biggestOf(game).id)!.classList.add('biggest')
+  if (state === 'reached' && !prefersStill()) showConfetti(stage)
+  endingTimer = window.setTimeout(state === 'over' && !prefersStill() ? countScore : finishEnding, LOOK_MS)
+}
+
+function countScore() {
+  ending = 'count'
+  updatePanel()
+  const startedAt = performance.now()
+  const tick = () => {
+    const elapsed = performance.now() - startedAt
+    showSign(finalScore, String(countedScore(game.score, elapsed)), String(game.score))
+    if (elapsed >= COUNT_MS) finishEnding()
+    else endingTimer = window.setTimeout(tick, 30)
+  }
+  tick()
+}
+
+function finishEnding() {
+  clearTimeout(endingTimer)
+  // 最後の動きの途中で押したときは、動きも終わらせる
+  settle()
+  ending = 'done'
+  stage.dataset.ending = state
+  updatePanel()
+  if (state !== 'over') return
+  const { rank } = rankGame()
+  if (rank < 0) return
+  if (rank === 0 && !prefersStill()) showConfetti(stage)
+  if (soundOn) playSound({ type: rank === 0 ? 'record' : 'ranked' })
+}
+
+/** 戻したり、別のゲームを始めたりするときに、演出を片付ける。 */
+function clearEnding() {
+  clearTimeout(endingTimer)
+  ending = 'done'
+  delete stage.dataset.ending
+  hideConfetti(stage)
+  boardElement.querySelector('.biggest')?.classList.remove('biggest')
+}
+
+function updatePanel() {
+  panel.hidden = state === 'playing' || (isEnding() && ending === 'look')
+  if (state === 'playing' || panel.hidden) return
+  const { score, undos, board } = game
+  panel.dataset.state = state
+  panel.dataset.ending = ending
+  finalResult.hidden = state !== 'over'
+  if (state === 'over') showFinal()
   const goal = GOALS[board.size]
-  panelTitle.dataset.state = state
   panelTitle.textContent = { reached: `${goal}を達成！`, over: 'もう動かせません', asking: 'リトライ？' }[state]
   // 聞いているときは、文のすぐ下にボタンを置く。今の得点は、盤面の上にも出ている
-  showResultRows(state === 'asking' ? [] : [['得点', String(score)], ['戻した回数', `${undos}回`]])
-  panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
+  showResultRows(state !== 'reached' ? [] : [['得点', String(score)], ['戻した回数', `${undos}回`]])
+  panelBest.hidden = state !== 'reached' || score === 0 || score < bests[board.size]
   continueButton.hidden = state === 'over'
   panelUndoButton.hidden = state !== 'over' || game.history.length === 0
+  againButton.textContent = state === 'over' ? 'もう一度' : 'はじめから'
+  if (isEnding()) return
   // キーボードだけでも、すぐ選べるようにする
   // 矢印キーで大きさを選んでいる途中なら、続けて選べるように焦点を動かさない
   if (document.activeElement instanceof HTMLInputElement) return
@@ -219,6 +312,7 @@ function saveGame() {
 /** 新しいゲームか、保存してあったゲームを始める。 */
 function start(next: Game) {
   settle()
+  clearEnding()
   elements.clear()
   game = next
   const { board, score } = game
@@ -253,6 +347,11 @@ function restart() {
 
 /** 長く遊んだ盤面を押しまちがいで消さないように、途中なら聞いてからやり直す。 */
 function askRestart() {
+  // 結果を見る前に、次のゲームを始めない
+  if (isEnding()) {
+    finishEnding()
+    return
+  }
   if (state !== 'playing' || game.score === 0) {
     restart()
     return
@@ -294,6 +393,7 @@ function move(direction: Direction) {
   showScore()
   showGain(result.gained)
   updateState()
+  ending = 'look'
   updateUndo()
   saveGame()
   if (soundOn) playSound(soundOf(result.absorbed))
@@ -313,7 +413,7 @@ function move(direction: Direction) {
   motionTimer = window.setTimeout(() => {
     settle()
     // 最後の動きを見せてから知らせる
-    updatePanel()
+    if (isEnding()) startEnding()
   }, MOTION_MS)
 }
 
@@ -326,6 +426,7 @@ function undoMove() {
   const previous = undo(game)
   if (!previous) return
   settle()
+  clearEnding()
   const { score } = game
   const { direction } = game.history.at(-1)!
   const { size } = game.board
@@ -361,6 +462,7 @@ function continueGame() {
   saveGame()
   // 目指す数字を作った操作で、同時に動かせなくなっていることもある
   updateState()
+  clearEnding()
   updatePanel()
 }
 
@@ -398,6 +500,14 @@ setUpRecords(
 )
 
 window.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    const onPage = event.target === document.body
+    // 演出の途中では、結果まで飛ばすだけにする。押したままで、次のゲームまで進まないようにもする
+    if (isEnding() && onPage) finishEnding()
+    else if (!event.repeat || event.target !== againButton) return
+    event.preventDefault()
+    return
+  }
   if (event.key.toLowerCase() === 'z' && !event.altKey && !event.shiftKey) {
     event.preventDefault()
     undoMove()
@@ -436,7 +546,14 @@ window.addEventListener('pointermove', (event) => {
 window.addEventListener('pointerup', (event) => {
   // スワイプの直後のタップでは click が届かないことがあるので、指で押した部品は離したときに受け取る
   const action = swipeStart && event.target && actions.get(event.target)
+  const isTap = swipeStart !== null || event.pointerType === 'mouse'
   swipeStart = null
+  // 演出の途中で盤面や余白を押したら、結果まで飛ばす。続けてスワイプしていただけなら、飛ばさない
+  if (isTap && isEnding() && !(event.target as Element).closest('button, a, label, dialog')) {
+    tapped = true
+    finishEnding()
+    return
+  }
   if (!action) return
   tapped = true
   action()

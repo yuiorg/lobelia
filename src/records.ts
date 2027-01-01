@@ -100,10 +100,13 @@ function withOldBest({ best, recent }: Records, { lowerIsBetter = false, oldBest
 const readWithOldBest = (book: RecordBook) => withOldBest(read(book), book)
 
 /** 見せるための記録。 */
-export function loadRecords(book: RecordBook): Records {
+export const loadRecords = (book: RecordBook): Records => loadRanked(book).records
+
+/** 見せるための記録と、pending が最高記録の何番目に入るか。入らないときと、pending がないときは -1。 */
+export function loadRanked(book: RecordBook): { records: Records; rank: number } {
   const records = readWithOldBest(book)
   // pending を使うのは、戻せるゲームだけ
-  return book.pending == null ? records : addPlay(records, book.pending, book.lowerIsBetter, true).records
+  return book.pending == null ? { records, rank: -1 } : addPlay(records, book.pending, book.lowerIsBetter, true)
 }
 
 type PlayOptions = {

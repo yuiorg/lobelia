@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { hasReachedGoal, isStuck } from '../games/number-puzzle/board.ts'
 import type { Board } from '../games/number-puzzle/board.ts'
+import { COUNT_MS, LOOK_MS } from '../games/number-puzzle/ending.ts'
 import { createGame, play } from '../games/number-puzzle/game.ts'
 import type { Game } from '../games/number-puzzle/game.ts'
 import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, seededRandom, spoken, test } from './support.ts'
@@ -10,7 +11,7 @@ const MOTION_MS = 300
 
 /** 画面にある数字を、上の行から順に返す。 */
 async function tiles(page: Page) {
-  const all = await page.locator('.tile').evaluateAll((elements) =>
+  const all = await page.locator('#board .tile').evaluateAll((elements) =>
     (elements as HTMLElement[]).map((element) => ({
       value: Number(element.textContent),
       x: Number(element.style.getPropertyValue('--x')),
@@ -19,6 +20,9 @@ async function tiles(page: Page) {
   )
   return all.toSorted((a, b) => a.y - b.y || a.x - b.x)
 }
+
+/** 達成したときや終わったときの演出を、結果の画面がそろうまで進める。 */
+const finishEnding = (page: Page) => page.clock.runFor(LOOK_MS + COUNT_MS + 100)
 
 const sum = (board: { value: number }[]) => board.reduce((total, { value }) => total + value, 0)
 
@@ -139,6 +143,10 @@ test('2048を作ると達成を知らせ、そのまま続けられる', async (
   await pressAll(page, keys.slice(0, -1))
   await expect(panel).toBeHidden()
   await pressAll(page, keys.slice(-1))
+  await expect(page.locator('.biggest')).toHaveText('2048')
+  await expect(page.locator('.confetti')).toBeVisible()
+  await expect(panel, '作った数字を見せてから知らせる').toBeHidden()
+  await finishEnding(page)
   await expect(panel).toContainText(`得点${score}`)
   await expect(spoken(page, '#score')).toHaveText(`得点 ${score}`)
 
@@ -216,7 +224,8 @@ test('最高得点が大きさごとに残る', async ({ page }) => {
   const { keys, score } = simulate(isStuck, 4, clumsy)
   await pressAll(page, keys)
   await expect(best).toHaveText(`最高 ${score}`)
-  await expect(page.getByRole('dialog')).toContainText('最高得点！')
+  await finishEnding(page)
+  await expect(page.getByRole('dialog')).toContainText('新記録！')
 
   await page.keyboard.press('Enter')
   await expect(spoken(page, '#score')).toHaveText('得点 0')
@@ -232,8 +241,11 @@ test('最高得点が大きさごとに残る', async ({ page }) => {
 test('最高得点に届かずに終わったら、最高得点とは知らせない', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('number-puzzle-best-4', '99999'))
   await pressAll(page, simulate(isStuck, 4, clumsy).keys)
+  await finishEnding(page)
   await expect(page.getByRole('dialog')).toContainText('もう動かせません')
-  await expect(page.getByText('最高得点！')).toBeHidden()
+  await expect(page.locator('#final-rank')).toHaveText('2位に入りました！')
+  await expect(page.locator('#ranking .current')).toContainText('2位 今回')
+  await expect(page.locator('.confetti')).toHaveCount(0)
   expect((await readRecords(page))[1]).toMatch(/^最高記録: 1位 99999点 戻した回数0、2位 (\d+点 戻した回数0)。直近3回: 前回 \1$/)
   await expect(spoken(page, '#best')).toHaveText('最高 99999')
 })
@@ -286,7 +298,7 @@ test('1手ずつ最初まで戻せて、回数が残る。同じ向きなら、�
 })
 
 test('合わさった数字は、戻すと元の場所へ分かれて滑る', async ({ page }) => {
-  const before = async () => page.locator('.tile').evaluateAll((all) => all.map((tile) => getComputedStyle(tile).translate).toSorted())
+  const before = async () => page.locator('#board .tile').evaluateAll((all) => all.map((tile) => getComputedStyle(tile).translate).toSorted())
   let places = await before()
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press(['ArrowLeft', 'ArrowDown'][i % 2])
@@ -296,7 +308,7 @@ test('合わさった数字は、戻すと元の場所へ分かれて滑る', as
   }
   const moving = await page.evaluate(() => {
     document.querySelector<HTMLElement>('#undo')!.click()
-    const motions = [...document.querySelectorAll('.tile')].flatMap((tile) => tile.getAnimations())
+    const motions = [...document.querySelectorAll('#board .tile')].flatMap((tile) => tile.getAnimations())
     for (const motion of motions) motion.finish()
     return motions.length
   })
@@ -312,12 +324,14 @@ test('終わったあとも戻せて、記録は1回ぶんだけ、戻した回�
   const recorded = (undos: number) =>
     `最高記録: 1位 ${score}点 戻した回数${undos}。直近3回: 前回 ${score}点 戻した回数${undos}`
   expect(await four()).toBe(recorded(0))
+  await finishEnding(page)
 
   await panel.getByRole('button', { name: '1手戻す' }).click()
   await expect(panel).toBeHidden()
   expect(await four(), '続けられるので、まだ終わった記録にしない').toBe('最高記録: なし。直近3回: なし')
   await pressAll(page, keys.slice(-1))
-  await expect(panel).toContainText('戻した回数1回')
+  await finishEnding(page)
+  await expect(panel).toContainText('戻した回数 1回')
   expect(await four()).toBe(recorded(1))
   await page.locator('#size').getByText('3×3').click()
   expect(await four(), '別の大きさに移っても見える').toBe(recorded(1))
@@ -354,15 +368,59 @@ test('保存が禁止されていても遊べる', async ({ page }) => {
   expect(await tiles(page)).not.toEqual(start)
 })
 
+test('終わると、盤面を見せてから得点を数え上げ、順位を出す。途中で押すと、結果まで飛ぶ', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('number-puzzle-best-4', '99999')
+    localStorage.setItem('number-puzzle-records-4', '{"best":[99999,88888,77777],"recent":[]}')
+  })
+  const { keys, score, board } = simulate(isStuck, 4, clumsy)
+  const biggest = String(Math.max(...board.tiles.map(({ value }) => value)))
+  const panel = page.locator('#panel')
+  const again = page.locator('#again')
+  await pressAll(page, keys)
+  await expect(panel).toBeHidden()
+  await expect(page.locator('.biggest')).toHaveText(biggest)
+
+  await page.clock.runFor(LOOK_MS + COUNT_MS / 3)
+  const counted = Number(await page.locator('#final-score [aria-hidden]').textContent())
+  expect(counted).toBeGreaterThan(0)
+  expect(counted).toBeLessThan(score)
+  await expect(again).toBeHidden()
+  await page.clock.runFor(COUNT_MS)
+  await expect(page.locator('#final-score [aria-hidden]')).toHaveText(String(score))
+  await expect(page.locator('#final-tile')).toHaveText(biggest)
+  const { x, y } = await centerOf(page, '.biggest')
+  const front = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)!.closest('#panel') !== null, [x, y])
+  expect(front, '目立たせた数字が、結果の画面に重ならない').toBe(true)
+  await expect(page.locator('#final-rank')).toHaveText(`あと${77777 - score + 4}点で3位`)
+  await expect(page.locator('#ranking li .spoken')).toHaveText([
+    '1位 99999点 戻した回数0',
+    '2位 88888点 戻した回数0',
+    '3位 77777点 戻した回数0',
+  ])
+
+  await page.keyboard.press('z')
+  await expect(panel).toBeHidden()
+  await expect(page.locator('.biggest')).toHaveCount(0)
+  await pressAll(page, keys.slice(-1))
+  await expect(panel).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(again, '飛ばしただけで、次のゲームは始まらない').toBeFocused()
+  await expect(panel).toContainText('戻した回数 1回')
+  await page.clock.runFor(5000)
+  await expect(again, '押すまで結果の画面に留まる').toBeVisible()
+})
+
 test('動かせなくなると終わりを知らせ、はじめからやり直せる', async ({ page }) => {
   const { keys, score } = simulate(isStuck, 4, clumsy)
   const panel = page.getByRole('dialog', { name: 'もう動かせません' })
   await pressAll(page, keys)
-  await expect(panel).toContainText(`得点${score}`)
+  await finishEnding(page)
+  await expect(spoken(page, '#final-score')).toHaveText(String(score))
   await expect(page.getByRole('button', { name: '続ける' })).toBeHidden()
 
   await reload(page)
-  await expect(panel, '開き直しても、終わった結果が見える').toContainText(`得点${score}`)
+  await expect(panel, '開き直しても、終わった結果が見える').toContainText(String(score))
   await page.keyboard.press('Enter')
   await expect(panel).toBeHidden()
   await expect(spoken(page, '#score')).toHaveText('得点 0')
@@ -370,7 +428,7 @@ test('動かせなくなると終わりを知らせ、はじめからやり直�
 })
 
 test('数字は、元の場所から次の場所まで滑る', async ({ page }) => {
-  const tile = page.locator('.tile').first()
+  const tile = page.locator('#board .tile').first()
   const before = (await tile.boundingBox())!
   // 途中の位置を確かめられるように、動き始めたところで止める
   const middle = await tile.evaluate((element) => {
@@ -388,7 +446,7 @@ test('数字は、元の場所から次の場所まで滑る', async ({ page }) 
 })
 
 test('滑っている途中で別の向きへ動かしても、斜めに進まない', async ({ page }) => {
-  const lefts = await page.locator('.tile').first().evaluate((element) => {
+  const lefts = await page.locator('#board .tile').first().evaluate((element) => {
     const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key }))
     press('ArrowRight')
     const column = () => element.getBoundingClientRect().left
@@ -455,7 +513,16 @@ test.describe('スマホ', () => {
     const { keys } = simulate(isStuck, 4, clumsy)
     await pressAll(page, keys)
     const finger = await createFinger(page)
+    const final = page.locator('#final')
     await finger.swipe(await centerOf(page, '#board'), 0, 150)
+    await expect(final, '続けてスワイプしても、演出は飛ばない').toBeHidden()
+    await finger.down(await centerOf(page, '#restart'))
+    await finger.up()
+    await expect(page.locator('#again'), '演出の途中で押しても、結果まで飛ぶだけ').toBeVisible()
+    await expect(final).toBeVisible()
+    await finger.down(await centerOf(page, '#final-score'))
+    await finger.up()
+    await expect(final, '結果の画面は、ボタンを押すまで閉じない').toBeVisible()
     await finger.down(await centerOf(page, '#again'))
     await finger.up()
     await expect(page.locator('#panel')).toBeHidden()

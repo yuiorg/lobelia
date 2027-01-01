@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { addPlay, loadRecords, parseRecords, recordPlay, toEntry } from './records.ts'
+import { addPlay, loadRanked, loadRecords, parseRecords, recordPlay, toEntry } from './records.ts'
 import type { Records } from './records.ts'
 
 const EMPTY: Records = { best: [], recent: [] }
@@ -87,6 +87,7 @@ it('終わったまま確定していない回は、見せるときだけ加わ�
   recordPlay(book, 500, { undos: 0 })
   expect(loadRecords({ ...book, pending: toEntry(700, 2) })).toEqual({ best: [toEntry(700, 2), 500], recent: [toEntry(700, 2), 500] })
   expect(loadRecords(book)).toEqual({ best: [500], recent: [500] })
+  expect([700, 400, toEntry(500, 1), null].map((pending) => loadRanked({ ...book, pending }).rank)).toEqual([0, 1, -1, -1])
   recordPlay({ ...book, pending: toEntry(700, 2) }, 700, { undos: 2 })
   expect(loadRecords(book)).toEqual({ best: [toEntry(700, 2), 500], recent: [toEntry(700, 2), 500] })
 })
