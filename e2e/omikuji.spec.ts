@@ -21,19 +21,17 @@ async function readDays(page: Page) {
 
 test.beforeEach(({ page }) => openGame(page, 'omikuji'))
 
-test('その日は、何回引いても、開き直しても同じ結果になる', async ({ page }) => {
+test('引いたあとはボタンが消え、開き直しても同じ結果が出る', async ({ page }) => {
   await expect(page.locator('#slip')).toBeHidden()
   await draw(page)
   const first = await result(page)
   await expect(page.locator('#message')).toContainText(await page.locator('#rank').innerText())
-  for (let i = 0; i < 3; i++) {
-    await draw(page)
-    expect(await result(page)).toBe(first)
-  }
-  await reload(page)
+  await expect(page.locator('#draw')).toBeHidden()
+  await expect(page.locator('#slip')).toBeFocused()
+  await page.locator('#rank').click()
   await expect(page.locator('#slip')).toBeVisible()
-  expect(await result(page)).toBe(first)
-  await draw(page)
+  await reload(page)
+  await expect(page.locator('#draw')).toBeHidden()
   expect(await result(page)).toBe(first)
 })
 
@@ -50,13 +48,13 @@ test('日付が変わると、開いたままでも新しく引ける。結果�
   expect(await readDays(page)).toEqual([0, 1, 2].map(() => expect.stringContaining('引いていません')))
   const drawn: string[] = []
   for (let day = 0; day < 4; day++) {
-    await expect(page.locator('#draw')).toHaveText('おみくじを引く')
+    await expect(page.locator('#draw')).toBeVisible()
     await draw(page)
     drawn.unshift(`${await page.locator('#rank').innerText()} ${await page.locator('#words').innerText()}`)
     const days = await readDays(page)
     const expected = [...drawn, '引いていません', '引いていません'].slice(0, 3)
     expect(days.map((text, i) => text.endsWith(expected[i]))).toEqual([true, true, true])
-    expect(days[0]).toMatch(/^今日/)
+    expect(days[0].startsWith(await page.locator('#date').innerText())).toBe(true)
     await page.clock.fastForward(DAY_MS)
   }
   // 1日あけると、引かなかった日も空けて並ぶ
@@ -90,13 +88,15 @@ test('今日のゲームを開ける', async ({ page }) => {
 test.describe('スマホ', () => {
   test.use(PHONE)
 
-  test('指で引けて、1画面に収まり、ボタンの場所は変わらない', async ({ page }) => {
-    const before = await page.locator('#draw').boundingBox()
+  test('指で引けて、引く前もあとも1画面に収まる', async ({ page }) => {
+    const fits = async (selector: string) => {
+      const { y, height } = (await page.locator(selector).boundingBox())!
+      expect(y + height).toBeLessThanOrEqual(PHONE.viewport.height)
+    }
+    await fits('#draw')
     await page.locator('#box').tap()
     await page.clock.runFor(DRAW_MS)
     await expect(page.locator('#slip')).toBeVisible()
-    const after = (await page.locator('#draw').boundingBox())!
-    expect(after.y).toBe(before!.y)
-    expect(after.y + after.height).toBeLessThanOrEqual(PHONE.viewport.height)
+    await fits('#slip')
   })
 })

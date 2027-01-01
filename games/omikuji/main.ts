@@ -77,11 +77,14 @@ let shaking = false
 function showBox() {
   slip.hidden = true
   box.hidden = false
+  drawButton.hidden = false
   element('message').textContent = ''
 }
 
 function showSlip({ date, rank, message, color, number, game }: Fortune) {
+  // 引き直しても同じ結果なので、次の日まで引くボタンは出さない
   box.hidden = true
+  drawButton.hidden = true
   slip.hidden = false
   slip.dataset.rank = rank
   element('date').textContent = dateName(date)
@@ -96,7 +99,6 @@ function showSlip({ date, rank, message, color, number, game }: Fortune) {
   link.textContent = GAMES[game] ?? ''
   link.href = `../${game}/index.html`
   element('message').textContent = `${dateName(date)}の運勢は、${rank}。${message}`
-  drawButton.textContent = 'もう一度引く'
 }
 
 /** 開いたときと日付が変わったときに、その日の画面にする。今日の分を引いてあれば、その結果を出す。 */
@@ -107,10 +109,7 @@ function syncDay() {
   slip.classList.remove('opening')
   const fortune = drawnOn(day)
   if (fortune) showSlip(fortune)
-  else {
-    showBox()
-    drawButton.textContent = 'おみくじを引く'
-  }
+  else showBox()
 }
 
 function draw() {
@@ -131,6 +130,8 @@ function draw() {
     drawButton.removeAttribute('aria-disabled')
     slip.classList.add('opening')
     showSlip(fortune)
+    // ボタンが消えるので、キーボードで続けて読めるように、紙へ焦点を移す
+    slip.focus({ preventScroll: true })
     sound(fortune.rank === RANKS[0].name ? 'best' : 'open')
     syncDay()
   }, SHAKE_MS)
@@ -155,9 +156,7 @@ function renderDays() {
       // 振っている間は、先に結果が見えないようにする
       const fortune = ago === 0 && shaking ? undefined : drawnOn(date)
       const row = document.createElement('li')
-      const heading = document.createElement('p')
-      heading.append(text('b', ['今日', '昨日', 'おととい'][ago]), text('span', dateName(date)))
-      row.append(heading, text('strong', fortune?.rank ?? '－'), text('p', fortune?.message ?? '引いていません', 'words'))
+      row.append(text('b', dateName(date)), text('strong', fortune?.rank ?? '－'), text('p', fortune?.message ?? '引いていません', 'words'))
       row.classList.toggle('none', !fortune)
       return row
     }),

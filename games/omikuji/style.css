@@ -20,7 +20,7 @@ p {
 
 /* ---- 筒 ---- */
 
-/* 引く前とあとで、ボタンの場所が動かないようにする */
+/* 引く前とあとで、高さが変わらないようにする */
 #stage {
   display: grid;
   place-items: center;
@@ -100,6 +100,11 @@ p {
   to {
     clip-path: inset(0);
   }
+}
+
+/* 引いたあとに焦点が移るが、押す物ではないので枠は出さない */
+#slip:focus {
+  outline: none;
 }
 
 #date {
@@ -209,13 +214,7 @@ dd a {
 }
 
 #days p {
-  display: flex;
-  gap: 8px;
   margin: 0;
-}
-
-#days p span {
-  color: var(--text-muted);
 }
 
 #days strong {
