@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>今日のおみくじ</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>今日のおみくじ</h1>
+        <nav>
+          <button id="sound" type="button"></button>
+          <button id="records-button" type="button" aria-haspopup="dialog" aria-label="記録" data-icon="history"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
+        </nav>
+      </header>
+      <p id="message" class="spoken" role="status"></p>
+      <div id="stage">
+        <div id="box" aria-hidden="true">
+          <svg viewBox="0 0 160 240">
+            <g id="stick">
+              <rect x="74" y="6" width="12" height="90" rx="3" fill="#ecd3a4" stroke="#b98a5a" stroke-width="2" />
+              <rect x="75" y="7" width="10" height="16" rx="2" fill="#c8323c" />
+            </g>
+            <path d="M28 60L54 44h52l26 16-26 16H54z" fill="#7d1a22" />
+            <path d="M72 58h16v5H72z" fill="#3d0a0f" />
+            <path d="M28 60l26 16v152l-26-16z" fill="#a8242e" />
+            <path d="M54 76h52v152H54z" fill="#d03a44" />
+            <path d="M106 76l26-16v152l-26 16z" fill="#96202a" />
+            <path d="M28 72l26 16h52l26-16M28 200l26 16h52l26-16" fill="none" stroke="#f2c14e" stroke-width="5" />
+            <rect x="62" y="98" width="36" height="104" rx="3" fill="#fffaf0" />
+            <g fill="#22304a" font-size="22" font-weight="700" text-anchor="middle">
+              <text x="80" y="123">お</text><text x="80" y="146">み</text><text x="80" y="169">く</text><text x="80" y="192">じ</text>
+            </g>
+          </svg>
+        </div>
+        <article id="slip" hidden>
+          <p id="date"></p>
+          <h2 id="rank"></h2>
+          <p id="words"></p>
+          <dl>
+            <div><dt>今日の色</dt><dd><i id="swatch"></i><span id="color"></span></dd></div>
+            <div><dt>今日の数字</dt><dd id="number"></dd></div>
+            <div id="game-row"><dt>今日のゲーム</dt><dd><a id="game"></a></dd></div>
+          </dl>
+        </article>
+      </div>
+      <div class="actions"><button id="draw" type="button">おみくじを引く</button></div>
+    </main>
+    <dialog id="records" aria-labelledby="records-title">
+      <h2 id="records-title">記録</h2>
+      <ol id="days"></ol>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <ul class="items">
+        <li><span data-icon="tap"></span>筒かボタンを押して引く</li>
+        <li><span data-icon="retry"></span>その日は、何回引いても同じ結果</li>
+        <li><span data-icon="clock"></span>夜の0時を過ぎると、新しく引ける</li>
+        <li><span data-icon="history"></span>今日、昨日、おとといの結果を見る</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

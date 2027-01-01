@@ -17,6 +17,7 @@
 | [タイピング](https://yuiorg.github.io/lobelia/games/typing/) | 公開中 |
 | [フラッシュ暗算](https://yuiorg.github.io/lobelia/games/flash-math/) | 公開中 |
 | [新入りさがし](https://yuiorg.github.io/lobelia/games/newcomer/) | 公開中 |
+| [今日のおみくじ](https://yuiorg.github.io/lobelia/games/omikuji/) | 公開中 |
 
 ## 手元で動かす
 

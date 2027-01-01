@@ -1,0 +1,102 @@
+import type { Page } from '@playwright/test'
+import { PHONE, expect, openGame, reload, test } from './support.ts'
+
+const DRAW_MS = 1300
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const draw = async (page: Page) => {
+  await page.locator('#draw').click()
+  await page.clock.runFor(DRAW_MS)
+  await expect(page.locator('#slip')).toBeVisible()
+}
+const result = (page: Page) => page.locator('#slip').innerText()
+
+/** 3日分の結果を、1日を1つの文にして読む。 */
+async function readDays(page: Page) {
+  await page.locator('#records-button').click()
+  const days = await page.locator('#days li').evaluateAll((all) => all.map((day) => [...day.children].map((e) => e.textContent).join(' ')))
+  await page.locator('#records form button').click()
+  return days
+}
+
+test.beforeEach(({ page }) => openGame(page, 'omikuji'))
+
+test('その日は、何回引いても、開き直しても同じ結果になる', async ({ page }) => {
+  await expect(page.locator('#slip')).toBeHidden()
+  await draw(page)
+  const first = await result(page)
+  await expect(page.locator('#message')).toContainText(await page.locator('#rank').innerText())
+  for (let i = 0; i < 3; i++) {
+    await draw(page)
+    expect(await result(page)).toBe(first)
+  }
+  await reload(page)
+  await expect(page.locator('#slip')).toBeVisible()
+  expect(await result(page)).toBe(first)
+  await draw(page)
+  expect(await result(page)).toBe(first)
+})
+
+test('振っている間は結果を見せず、途中で閉じても、引いたことになる', async ({ page }) => {
+  await page.locator('#box').click()
+  await page.clock.runFor(500)
+  await expect(page.locator('#slip')).toBeHidden()
+  expect((await readDays(page))[0]).toContain('引いていません')
+  await reload(page)
+  await expect(page.locator('#slip')).toBeVisible()
+})
+
+test('日付が変わると、開いたままでも新しく引ける。結果は3日分残る', async ({ page }) => {
+  expect(await readDays(page)).toEqual([0, 1, 2].map(() => expect.stringContaining('引いていません')))
+  const drawn: string[] = []
+  for (let day = 0; day < 4; day++) {
+    await expect(page.locator('#draw')).toHaveText('おみくじを引く')
+    await draw(page)
+    drawn.unshift(`${await page.locator('#rank').innerText()} ${await page.locator('#words').innerText()}`)
+    const days = await readDays(page)
+    const expected = [...drawn, '引いていません', '引いていません'].slice(0, 3)
+    expect(days.map((text, i) => text.endsWith(expected[i]))).toEqual([true, true, true])
+    expect(days[0]).toMatch(/^今日/)
+    await page.clock.fastForward(DAY_MS)
+  }
+  // 1日あけると、引かなかった日も空けて並ぶ
+  await page.clock.fastForward(DAY_MS)
+  const days = await readDays(page)
+  expect(days[0]).toContain('引いていません')
+  expect(days[1]).toContain('引いていません')
+  expect(days[2].endsWith(drawn[0])).toBe(true)
+})
+
+test('保存できないブラウザでも引けて、開き直しても同じ結果になる', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get: () => { throw new Error('禁止') } })
+  })
+  await reload(page)
+  await draw(page)
+  const first = await result(page)
+  expect((await readDays(page))[0]).not.toContain('引いていません')
+  await reload(page)
+  await draw(page)
+  expect(await result(page)).toBe(first)
+})
+
+test('今日のゲームを開ける', async ({ page }) => {
+  await draw(page)
+  const name = await page.locator('#game').innerText()
+  await page.locator('#game').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+})
+
+test.describe('スマホ', () => {
+  test.use(PHONE)
+
+  test('指で引けて、1画面に収まり、ボタンの場所は変わらない', async ({ page }) => {
+    const before = await page.locator('#draw').boundingBox()
+    await page.locator('#box').tap()
+    await page.clock.runFor(DRAW_MS)
+    await expect(page.locator('#slip')).toBeVisible()
+    const after = (await page.locator('#draw').boundingBox())!
+    expect(after.y).toBe(before!.y)
+    expect(after.y + after.height).toBeLessThanOrEqual(PHONE.viewport.height)
+  })
+})
