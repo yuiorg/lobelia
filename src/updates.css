@@ -1,0 +1,68 @@
+@import './base.css';
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 20px 48px;
+}
+
+h2 {
+  margin: 28px 0 8px;
+  font-size: 1rem;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+main li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+
+li + li {
+  border-top: 1px solid var(--border);
+}
+
+.icons {
+  display: grid;
+  grid-row: span 2;
+  gap: 4px;
+  align-content: start;
+  padding-top: 2px;
+}
+
+.icons img {
+  display: block;
+}
+
+.name {
+  font-weight: 600;
+}
+
+time {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+p {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
+/* 全部のゲームに共通の変更 */
+.icons .icon {
+  width: 24px;
+  height: 24px;
+  margin: 6px;
+  color: var(--accent);
+}

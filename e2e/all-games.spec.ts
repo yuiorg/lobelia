@@ -9,13 +9,38 @@ test('一覧ページから、すべてのゲームを開いて戻れる', async
   await expect(page.locator('li a')).toHaveCount(games.length)
   for (const game of games) {
     const link = page.locator(`a[href="./games/${game}/index.html"]`)
-    const name = (await link.textContent())!
+    const name = (await link.locator('.name').textContent())!
     await link.click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
     await expect(page).toHaveTitle(name)
     await page.getByRole('link', { name: 'ゲーム一覧' }).click()
     await expect(page.locator('li a')).toHaveCount(games.length)
   }
+})
+
+test('一覧に、ゲームごとのアイコンと更新の日時が出る', async ({ page }) => {
+  await page.goto('')
+  const icons = await page.locator('li img').evaluateAll((all) =>
+    all.map((img) => ({ src: (img as HTMLImageElement).src, drawn: (img as HTMLImageElement).naturalWidth > 0 })),
+  )
+  expect(icons.filter(({ drawn }) => drawn)).toHaveLength(games.length)
+  expect(new Set(icons.map(({ src }) => src)).size).toBe(games.length)
+  const times = await page.locator('li time').allTextContents()
+  expect(times).toHaveLength(games.length)
+  for (const time of times) expect(time).toMatch(/^20\d\d\/\d{1,2}\/\d{1,2} \d{1,2}:\d\d 更新$/)
+})
+
+test('更新情報を一覧から開いて戻れ、一覧の日時と同じ更新が載っている', async ({ page }) => {
+  await page.goto('')
+  const inList = await page.locator('li time').evaluateAll((all) => all.map((time) => time.getAttribute('datetime')!))
+  await page.getByRole('link', { name: '更新情報' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('更新情報')
+  const names = await page.locator('li .name').allTextContents()
+  expect(names).not.toContain('')
+  const shown = await page.locator('li time').evaluateAll((all) => all.map((time) => time.getAttribute('datetime')!))
+  expect(shown).toEqual(expect.arrayContaining(inList))
+  await page.getByRole('link', { name: 'ゲーム一覧' }).click()
+  await expect(page.locator('li a')).toHaveCount(games.length)
 })
 
 for (const game of games) {
@@ -74,6 +99,13 @@ for (const game of games) for (const name of ['遊び方', '記録']) {
 
 test.describe('スマホ', () => {
   test.use(PHONE)
+
+  for (const path of ['index.html', 'updates.html']) {
+    test(`${path}: 横にはみ出さない`, async ({ page }) => {
+      await page.goto(path)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width)
+    })
+  }
 
   for (const game of games) {
     test(`${game}: 横にはみ出さない`, async ({ page }) => {

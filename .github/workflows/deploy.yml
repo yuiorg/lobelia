@@ -22,6 +22,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # ゲームの変更に更新情報が付いているかを、前の版と比べて調べる
+          fetch-depth: 0
       - name: Verify
         uses: ./.github/actions/verify
       - name: Setup Pages

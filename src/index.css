@@ -21,20 +21,40 @@ p {
 }
 
 ul {
-  margin: 32px 0 0;
+  margin: 20px 0 0;
   padding: 0;
   list-style: none;
 }
 
 li a {
-  display: block;
-  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: 12px;
   color: var(--text);
-  font-weight: 600;
+  line-height: 1.4;
   text-decoration: none;
   background: var(--surface);
+}
+
+li img {
+  display: block;
+  grid-row: span 2;
+}
+
+.name {
+  align-self: end;
+  font-weight: 600;
+}
+
+time {
+  align-self: start;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 li a:hover {
