@@ -71,12 +71,23 @@ button {
   background: var(--surface);
 }
 
+
 #guide {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+}
+
+#guide .icon {
   color: #a36d00;
 }
 
-.status button[aria-pressed='false'] {
-  color: var(--border);
+/* オフのときは、背景に沈ませる */
+#guide[aria-pressed='false'],
+#guide[aria-pressed='false'] .icon {
+  color: var(--text-muted);
+  background: none;
 }
 
 .actions .sub {
@@ -183,6 +194,24 @@ button {
 
 #word.missed .next {
   background: var(--miss);
+}
+
+/* 始まる前と止めている間。先に読めないように隠す */
+.hold :is(#text, #kana, #romaji, #gain) {
+  visibility: hidden;
+}
+
+#go {
+  position: absolute;
+  inset: 0;
+  width: 120px;
+  height: 64px;
+  margin: auto;
+  font-size: 1.5rem;
+}
+
+#go[hidden] {
+  display: none;
 }
 
 #gain {
@@ -492,7 +521,7 @@ fieldset label {
 }
 
 #methods label {
-  min-height: 72px;
+  min-height: 104px;
   justify-items: center;
 }
 
@@ -501,11 +530,20 @@ fieldset label {
 }
 
 #methods svg {
-  width: 66px;
-  height: 44px;
+  height: 40px;
+  margin-bottom: 4px;
   fill: currentColor;
   font-size: 15px;
   text-anchor: middle;
+}
+
+#methods .qwerty {
+  font-size: 9px;
+}
+
+#methods rect {
+  fill: none;
+  stroke: currentColor;
 }
 
 fieldset label:has(:checked) {
@@ -684,6 +722,20 @@ fieldset small {
   .cover {
     gap: 4px;
     padding: 4px;
+  }
+
+  #result h2,
+  #result-score {
+    font-size: 1.5rem;
+  }
+
+  #methods label {
+    min-height: 84px;
+  }
+
+  #methods svg {
+    height: 28px;
+    margin: 0;
   }
 
   fieldset label {

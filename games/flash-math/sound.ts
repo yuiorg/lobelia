@@ -1,11 +1,10 @@
 import { playNotes } from '../../src/sound.ts'
 import type { Note } from '../../src/sound.ts'
 
-/** ready は始まる前の合図、flash は数字が1つ出たとき。 */
-export type Sound = 'ready' | 'flash' | 'key' | 'right' | 'miss' | 'finish' | 'best'
+/** flash は数字が1つ出たとき。 */
+export type Sound = 'flash' | 'key' | 'right' | 'miss' | 'finish' | 'best'
 
 export const NOTES: Record<Sound, readonly Note[]> = {
-  ready: [{ frequency: 440, seconds: 0.09 }],
   flash: [{ frequency: 880, seconds: 0.06 }],
   key: [{ frequency: 620, to: 480, seconds: 0.035 }],
   right: [
@@ -26,4 +25,4 @@ export const NOTES: Record<Sound, readonly Note[]> = {
 }
 
 /** 数字は操作から時間がたって出るので、止まっている音を動かすのは、操作の直後に鳴らす音だけにする。 */
-export const playSound = (sound: Sound) => playNotes(NOTES[sound], sound !== 'ready' && sound !== 'flash')
+export const playSound = (sound: Sound) => playNotes(NOTES[sound], sound !== 'flash')

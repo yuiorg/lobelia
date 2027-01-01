@@ -1,3 +1,4 @@
+import { countDown } from '../../src/countdown.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
 import { recordPlay } from '../../src/records.ts'
@@ -17,6 +18,7 @@ const clearedText = element('cleared')
 const newButton = element<HTMLButtonElement>('new')
 const soundButton = element<HTMLButtonElement>('sound')
 const play = element('play')
+const screen = element('screen')
 const questionText = element('question')
 const numberText = element('number')
 const messageText = element('message')
@@ -27,9 +29,6 @@ const chooser = element('chooser')
 const closeButton = element<HTMLButtonElement>('close')
 
 const LEVEL_NAMES: Record<Level, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' }
-/** 始まる前の合図の数と間隔（ミリ秒）。 */
-const READY_COUNT = 3
-const READY_MS = 600
 /** 間隔のうち、数字を見せておく割合。残りは何も出さず、切り替わったことがわかるようにする。 */
 const SHOWN = 0.8
 /** 正解を見せてから、次の問題へ進むまで。 */
@@ -75,6 +74,7 @@ let game: Game = createGame(LEVELS.find((level) => level === load(LEVEL_KEY)) ??
 let phase: Phase = 'over'
 let typed = ''
 let timer = 0
+let cancelCountdown = () => {}
 
 const covered = () => !chooser.hidden || !result.hidden
 
@@ -86,6 +86,7 @@ function later(action: () => void, milliseconds: number) {
 
 function setPhase(next: Phase) {
   clearTimeout(timer)
+  cancelCountdown()
   phase = next
   play.dataset.phase = phase
   const { cleared, numbers } = game
@@ -95,22 +96,13 @@ function setPhase(next: Phase) {
   for (const button of keypad.querySelectorAll('button')) button.disabled = phase !== 'answering'
 }
 
-/** 合図を出してから、数字を順に見せる。 */
-function watch() {
+/** 合図を出してから、数字を順に見せる。続けて次の問題へ進むときは、合図を短くする。 */
+function watch(from: 1 | 3) {
   typed = ''
   setPhase('watching')
   showSign(messageText, '', '')
-  countDown(READY_COUNT)
-}
-
-function countDown(rest: number) {
-  numberText.innerHTML = '<i></i>'.repeat(rest)
-  if (rest === 0) {
-    flash(0)
-    return
-  }
-  sound('ready')
-  later(() => countDown(rest - 1), READY_MS)
+  numberText.textContent = ''
+  cancelCountdown = countDown(screen, { from, sound: () => soundOn, onDone: () => flash(0) })
 }
 
 function flash(index: number) {
@@ -165,7 +157,7 @@ function answer() {
     sound('right')
     later(() => {
       game = advance(game, Math.random)
-      watch()
+      watch(1)
     }, RIGHT_MS)
     return
   }
@@ -198,7 +190,7 @@ function begin(level: Level) {
   game = createGame(level, Math.random)
   chooser.hidden = result.hidden = true
   play.inert = result.inert = false
-  watch()
+  watch(3)
 }
 
 // ---- 数字のキー ----
@@ -268,7 +260,7 @@ element('change').addEventListener('click', showChooser)
 element('start').addEventListener('click', () => begin(chosen()))
 element('again').addEventListener('click', () => begin(game.level))
 closeButton.addEventListener('click', closeChooser)
-goButton.addEventListener('click', watch)
+goButton.addEventListener('click', () => watch(3))
 chooser.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
   event.preventDefault()

@@ -21,7 +21,7 @@
       <div class="status">
         <p><span data-icon="star"></span><span class="spoken">得点</span><b id="score">0</b></p>
         <button id="new" type="button" aria-label="やり直す" data-icon="retry"></button>
-        <button id="guide" type="button" ></button>
+        <button id="guide" type="button"></button>
       </div>
       <div class="stage">
         <div id="play">
@@ -34,6 +34,7 @@
             <p id="kana"><span class="done"></span><b class="next"></b><span class="rest"></span></p>
             <p id="romaji"><span class="done"></span><b class="next"></b><span class="rest"></span></p>
             <p id="gain" aria-hidden="true"></p>
+            <button id="go" type="button" aria-label="続ける" data-icon="play" hidden></button>
           </div>
           <p id="message" role="status"></p>
           <div id="keyboard" role="group" aria-label="ローマ字のキーボード"></div>
@@ -55,18 +56,18 @@
           </div>
         </div>
         <div id="chooser" class="cover" role="dialog" aria-labelledby="chooser-title" hidden>
-          <h2 id="chooser-title"><span class="sign" aria-hidden="true"><span data-icon="keyboard clock"></span>60</span><span class="spoken">60秒タイピング</span></h2>
+          <h2 id="chooser-title">制限時間 60秒</h2>
           <fieldset id="methods">
             <legend class="spoken">打ち方</legend>
             <label>
               <input type="radio" name="method" value="flick" autocomplete="off" />
               <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M24 1l5 5H19zM24 31l5-5H19zM5 16l5-5v10zM43 16l-5-5v10z" /><text x="24" y="21">あ</text></svg>
-              <span class="spoken">フリック</span>
+              <span>フリック</span><small>かなで入力</small>
             </label>
             <label>
               <input type="radio" name="method" value="romaji" autocomplete="off" />
-              <svg viewBox="0 0 48 32" aria-hidden="true"><text x="24" y="22">ABC</text></svg>
-              <span class="spoken">ローマ字</span>
+              <svg class="qwerty" viewBox="0 0 78 32" aria-hidden="true"><rect x="0.75" y="0.75" width="11" height="13.5" rx="2.5" /><text x="6.25" y="11">Q</text><rect x="13.75" y="0.75" width="11" height="13.5" rx="2.5" /><text x="19.25" y="11">W</text><rect x="26.75" y="0.75" width="11" height="13.5" rx="2.5" /><text x="32.25" y="11">E</text><rect x="39.75" y="0.75" width="11" height="13.5" rx="2.5" /><text x="45.25" y="11">R</text><rect x="52.75" y="0.75" width="11" height="13.5" rx="2.5" /><text x="58.25" y="11">T</text><rect x="65.75" y="0.75" width="11" height="13.5" rx="2.5" /><text x="71.25" y="11">Y</text><rect x="6.75" y="17.75" width="11" height="13.5" rx="2.5" /><text x="12.25" y="28">A</text><rect x="19.75" y="17.75" width="11" height="13.5" rx="2.5" /><text x="25.25" y="28">S</text><rect x="32.75" y="17.75" width="11" height="13.5" rx="2.5" /><text x="38.25" y="28">D</text><rect x="45.75" y="17.75" width="11" height="13.5" rx="2.5" /><text x="51.25" y="28">F</text><rect x="58.75" y="17.75" width="11" height="13.5" rx="2.5" /><text x="64.25" y="28">G</text></svg>
+              <span>QWERTY</span><small>ローマ字で入力</small>
             </label>
           </fieldset>
           <fieldset id="levels">
@@ -91,7 +92,7 @@
         <li><span><b>し</b>=shi, si</span>どの打ち方でも打てる</li>
         <li><span><b>か</b>→<i data-icon="arrows"></i></span>フリックは、打ちたい字の向きへ指をすべらせる</li>
         <li><span><b>か゛</b>→<b>が</b></span>フリックでは、「小゛゜」のキーを後に押す</li>
-        <li><span data-icon="bulb"></span>次のキーの色を、出すか消すか</li>
+        <li><span data-icon="bulb"></span>「ヒント」で、次に押すキーの色を出すか消すか選ぶ</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

@@ -64,14 +64,14 @@ test('まちがえると終わり、最高記録と直近の記録に載る', as
 
 test('見ている途中で別のタブへ移ると止まり、別の問題で続けられる', async ({ page }) => {
   await start(page, 'むずかしい')
-  await page.clock.runFor(1900)
+  await page.clock.runFor(2900)
   const first = await page.locator('#number').textContent()
   expect(first).toMatch(/^\d{3}$/)
   await hidePage(page)
   await page.clock.runFor(30_000)
   await expect(key(page, '1')).toBeDisabled()
   await page.locator('#go').click()
-  await page.clock.runFor(1900)
+  await page.clock.runFor(2900)
   expect(await page.locator('#number').textContent()).not.toBe(first)
 })
 

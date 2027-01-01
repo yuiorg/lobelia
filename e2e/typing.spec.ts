@@ -1,8 +1,14 @@
 import type { Page } from '@playwright/test'
 import { PHONE, centerOf, createFinger, expect, hidePage, openGame, readRecords, reload, spoken, test } from './support.ts'
 
+/** src/countdown.ts と同じ長さ。絵とスタイルを読むファイルなので、テストからは読み込めない。 */
+const BEAT_MS = 700
+const GO_MS = 700
+
 /** 時間が切れてから、結果の画面が出るまでの時間。 */
 const RESULT_MS = 1300
+/** 始まるまでのカウントダウン。 */
+const COUNTDOWN_MS = BEAT_MS * 3 + GO_MS
 
 const nextKey = async (page: Page) => (await page.locator('#romaji .next').textContent())!
 const restKeys = async (page: Page) => (await nextKey(page)) + (await page.locator('#romaji .rest').textContent())
@@ -11,17 +17,21 @@ const score = async (page: Page) => Number(await page.locator('#score').textCont
 const start = async (page: Page, level: string) => {
   await page.locator('#chooser label', { hasText: level }).click()
   await page.locator('#start').click()
+  await page.clock.runFor(COUNTDOWN_MS)
 }
 
 test.beforeEach(({ page }) => openGame(page, 'typing'))
 
 test('難しさを選んで始め、画面のとおりに打つと、点が入って次へ進む', async ({ page }) => {
+  // 押しても何も変わらない画面では、「ヒント」と「やり直す」を出さない
+  await expect(page.locator('#guide')).toBeHidden()
+  await expect(page.locator('#new')).toBeHidden()
   await start(page, 'ふつう')
   await expect(page.locator('#chooser')).toBeHidden()
+  await expect(page.locator('#guide')).toBeVisible()
+  await expect(page.locator('#new')).toBeVisible()
   const text = (await page.locator('#text').textContent())!
   const points = (await kanaLength(page)) * 20
-  // 打ち始めるまで、時間は減らない
-  await page.clock.runFor(5000)
   await expect(spoken(page, '#time')).toHaveText('60秒')
   await page.keyboard.type(await restKeys(page))
   expect(await score(page)).toBe(points)
@@ -29,6 +39,39 @@ test('難しさを選んで始め、画面のとおりに打つと、点が入�
   await expect(page.locator('#text')).not.toHaveText(text)
   await page.clock.runFor(5000)
   await expect(spoken(page, '#time')).toHaveText('55秒')
+})
+
+test('カウントダウンの間は、言葉が見えず、打てず、時間も減らない', async ({ page }) => {
+  await page.locator('#start').click()
+  for (const count of ['3', '2', '1']) {
+    await expect(page.locator('.countdown')).toHaveAttribute('data-count', count)
+    await expect(page.locator('#text')).toBeHidden()
+    await expect(page.locator('#keyboard .next')).toHaveCount(0)
+    await page.keyboard.press(await nextKey(page))
+    await page.clock.runFor(BEAT_MS)
+  }
+  await expect(page.locator('.countdown')).toHaveAttribute('data-count', 'go')
+  await expect(spoken(page, '#time')).toHaveText('60秒')
+  await page.clock.runFor(GO_MS)
+  await expect(page.locator('.countdown')).toHaveCount(0)
+  await expect(page.locator('#text')).toBeVisible()
+  await expect(page.locator('#romaji .done')).toHaveText('')
+  await page.clock.runFor(1000)
+  await expect(spoken(page, '#time')).toHaveText('59秒')
+})
+
+test('カウントダウンの途中で止めても、続けるを押すとはじめから数える', async ({ page }) => {
+  await page.locator('#start').click()
+  await page.clock.runFor(BEAT_MS)
+  await hidePage(page)
+  await expect(page.locator('.countdown')).toHaveCount(0)
+  await page.clock.runFor(10_000)
+  await expect(page.locator('#text')).toBeHidden()
+  await page.locator('#go').click()
+  await expect(page.locator('.countdown')).toHaveAttribute('data-count', '3')
+  await page.clock.runFor(COUNTDOWN_MS)
+  await expect(page.locator('#text')).toBeVisible()
+  await expect(spoken(page, '#time')).toHaveText('60秒')
 })
 
 test('まちがえると先へ進まず、点は2倍にならない。案内は消せる', async ({ page }) => {
@@ -39,13 +82,15 @@ test('まちがえると先へ進まず、点は2倍にならない。案内は�
   await expect(page.locator('#word')).toHaveClass(/missed/)
   expect(await restKeys(page)).toBe(rest)
   await page.locator('#guide').click()
+  await expect(page.locator('#guide')).toHaveText('ヒント オフ')
+  await expect(page.locator('#message')).toHaveText('次に押すキーの色を、消しました')
   await expect(page.locator('#keyboard .next')).toHaveCount(0)
   const points = (await kanaLength(page)) * 10
   // 大文字になっていても打てる
   await page.keyboard.type(rest.toUpperCase())
   expect(await score(page)).toBe(points)
   await reload(page)
-  await expect(page.locator('#guide')).toHaveAccessibleName('案内 オフ')
+  await expect(page.locator('#guide')).toHaveText('ヒント オフ')
 })
 
 test('60秒で終わり、結果と最高得点が出て、もう一度遊べる', async ({ page }) => {
@@ -67,6 +112,7 @@ test('60秒で終わり、結果と最高得点が出て、もう一度遊べる
   await expect(spoken(page, '#result-words')).toHaveText('1個')
   await expect(spoken(page, '#result-weak')).toHaveText(`まちがえやすかったキー: ${missed.toUpperCase()}`)
   await page.locator('#again').click()
+  await page.clock.runFor(COUNTDOWN_MS)
   await expect(page.locator('#result')).toBeHidden()
   await expect(spoken(page, '#time')).toHaveText('60秒')
   expect(await score(page)).toBe(0)
@@ -89,6 +135,9 @@ test('別のタブへ移るか、やり直す画面を出すと時間が止ま�
   await hidePage(page)
   await page.clock.runFor(30_000)
   await expect(spoken(page, '#time')).toHaveText('50秒')
+  await expect(page.locator('#text')).toBeHidden()
+  await page.keyboard.press('Enter')
+  await page.clock.runFor(COUNTDOWN_MS)
   await page.keyboard.press(await nextKey(page))
   await page.clock.runFor(5000)
   await expect(spoken(page, '#time')).toHaveText('45秒')
@@ -97,6 +146,7 @@ test('別のタブへ移るか、やり直す画面を出すと時間が止ま�
   await page.keyboard.press(rest[0])
   await page.clock.runFor(30_000)
   await page.locator('#close').click()
+  await page.clock.runFor(COUNTDOWN_MS)
   await expect(spoken(page, '#time')).toHaveText('45秒')
   expect(await restKeys(page)).toBe(rest)
 })
@@ -128,7 +178,7 @@ test.describe('スマホ', () => {
   test.use(PHONE)
 
   test('画面のキーボードで打て、キーボードまで1画面に収まる', async ({ page }) => {
-    await page.locator('#methods label', { hasText: 'ローマ字' }).click()
+    await page.locator('#methods label', { hasText: 'QWERTY' }).click()
     await start(page, 'むずかしい')
     const finger = await createFinger(page)
     const points = (await kanaLength(page)) * 20
@@ -172,10 +222,10 @@ test.describe('スマホ', () => {
     expect(await page.locator('#flick').boundingBox()).toEqual(board)
 
     await page.clock.runFor(60_000 + RESULT_MS)
-    await expect(spoken(page, '#result-title')).toHaveText('ふつう（フリック）の結果')
+    await expect(page.locator('#result-title')).toHaveText('フリック ふつう')
     await page.locator('#change').click()
     await expect(page.locator('#levels .best .spoken')).toHaveText(`最高 ${points}点`)
-    await page.locator('#methods label', { hasText: 'ローマ字' }).click()
+    await page.locator('#methods label', { hasText: 'QWERTY' }).click()
     await expect(page.locator('#levels .best').nth(1)).toHaveText('')
     await page.locator('#start').click()
     await expect(page.locator('#keyboard')).toBeVisible()
@@ -195,9 +245,8 @@ test.describe('スマホ', () => {
     await finger.move({ x: from.x - 30, y: from.y })
     await expect(page.locator('#flick .pressed')).toHaveCount(0)
     await finger.up()
-    await page.clock.runFor(3000)
-    // 何も打っていないので、まちがいにもならず、時間も動かない
+    // 何も打っていないので、まちがいにもならない
     await expect(page.locator('#word')).not.toHaveClass(/missed/)
-    await expect(spoken(page, '#time')).toHaveText('60秒')
+    await expect(page.locator('#flick button.down, #flick button.wrong')).toHaveCount(0)
   })
 })

@@ -1,4 +1,5 @@
 import { parseBest } from '../../src/best.ts'
+import { countDown } from '../../src/countdown.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
@@ -17,7 +18,7 @@ import { LEVELS, WORDS } from './words.ts'
 import type { Level } from './words.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { fillIcons, showButton, showSign, showSound } from '../../src/signs.ts'
+import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
 
@@ -35,6 +36,7 @@ const kanaText = element('kana')
 const romajiText = element('romaji')
 const gainText = element('gain')
 const messageText = element('message')
+const goButton = element<HTMLButtonElement>('go')
 const keyboard = element('keyboard')
 const flickboard = element('flick')
 const result = element('result')
@@ -63,7 +65,8 @@ let guideOn = load(GUIDE_KEY) !== 'off'
 
 function showSettings() {
   showSound(soundButton, soundOn)
-  showButton(guideButton, icon('bulb'), guideOn ? '案内 オン' : '案内 オフ')
+  guideButton.innerHTML = `${icon('bulb')}ヒント ${guideOn ? 'オン' : 'オフ'}`
+  guideButton.setAttribute('aria-label', `ヒント ${guideOn ? 'オン' : 'オフ'}`)
   guideButton.setAttribute('aria-pressed', String(guideOn))
 }
 showSettings()
@@ -78,6 +81,7 @@ guideButton.addEventListener('click', () => {
   guideOn = !guideOn
   showSettings()
   showNextKey()
+  messageText.textContent = guideOn ? '次に押すキーに、色を付けます' : '次に押すキーの色を、消しました'
   save(GUIDE_KEY, guideOn ? 'on' : 'off')
 })
 
@@ -114,6 +118,9 @@ let level: Level = LEVELS.find((level) => level === load(LEVEL_KEY)) ?? 'easy'
 /** 指で触れる画面がなければフリックはできないので、ローマ字だけにする。 */
 const canFlick = matchMedia('(any-pointer: coarse)').matches
 element('methods').hidden = !canFlick
+const METHOD_NAMES: Record<Method, string> = { flick: 'フリック', romaji: 'QWERTY' }
+/** 打ち方を選べる端末では、どちらの打ち方かも添える。 */
+const nameOf = (level: Level, method: Method) => `${canFlick ? `${METHOD_NAMES[method]} ` : ''}${LEVEL_NAMES[level]}`
 /** スマホやタブレットでは、選ぶまでフリックにしておく。 */
 const firstMethod = (): Method => {
   if (!canFlick) return 'romaji'
@@ -128,6 +135,7 @@ let playing = false
 let countedAt: number | null = null
 let ticker = 0
 let resultTimer = 0
+let cancelCountdown = () => {}
 
 const covered = () => !chooser.hidden || !result.hidden
 
@@ -140,30 +148,48 @@ function count() {
   if (isOver(game)) finish()
 }
 
+/** カウントダウンのあとに、時間を動かす。それまでは言葉を見せず、打てないようにする。 */
 function run() {
-  countedAt = performance.now()
-  ticker = window.setInterval(count, TICK_MS)
-  showSign(messageText, '', '')
+  stop()
+  goButton.hidden = true
+  messageText.textContent = ''
+  cancelCountdown = countDown(wordBox, {
+    sound: () => soundOn,
+    onDone() {
+      countedAt = performance.now()
+      ticker = window.setInterval(count, TICK_MS)
+      showHold()
+    },
+  })
+  showHold()
 }
 
 function stop() {
+  cancelCountdown()
   clearInterval(ticker)
   countedAt = null
 }
 
-/** 時間を止める。次に打ったときに、また動き出す。 */
+/** 始まる前と止めている間は、言葉と次のキーを隠す。 */
+function showHold() {
+  play.classList.toggle('hold', playing && countedAt === null)
+  showNextKey()
+}
+
+/** 時間を止める。「続ける」を押すと、カウントダウンからまた動き出す。 */
 function pause() {
   releaseFlick()
   count()
-  if (countedAt === null) return
+  if (!playing) return
   stop()
-  showSign(messageText, `${icon('pause')}→${icon('keyboard')}${icon('play')}`, '止めています。続きを打つと動き出します')
+  showHold()
+  goButton.hidden = false
+  messageText.textContent = '止めています'
 }
 
-/** 最初の1打で時間が動き出すので、落ち着いて始められる。 */
 function type(key: string) {
-  if (!playing || covered()) return
-  if (countedAt === null) run()
+  if (countedAt === null || covered()) return
+  messageText.textContent = ''
   // 前に数えてから今までの間に時間が切れていたら、この1打は入れない
   count()
   if (!playing) return
@@ -201,19 +227,14 @@ function finish() {
     bests.set(key, game.score)
     save(key, String(game.score))
   }
-  showSign(messageText, icon('flag'), 'そこまで！')
+  messageText.textContent = 'そこまで！'
   sound('finish')
   resultTimer = window.setTimeout(() => showResult(best, isBest), RESULT_MS)
 }
 
 function showResult(best: number, isBest: boolean) {
   const { perSecond, accuracy, weak } = summarize(game)
-  const flicking = game.method === 'flick'
-  showSign(
-    element('result-title'),
-    `${icon(flicking ? 'flick' : 'keyboard')}${LEVEL_NAMES[level]}`,
-    `${LEVEL_NAMES[level]}${flicking ? '（フリック）' : ''}の結果`,
-  )
+  element('result-title').textContent = nameOf(level, game.method)
   showSign(element('result-score'), `${icon('star')}${game.score}`, `${game.score}点`)
   const bestText = element('result-best')
   showSign(bestText, `${icon('crown')}${isBest ? '' : best}`, isBest ? '最高得点です！' : `最高得点 ${best}点`)
@@ -228,6 +249,7 @@ function showResult(best: number, isBest: boolean) {
     missed.length > 0 ? `まちがえやすかったキー: ${missed.join('、')}` : '',
   )
   result.hidden = false
+  showControls()
   play.inert = true
   if (isBest) sound('best')
   if (chooser.hidden) element('again').focus({ preventScroll: true })
@@ -243,15 +265,22 @@ function begin(next: Level, method: Method) {
   game = createGame(WORDS[level], Math.random, method)
   playing = true
   chooser.hidden = result.hidden = true
+  showControls()
   play.inert = result.inert = false
   gainText.textContent = ''
   wordBox.classList.remove('missed')
-  showSign(messageText, `${icon('keyboard')}→${icon('clock')}`, '打ち始めると、60秒を数えます')
   render()
   showTime()
+  run()
 }
 
 // ---- 画面 ----
+
+/** 「やり直す」と「ヒント」は、遊んでいる間だけ出す。ほかの画面では、押しても何も変わらない。 */
+function showControls() {
+  // 場所は空けておき、画面の高さが変わらないようにする
+  newButton.style.visibility = guideButton.style.visibility = covered() ? 'hidden' : ''
+}
 
 function showTime() {
   bar.style.transform = `scaleX(${game.remaining / LIMIT_MS})`
@@ -347,7 +376,7 @@ for (const letters of FLICK_ROWS) {
       event.preventDefault()
       // 速く打つと、前の指を離す前に次のキーに触れる。前の字は、そのときに決める
       commitFlick()
-      if (!playing || covered()) return
+      if (countedAt === null || covered()) return
       button.setPointerCapture(event.pointerId)
       flick = { id: event.pointerId, key, button, x: event.clientX, y: event.clientY, letter: key[0] }
       showFlick()
@@ -391,7 +420,7 @@ function commitFlick() {
 }
 
 function showNextKey() {
-  const next = guideOn && playing ? nextKey(game) : null
+  const next = guideOn && countedAt !== null ? nextKey(game) : null
   const button = next === null ? undefined : keys.get(next)
   for (const other of keys.values()) other.classList.toggle('next', other === button)
   for (const [letter, petal] of petals) petal.classList.toggle('aim', letter === next)
@@ -428,6 +457,7 @@ function showChooser() {
   // 途中のゲームがあるときだけ、戻れるようにする
   closeButton.hidden = !playing
   chooser.hidden = false
+  showControls()
   play.inert = result.inert = true
   option(level).focus({ preventScroll: true })
 }
@@ -435,8 +465,11 @@ function showChooser() {
 function closeChooser() {
   if (chooser.hidden || closeButton.hidden) return
   chooser.hidden = true
+  showControls()
   play.inert = false
-  newButton.focus({ preventScroll: true })
+  // 隠れる前に選んでいたボタンに焦点が残ると、打つつもりのキーで動いてしまう
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  run()
 }
 
 function start() {
@@ -449,6 +482,7 @@ newButton.addEventListener('click', showChooser)
 element('change').addEventListener('click', showChooser)
 element('start').addEventListener('click', start)
 closeButton.addEventListener('click', closeChooser)
+goButton.addEventListener('click', run)
 element('again').addEventListener('click', () => begin(level, game.method))
 chooser.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
@@ -472,8 +506,15 @@ window.addEventListener('keydown', (event) => {
     else closeChooser()
     return
   }
+  // 止めているときは、Enterキーかスペースキーでも続けられる。ボタンを選んでいるときは、そのボタンを押す操作にする
+  const onButton = event.target instanceof HTMLElement && event.target.closest('button, a')
+  if ((event.key === 'Enter' || event.key === ' ') && !goButton.hidden && !covered() && !onButton) {
+    event.preventDefault()
+    run()
+    return
+  }
   const letter = letterOf(event)
-  if (!letter || game.method !== 'romaji' || !playing || covered()) return
+  if (!letter || game.method !== 'romaji' || countedAt === null || covered()) return
   event.preventDefault()
   type(letter)
 })
@@ -486,8 +527,8 @@ setUpRecords(
     const method = chooser.hidden ? game.method : chosenMethod()
     return LEVELS.map((level) => ({
       book: recordBook(level, method),
-      picture: `${canFlick ? icon(method === 'flick' ? 'flick' : 'keyboard') : ''}${LEVEL_NAMES[level]}`,
-      name: `${LEVEL_NAMES[level]}${method === 'flick' ? '（フリック）' : ''}`,
+      picture: nameOf(level, method),
+      name: nameOf(level, method),
     }))
   },
   { speak: (score) => `${score}点` },

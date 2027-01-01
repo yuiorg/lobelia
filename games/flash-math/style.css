@@ -123,15 +123,6 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-/* 始まる前の合図 */
-#number i {
-  width: 20px;
-  height: 20px;
-  margin: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
 /* 答えは5桁まで入るようにする */
 :is([data-phase='answering'], [data-phase='right'], [data-phase='missed']) #number {
   color: var(--accent);
