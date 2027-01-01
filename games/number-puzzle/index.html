@@ -20,6 +20,7 @@
       </header>
       <div class="scores">
         <p id="score"></p>
+        <p id="undos"></p>
         <p id="best"></p>
       </div>
       <div class="controls">
@@ -29,6 +30,7 @@
           <label><input type="radio" name="size" value="4" autocomplete="off" checked />4×4</label>
           <label><input type="radio" name="size" value="5" autocomplete="off" />5×5</label>
         </fieldset>
+        <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
         <button id="restart" type="button" aria-label="はじめから" data-icon="retry"></button>
       </div>
       <div class="stage">
@@ -39,6 +41,7 @@
           <p id="panel-best"><span class="spoken">最高得点！</span><span data-icon="crown"></span></p>
           <div class="actions">
             <button id="continue" type="button" aria-label="続ける" data-icon="play"></button>
+            <button id="panel-undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
             <button id="again" type="button" aria-label="はじめから" data-icon="retry"></button>
           </div>
         </div>
@@ -52,6 +55,7 @@
         <li><span><b class="mini" data-value="2">2</b><b class="mini" data-value="2">2</b>→<b class="mini" data-value="4">4</b></span>同じ数字がぶつかると、合わさる</li>
         <li><span><i data-icon="trophy"></i><b id="goal"></b></span>この数字を作ると、達成</li>
         <li><span data-icon="dizzy"></span>動かせなくなったら、終わり</li>
+        <li><span data-icon="undo"></span>何手でも戻せる。同じ得点なら、戻した回数が少ないほうが上</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

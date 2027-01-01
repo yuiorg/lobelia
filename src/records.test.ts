@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { addPlay, loadRecords, parseRecords, recordPlay } from './records.ts'
+import { addPlay, loadRecords, parseRecords, recordPlay, toEntry } from './records.ts'
 import type { Records } from './records.ts'
 
 const EMPTY: Records = { best: [], recent: [] }
@@ -59,4 +59,39 @@ it('最高記録に載せない回は、どれだけよくても、直近の記�
 it('はじめのころの形で残した直近の記録も読む', () => {
   const saved = { best: [9], recent: [{ score: 12, joker: true }, { score: 9, joker: false }] }
   expect(parseRecords(JSON.stringify(saved))).toEqual({ best: [9], recent: [12, 9] })
+})
+
+it('戻した回数を残し、同じ得点の最高記録は、戻した回数が少ないほうだけになる', () => {
+  const book = { key: 'test-records-undo' }
+  recordPlay(book, 500, { undos: 1 })
+  expect(recordPlay(book, 900, { undos: 4 }).rank).toBe(0)
+  expect(recordPlay(book, 900, { undos: 5 })).toMatchObject({ rank: -1, records: { best: [toEntry(900, 4), toEntry(500, 1)] } })
+  expect(recordPlay(book, 900, { undos: 2 })).toMatchObject({ rank: 0, records: { best: [toEntry(900, 2), toEntry(500, 1)] } })
+  // 戻していない回は、これまでと同じ、数だけの形で残る
+  expect(recordPlay(book, 500, { undos: 0 })).toEqual({
+    rank: 1,
+    records: { best: [toEntry(900, 2), 500], recent: [500, toEntry(900, 2), toEntry(900, 5)] },
+  })
+  expect(loadRecords(book).best).toEqual([toEntry(900, 2), 500])
+  // 0以下は、戻した回数と一緒に、直近の記録にだけ載る
+  expect(recordPlay(book, -4, { undos: 3 }).records).toMatchObject({ best: [{}, 500], recent: [toEntry(-4, 3), 500, {}] })
+})
+
+it('前から残してある最高記録は、戻していない回として比べる', () => {
+  const book = { key: 'test-records-undo-old', oldBest: 900 }
+  expect(recordPlay(book, 900, { undos: 2 })).toMatchObject({ rank: -1, records: { best: [900], recent: [toEntry(900, 2)] } })
+})
+
+it('終わったまま確定していない回は、見せるときだけ加わる', () => {
+  const book = { key: 'test-records-pending' }
+  recordPlay(book, 500, { undos: 0 })
+  expect(loadRecords({ ...book, pending: toEntry(700, 2) })).toEqual({ best: [toEntry(700, 2), 500], recent: [toEntry(700, 2), 500] })
+  expect(loadRecords(book)).toEqual({ best: [500], recent: [500] })
+  recordPlay({ ...book, pending: toEntry(700, 2) }, 700, { undos: 2 })
+  expect(loadRecords(book)).toEqual({ best: [toEntry(700, 2), 500], recent: [toEntry(700, 2), 500] })
+})
+
+it('保存した戻した回数を読み、壊れていたら0回として読む', () => {
+  const saved = { best: [800, { score: 900, undos: 2 }, { score: 900, undos: 1 }], recent: [{ score: 7, undos: 'a' }, { undos: 1 }] }
+  expect(parseRecords(JSON.stringify(saved))).toEqual({ best: [toEntry(900, 1), toEntry(900, 2), 800], recent: [7] })
 })

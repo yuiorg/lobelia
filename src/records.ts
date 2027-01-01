@@ -1,7 +1,10 @@
 import { load, save } from './storage.ts'
 
+/** 1回ぶんの記録。「1手戻す」を使った回は、戻した回数も残す。数だけなら、戻していない。 */
+export type Entry = number | { score: number; undos: number }
+
 /** best はよい順、recent は新しい順。どちらも RECORD_COUNT 個まで。 */
-export type Records = { best: readonly number[]; recent: readonly number[] }
+export type Records = { best: readonly Entry[]; recent: readonly Entry[] }
 
 /** 記録の置き場所。難しさなどで分ける記録は、それぞれ別の key にする。 */
 export type RecordBook = {
@@ -14,28 +17,42 @@ export type RecordBook = {
    * 遊んでいる途中で閉じて、recordPlay を呼べなかった回の分も、これで残る。
    */
   oldBest?: number | null
+  /** 終わったあとも戻して続けられるゲームで、終わったまま、まだ recordPlay を呼んでいない回。見せるときだけ加える。 */
+  pending?: Entry | null
 }
 
 export const RECORD_COUNT = 3
 
 const isScore = (value: unknown): value is number => Number.isSafeInteger(value)
+export const scoreOf = (entry: Entry) => (typeof entry === 'number' ? entry : entry.score)
+export const undosOf = (entry: Entry) => (typeof entry === 'number' ? 0 : entry.undos)
+export const toEntry = (score: number, undos: number): Entry => (undos > 0 ? { score, undos } : score)
+
+/** 保存した1回ぶんを読む。はじめのころは、戻した回数のない { score: 12 } の形でも残していた。 */
+function parseEntry(saved: unknown): Entry | null {
+  if (isScore(saved)) return saved
+  const { score, undos } = (saved ?? {}) as { score?: unknown; undos?: unknown }
+  return isScore(score) ? toEntry(score, isScore(undos) ? undos : 0) : null
+}
+const parseEntries = (saved: unknown[]) => saved.map(parseEntry).filter((entry) => entry !== null)
+
 /** 大きいほどよい記録では、0以下は最高記録に載せない。 */
-const isBest = (score: number, lowerIsBetter: boolean) => lowerIsBetter || score > 0
+const isBest = (entry: Entry, lowerIsBetter: boolean) => lowerIsBetter || scoreOf(entry) > 0
+
+/** よい順に並べる。同じ記録なら、戻した回数が少ないほうを上にする。 */
+const compare = (a: Entry, b: Entry, lowerIsBetter: boolean) =>
+  (lowerIsBetter ? scoreOf(a) - scoreOf(b) : scoreOf(b) - scoreOf(a)) || undosOf(a) - undosOf(b)
 
 /** 保存した文字列を記録に戻す。なかったら null。壊れていたら、読めるところだけにする。 */
 export function parseRecords(saved: string | null, lowerIsBetter = false): Records | null {
   try {
     const { best, recent } = JSON.parse(saved ?? '')
     return {
-      best: best
-        .filter((score: unknown) => isScore(score) && isBest(score, lowerIsBetter))
-        .sort((a: number, b: number) => (lowerIsBetter ? a - b : b - a))
+      best: parseEntries(best)
+        .filter((entry) => isBest(entry, lowerIsBetter))
+        .sort((a, b) => compare(a, b, lowerIsBetter))
         .slice(0, RECORD_COUNT),
-      recent: recent
-        // はじめのころは { score: 12 } の形で残していた
-        .map((score: unknown) => (typeof score === 'object' ? (score as { score?: unknown } | null)?.score : score))
-        .filter(isScore)
-        .slice(0, RECORD_COUNT),
+      recent: parseEntries(recent).slice(0, RECORD_COUNT),
     }
   } catch {
     return null
@@ -45,14 +62,23 @@ export function parseRecords(saved: string | null, lowerIsBetter = false): Recor
 /**
  * 1回ぶんの記録を足す。
  * rank は最高記録の何番目に入ったか（0 が1位）。入らなければ -1。同じ記録なら、前からあるほうを上にする。
+ * onePerScore は、最高記録に同じ得点を並べず、戻した回数が少ないほうだけを残すとき。
  */
-export function addPlay({ best, recent }: Records, score: number, lowerIsBetter = false): { records: Records; rank: number } {
-  const place = best.filter((other) => (lowerIsBetter ? other <= score : other >= score)).length
-  const rank = !isBest(score, lowerIsBetter) || place >= RECORD_COUNT ? -1 : place
+export function addPlay(
+  { best, recent }: Records,
+  entry: Entry,
+  lowerIsBetter = false,
+  onePerScore = false,
+): { records: Records; rank: number } {
+  const same = onePerScore ? best.find((other) => scoreOf(other) === scoreOf(entry)) : undefined
+  const beaten = same !== undefined && undosOf(same) <= undosOf(entry)
+  const others = beaten ? best : best.filter((other) => !onePerScore || scoreOf(other) !== scoreOf(entry))
+  const place = others.filter((other) => compare(other, entry, lowerIsBetter) <= 0).length
+  const rank = beaten || !isBest(entry, lowerIsBetter) || place >= RECORD_COUNT ? -1 : place
   return {
     records: {
-      best: rank < 0 ? best : [...best.slice(0, rank), score, ...best.slice(rank)].slice(0, RECORD_COUNT),
-      recent: [score, ...recent].slice(0, RECORD_COUNT),
+      best: rank < 0 ? best : [...others.slice(0, rank), entry, ...others.slice(rank)].slice(0, RECORD_COUNT),
+      recent: [entry, ...recent].slice(0, RECORD_COUNT),
     },
     rank,
   }
@@ -67,20 +93,35 @@ const read = ({ key, lowerIsBetter }: RecordBook): Records =>
 /** 別に残してある最高記録が、どれよりもよければ加える。 */
 function withOldBest({ best, recent }: Records, { lowerIsBetter = false, oldBest }: RecordBook): Records {
   if (!isScore(oldBest) || !isBest(oldBest, lowerIsBetter)) return { best, recent }
-  const better = best.length === 0 || (lowerIsBetter ? oldBest < best[0] : oldBest > best[0])
+  const better = best.length === 0 || (lowerIsBetter ? oldBest < scoreOf(best[0]) : oldBest > scoreOf(best[0]))
   return { best: better ? [oldBest, ...best].slice(0, RECORD_COUNT) : best, recent }
 }
 
-export const loadRecords = (book: RecordBook): Records => withOldBest(read(book), book)
+const readWithOldBest = (book: RecordBook) => withOldBest(read(book), book)
 
-/**
- * 終わったときに1回だけ呼ぶ。別のタブで増えた記録を消さないように、読み直してから足す。
- * onlyRecent は、ジョーカーを使った回のように、最高記録に載せないとき。
- */
-export function recordPlay(book: RecordBook, score: number, { onlyRecent = false } = {}): { records: Records; rank: number } {
+/** 見せるための記録。 */
+export function loadRecords(book: RecordBook): Records {
+  const records = readWithOldBest(book)
+  // pending を使うのは、戻せるゲームだけ
+  return book.pending == null ? records : addPlay(records, book.pending, book.lowerIsBetter, true).records
+}
+
+type PlayOptions = {
+  /** ジョーカーを使った回のように、最高記録に載せないとき。 */
+  onlyRecent?: boolean
+  /** 「1手戻す」があるゲームで、戻した回数。渡すと、同じ得点の最高記録は、戻した回数が少ないほうだけを残す。 */
+  undos?: number
+}
+
+/** 終わったときに1回だけ呼ぶ。別のタブで増えた記録を消さないように、読み直してから足す。 */
+export function recordPlay(
+  book: RecordBook,
+  score: number,
+  { onlyRecent = false, undos }: PlayOptions = {},
+): { records: Records; rank: number } {
   // oldBest が今回の記録そのものなら、二重に並べない
-  const before = book.oldBest === score && !onlyRecent ? read(book) : loadRecords(book)
-  const played = addPlay(before, score, book.lowerIsBetter)
+  const before = book.oldBest === score && undos === undefined && !onlyRecent ? read(book) : readWithOldBest(book)
+  const played = addPlay(before, toEntry(score, undos ?? 0), book.lowerIsBetter, undos !== undefined)
   const added = onlyRecent ? { records: { ...played.records, best: before.best }, rank: -1 } : played
   const text = JSON.stringify(added.records)
   unsaved.set(book.key, text)

@@ -1,8 +1,8 @@
 import { setUpDialog } from './dialog.ts'
 import type { DialogEvents } from './dialog.ts'
 import { icon } from './icons.ts'
-import { RECORD_COUNT, loadRecords } from './records.ts'
-import type { RecordBook, Records } from './records.ts'
+import { RECORD_COUNT, loadRecords, scoreOf, undosOf } from './records.ts'
+import type { Entry, RecordBook, Records } from './records.ts'
 import { sign } from './signs.ts'
 
 /** 難しさなどで分けた記録の1つ。分けないゲームでは、name を省く。 */
@@ -19,23 +19,31 @@ type View = {
   speak: (score: number) => string
   /** 画面での見せ方。時間なら clockTime を使う。icon() の絵も混ぜられる。なければ、数をそのまま出す。 */
   format?: (score: number) => string
+  /** 「1手戻す」があるゲームで、戻した回数も見せるか。 */
+  undos?: boolean
 }
+
+/** 戻した回数の見せ方。遊んでいる画面でも、記録でも、同じにする。 */
+export const undosPicture = (undos: number) => `<span class="undos">${icon('undo')}${undos}</span>`
 
 const BEST_LABELS = ['1位', '2位', '3位']
 /** 新しい順。どれがいちばん新しいかがわかるように、何回前かを付ける。 */
 const RECENT_LABELS = ['前回', '2回前', '3回前']
 
 /** 最高記録と直近の記録を、左右に並べる。記録がない所は「-」にする。 */
-function describeRecords({ best, recent }: Records, { speak, format = String }: View): string {
-  const list = (picture: string, heading: string, labels: readonly string[], scores: readonly number[]) => {
+function describeRecords({ best, recent }: Records, { speak, format = String, undos = false }: View): string {
+  const list = (picture: string, heading: string, labels: readonly string[], entries: readonly Entry[]) => {
     const rows = labels.map((label, i) => {
-      const score = scores[i]
-      return `<span class="record"><small>${label}</small><span>${score === undefined ? '-' : format(score)}</span></span>`
+      const entry = entries[i]
+      const score = entry === undefined ? '-' : format(scoreOf(entry)) + (undos ? undosPicture(undosOf(entry)) : '')
+      return `<span class="record"><small>${label}</small><span>${score}</span></span>`
     })
     return `<span class="record-list"><span class="record-heading">${picture}${heading}</span>${rows.join('')}</span>`
   }
-  const read = (labels: readonly string[], scores: readonly number[]) =>
-    scores.map((score, i) => `${labels[i]} ${speak(score)}`).join('、') || 'なし'
+  const read = (labels: readonly string[], entries: readonly Entry[]) =>
+    entries
+      .map((entry, i) => `${labels[i]} ${speak(scoreOf(entry))}${undos ? ` 戻した回数${undosOf(entry)}` : ''}`)
+      .join('、') || 'なし'
   return sign(
     list(icon('crown'), '最高', BEST_LABELS, best) + list(icon('history'), `直近${RECORD_COUNT}回`, RECENT_LABELS, recent),
     `最高記録: ${read(BEST_LABELS, best)}。直近${RECORD_COUNT}回: ${read(RECENT_LABELS, recent)}`,

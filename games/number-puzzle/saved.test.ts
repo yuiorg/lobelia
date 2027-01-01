@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { seededRandom } from '../../src/random.ts'
+import { createGame, play, undo } from './game.ts'
+import type { Game } from './game.ts'
 import { formatGame, parseGame } from './saved.ts'
 
 const VALUES = [2, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 131072]
@@ -15,9 +18,43 @@ it('保存した盤面と得点が、そのまま戻る', () => {
     },
     score: 21024,
     continued: true,
+    seed: 12345,
+    history: [],
+    undos: 3,
   }
   expect(parseGame(formatGame(game), 4)).toEqual(game)
   expect(parseGame(formatGame({ ...game, before: 500 }), 4)).toEqual({ ...game, before: 500 })
+})
+
+describe('戻すための手順', () => {
+  let game: Game = createGame(4, seededRandom())
+  for (let i = 0; i < 80; i++) game = play(game, (['left', 'down', 'right', 'up'] as const)[i % 4])?.game ?? game
+  game = undo(game)!
+
+  it('開き直しても、最初まで同じ盤面と得点に戻せる', () => {
+    let restored: Game | null = parseGame(formatGame(game), 4)
+    let expected: Game | null = game
+    while (expected) {
+      expect(JSON.parse(formatGame(restored!))).toEqual(JSON.parse(formatGame(expected)))
+      expected = undo(expected)
+      restored = undo(restored!)
+    }
+    expect(restored).toBeNull()
+  })
+
+  it.each([
+    ['動かし方が今の盤面と合わない', { moves: 'l' }],
+    ['知らない向き', { moves: 'x' }],
+    ['最初の盤面がない', { start: undefined }],
+  ])('%sときは、戻せないだけで続きは遊べる', (_, changes) => {
+    const broken = parseGame(JSON.stringify({ ...JSON.parse(formatGame(game)), ...changes }), 4)!
+    expect(broken).toMatchObject({ score: game.score, undos: 1, history: [] })
+  })
+
+  it('戻せるようになる前に残したゲームも、続きから遊べる', () => {
+    const old = { values: VALUES, score: 400, continued: false }
+    expect(parseGame(JSON.stringify(old), 4)).toMatchObject({ score: 400, seed: 400, undos: 0, history: [] })
+  })
 })
 
 describe('使えない値は、保存がないのと同じに扱う', () => {

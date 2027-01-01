@@ -122,6 +122,24 @@ button {
   cursor: pointer;
 }
 
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 大きさの選択は左、ボタンは右に寄せる */
+#undo {
+  margin-left: auto;
+}
+
+#undos {
+  margin: 0;
+}
+
+.scores .undos {
+  margin-left: 0;
+}
+
 .stage {
   position: relative;
   /* 画面の高さに収まる幅にする。盤面は正方形 */
@@ -309,7 +327,8 @@ button {
 
 #panel h2[data-state='reached'] .icon,
 #panel-best,
-.scores .icon {
+#score .icon,
+#best .icon {
   color: #c98a06;
 }
 
@@ -335,7 +354,8 @@ button {
 }
 
 /* 並んだときは、続けるほうを目立たせる */
-#continue:not([hidden]) + #again {
+#continue:not([hidden]) ~ #again,
+#panel-undo:not([hidden]) {
   color: var(--accent);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -362,12 +382,30 @@ p {
     width: 100%;
     align-self: start;
   }
+
+  /* 盤面の横の狭い幅に、見出しとボタンを収める */
+  h1 {
+    font-size: 1rem;
+  }
+
+  header nav {
+    gap: 4px;
+  }
+
+  header nav #sound,
+  header nav [data-icon] {
+    width: 34px;
+  }
 }
 
 /* 幅の狭いスマホや、横向きのスマホでも、得点の行と、大きさの選択の行を、それぞれ1行に収める */
 @media (max-width: 380px), (orientation: landscape) and (max-height: 500px) {
   fieldset label {
     padding-inline: 8px;
+  }
+
+  .controls button {
+    padding-inline: 12px;
   }
 
   .scores {

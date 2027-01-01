@@ -1,15 +1,16 @@
 import { parseBest } from '../../src/best.ts'
-import { recordPlay } from '../../src/records.ts'
+import { recordPlay, toEntry } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
-import { setUpRecords } from '../../src/recordsView.ts'
+import { setUpRecords, undosPicture } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
-import { GOALS, addTile, createBoard, hasReachedGoal, isStuck, slide } from './board.ts'
-import type { Board, Size, Tile } from './board.ts'
+import { GOALS, hasReachedGoal, isStuck, slide } from './board.ts'
+import type { Size, Tile } from './board.ts'
+import { createGame, play, undo } from './game.ts'
+import type { Game } from './game.ts'
 import { formatGame, parseGame } from './saved.ts'
-import type { Game } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
@@ -27,9 +28,11 @@ const KEYS: Partial<Record<string, Direction>> = {
 
 const boardElement = document.querySelector<HTMLElement>('#board')!
 const restartButton = document.querySelector<HTMLButtonElement>('#restart')!
+const undoButton = document.querySelector<HTMLButtonElement>('#undo')!
 const sizeChoice = document.querySelector<HTMLElement>('#size')!
 const goalText = document.querySelector<HTMLElement>('#goal')!
 const scoreText = document.querySelector<HTMLElement>('#score')!
+const undosText = document.querySelector<HTMLElement>('#undos')!
 const bestText = document.querySelector<HTMLElement>('#best')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const panel = document.querySelector<HTMLElement>('#panel')!
@@ -37,6 +40,7 @@ const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
 const panelScore = document.querySelector<HTMLElement>('#panel-score')!
 const panelBest = document.querySelector<HTMLElement>('#panel-best')!
 const continueButton = document.querySelector<HTMLButtonElement>('#continue')!
+const panelUndoButton = document.querySelector<HTMLButtonElement>('#panel-undo')!
 const againButton = document.querySelector<HTMLButtonElement>('#again')!
 
 /** 動きがすべて終わるまでの時間（ミリ秒）。style.css の --slide と --pop の合計より長くする。 */
@@ -72,12 +76,9 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
   window.addEventListener(type, () => soundOn && unlockSound(), true)
 }
 
-let board: Board
-let score = 0
+let game: Game
 /** reached: 目指す数字を作って、続けるかを選んでいる、over: 動かせなくなって終わった、asking: やり直してよいか聞いている */
 let state: 'playing' | 'reached' | 'over' | 'asking' = 'playing'
-/** 目指す数字を作ったあとも続けているか。達成の知らせは1回だけ出す。 */
-let continued = false
 /** 今のゲームを始めたときの最高得点。 */
 let before = 0
 /** 数字の番号ごとの、画面の部品。同じ部品を動かし続けると、場所の変化が滑る動きになる。 */
@@ -86,8 +87,8 @@ const elements = new Map<number, HTMLElement>()
 let leaving: HTMLElement[] = []
 let motionTimer = 0
 
-/** まだ画面にない数字を出す。merged は合わさってできた数字、added は新しく出た数字。 */
-function show({ id, value, x, y }: Tile, motion: 'merged' | 'added') {
+/** まだ画面にない数字を出す。merged は合わさってできた数字、added は新しく出た数字、still は戻ってきた数字。 */
+function show({ id, value, x, y }: Tile, motion: 'merged' | 'added' | 'still') {
   const element = createSquare(`tile ${motion}`, x, y)
   element.textContent = String(value)
   element.dataset.value = String(value)
@@ -110,7 +111,7 @@ function settle() {
 
 /** 読み上げでは、盤面を1つの図として、上の行から順に数字を伝える。 */
 function describeBoard() {
-  const { size, tiles } = board
+  const { size, tiles } = game.board
   const rows = Array.from({ length: size }, (_, y) => {
     const values = Array.from({ length: size }, (_, x) => tiles.find((tile) => tile.x === x && tile.y === y)?.value)
     return `${y + 1}行目 ${values.map((value) => value ?? '空き').join(' ')}`
@@ -120,8 +121,9 @@ function describeBoard() {
 
 /** 盤面に合わせて、遊べるか、達成したか、終わったかを決める。 */
 function updateState() {
-  if (!continued && hasReachedGoal(board)) state = 'reached'
-  else state = isStuck(board) ? 'over' : 'playing'
+  // 達成の知らせは1回だけ出す
+  if (!game.continued && hasReachedGoal(game.board)) state = 'reached'
+  else state = isStuck(game.board) ? 'over' : 'playing'
   return state
 }
 
@@ -131,7 +133,8 @@ const bests: Record<Size, number> = { 3: 0, 4: 0, 5: 0 }
 
 /** 得点を画面に出し、最高得点を超えていたら更新する。 */
 function showScore() {
-  const { size } = board
+  const { score, undos } = game
+  const { size } = game.board
   // 別のタブで出した、より高い得点は消さない
   bests[size] = Math.max(bests[size], parseBest(load(bestKey(size))))
   if (score > bests[size]) {
@@ -140,20 +143,35 @@ function showScore() {
     save(bestKey(size), String(score))
   }
   showSign(scoreText, `${icon('star')}${score}`, `得点 ${score}`)
+  showSign(undosText, undosPicture(undos), `戻した回数 ${undos}`)
   showSign(bestText, `${icon('crown')}${bests[size]}`, `最高 ${bests[size]}`)
 }
 
 const SIZES: readonly Size[] = [3, 4, 5]
 
-/** 今の最高得点がこのゲームで出したものなら、始めたときの最高得点を渡す。 */
+/** 戻せるようになる前に終わったゲームは、終わったときに記録してある。 */
+const isRecorded = ({ board, history }: Game) => history.length === 0 && isStuck(board)
+
+/**
+ * 今の最高得点が、その大きさで続いているゲームで出したものなら、始めたときの最高得点を渡す。
+ * 動かせなくなっても、戻して続けられるので、やり直すまでは pending にする。
+ */
 function recordBook(size: Size): RecordBook {
   const best = Math.max(bests[size], parseBest(load(bestKey(size))))
-  return { key: `number-puzzle-records-${size}`, oldBest: size === board.size && best <= score ? before : best }
+  const current = size === game.board.size ? game : parseGame(load(gameKey(size)), size)
+  const start = current === game ? before : current?.before
+  const isOwn = current !== null && start !== undefined && best <= current.score
+  const isPending = current !== null && isStuck(current.board) && !isRecorded(current)
+  return {
+    key: `number-puzzle-records-${size}`,
+    oldBest: isOwn ? start : best,
+    pending: isPending ? toEntry(current.score, current.undos) : null,
+  }
 }
 
-/** 1回のゲームの終わりに記録する。動かせなくなったときと、途中でやり直したとき。 */
+/** 1回のゲームの終わりに記録する。終わったあとか途中で、やり直したとき。 */
 function recordGame() {
-  recordPlay(recordBook(board.size), score)
+  recordPlay(recordBook(game.board.size), game.score, { undos: game.undos })
 }
 
 /** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */
@@ -166,12 +184,13 @@ function showGain(gained: number) {
   // 得点は隣に出ているので、読み上げでは省く
   element.setAttribute('aria-hidden', 'true')
   element.addEventListener('animationend', () => element.remove())
-  scoreText.after(element)
+  undosText.after(element)
 }
 
 function updatePanel() {
   panel.hidden = state === 'playing'
   if (state === 'playing') return
+  const { score, undos, board } = game
   const goal = GOALS[board.size]
   const [picture, text] = {
     reached: [`${icon('trophy')}${goal}`, `${goal}を達成！`],
@@ -182,9 +201,10 @@ function updatePanel() {
   showSign(panelTitle, picture, text)
   // 聞いているときは、文のすぐ下にボタンを置く。今の得点は、盤面の上にも出ている
   panelScore.hidden = state === 'asking'
-  showSign(panelScore, `${icon('star')}${score}`, `得点 ${score}`)
+  showSign(panelScore, `${icon('star')}${score}${undosPicture(undos)}`, `得点 ${score}、戻した回数 ${undos}`)
   panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
   continueButton.hidden = state === 'over'
+  panelUndoButton.hidden = state !== 'over' || game.history.length === 0
   // キーボードだけでも、すぐ選べるようにする
   // 矢印キーで大きさを選んでいる途中なら、続けて選べるように焦点を動かさない
   if (document.activeElement instanceof HTMLInputElement) return
@@ -199,14 +219,15 @@ const gameKey = (size: Size) => (size === 4 ? 'number-puzzle-game' : `number-puz
 
 /** いつ閉じても続きから遊べるように、盤面が変わるたびに保存する。 */
 function saveGame() {
-  save(gameKey(board.size), formatGame({ board, score, continued, before }))
+  save(gameKey(game.board.size), formatGame({ ...game, before }))
 }
 
 /** 新しいゲームか、保存してあったゲームを始める。 */
-function start(game: Game) {
+function start(next: Game) {
   settle()
   elements.clear()
-  ;({ board, score, continued } = game)
+  game = next
+  const { board, score } = game
   const best = Math.max(bests[board.size], parseBest(load(bestKey(board.size))))
   // 始めたときの値がなければ、今の最高得点が、このゲームで出したものでないときだけ使う
   before = game.before ?? (best > score || isStuck(board) ? best : 0)
@@ -214,6 +235,7 @@ function start(game: Game) {
   showScore()
   showGain(0)
   updatePanel()
+  updateUndo()
   const { size, tiles } = board
   goalText.textContent = String(GOALS[size])
   boardElement.style.setProperty('--size', String(size))
@@ -226,18 +248,18 @@ function start(game: Game) {
 
 function startNew(size: Size) {
   const before = Math.max(bests[size], parseBest(load(bestKey(size))))
-  start({ board: createBoard(size, Math.random), score: 0, continued: false, before })
+  start({ ...createGame(size, Math.random), before })
   saveGame()
 }
 
 function restart() {
-  if (state !== 'over' && score > 0) recordGame()
-  startNew(board.size)
+  if (game.score > 0 && !isRecorded(game)) recordGame()
+  startNew(game.board.size)
 }
 
 /** 長く遊んだ盤面を押しまちがいで消さないように、途中なら聞いてからやり直す。 */
 function askRestart() {
-  if (state !== 'playing' || score === 0) {
+  if (state !== 'playing' || game.score === 0) {
     restart()
     return
   }
@@ -255,7 +277,7 @@ function open(size: Size) {
 function chooseSize(input: HTMLInputElement) {
   input.checked = true
   const size = Number(input.value) as Size
-  if (size === board.size) return
+  if (size === game.board.size) return
   save(SIZE_KEY, input.value)
   open(size)
 }
@@ -269,15 +291,16 @@ function soundOf(absorbed: readonly Tile[]): SoundEvent {
 
 function move(direction: Direction) {
   if (state !== 'playing') return
-  const result = slide(board, direction)
+  const played = play(game, direction)
   // 何も動かなかったら、新しい数字も出さない
-  if (!result) return
+  if (!played) return
   settle()
-  board = addTile(result.board, Math.random)
-  score += result.gained
+  game = played.game
+  const { result } = played
   showScore()
   showGain(result.gained)
-  if (updateState() === 'over') recordGame()
+  updateState()
+  updateUndo()
   saveGame()
   if (soundOn) playSound(soundOf(result.absorbed))
 
@@ -287,7 +310,7 @@ function move(direction: Direction) {
     elements.delete(id)
     leaving.push(element)
   }
-  for (const tile of board.tiles) {
+  for (const tile of game.board.tiles) {
     const element = elements.get(tile.id)
     if (element) place(element, tile.x, tile.y)
     else show(tile, result.board.tiles.includes(tile) ? 'merged' : 'added')
@@ -300,8 +323,47 @@ function move(direction: Direction) {
   }, MOTION_MS)
 }
 
+function updateUndo() {
+  undoButton.disabled = game.history.length === 0
+}
+
+/** 1手戻す。終わったあとや、達成したときの画面からも戻せる。 */
+function undoMove() {
+  const previous = undo(game)
+  if (!previous) return
+  settle()
+  const { score } = game
+  const { direction } = game.history.at(-1)!
+  const { size } = game.board
+  game = previous
+  // このゲームで出した最高得点も一緒に戻す。ほかで出した、より高い得点には触らない
+  if (score > before && Math.max(bests[size], parseBest(load(bestKey(size)))) === score) {
+    bests[size] = Math.max(before, game.score)
+    save(bestKey(size), String(bests[size]))
+  }
+  showScore()
+  showGain(0)
+  updateState()
+  updatePanel()
+  updateUndo()
+  saveGame()
+  if (soundOn) playSound({ type: 'move' })
+
+  const { tiles } = game.board
+  for (const [id, element] of elements) {
+    if (tiles.some((tile) => tile.id === id)) continue
+    element.remove()
+    elements.delete(id)
+  }
+  // 合わさった2つは、合わさった場所から元の場所へ分かれる
+  for (const tile of slide(game.board, direction)!.absorbed) show(tile, 'still')
+  boardElement.getBoundingClientRect()
+  for (const { id, x, y } of tiles) place(elements.get(id)!, x, y)
+  describeBoard()
+}
+
 function continueGame() {
-  if (state === 'reached') continued = true
+  if (state === 'reached') game = { ...game, continued: true }
   saveGame()
   // 目指す数字を作った操作で、同時に動かせなくなっていることもある
   updateState()
@@ -309,6 +371,8 @@ function continueGame() {
 }
 
 const actions = new Map<EventTarget, () => void>([
+  [undoButton, undoMove],
+  [panelUndoButton, undoMove],
   [restartButton, askRestart],
   [againButton, restart],
   [continueButton, continueGame],
@@ -336,10 +400,15 @@ sizeChoice.addEventListener('click', (event) => {
 setUpHelp()
 setUpRecords(
   () => SIZES.map((size) => ({ book: recordBook(size), picture: `${size}×${size}`, name: `${size}×${size}` })),
-  { speak: (score) => `${score}点` },
+  { speak: (score) => `${score}点`, undos: true },
 )
 
 window.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() === 'z' && !event.altKey && !event.shiftKey) {
+    event.preventDefault()
+    undoMove()
+    return
+  }
   // Alt+← の「戻る」など、ブラウザの操作は妨げない
   if (event.altKey || event.ctrlKey || event.metaKey) return
   // キーボードで大きさを選んでいる間は、矢印キーを選ぶ操作に使う

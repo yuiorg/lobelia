@@ -173,11 +173,13 @@ header nav #sound[aria-pressed='false'] {
 .records > .sign {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: 8px;
 }
 
 .record-list {
   display: grid;
+  align-content: start;
   justify-items: center;
   padding: 6px;
   border: 1px solid var(--border);
@@ -213,6 +215,32 @@ header nav #sound[aria-pressed='false'] {
 .record small {
   color: var(--text-muted);
   font-weight: 400;
+  white-space: nowrap;
+}
+
+/* 戻した回数。得点より小さくして、得点と見分けられるようにする */
+.undos {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1行に入らない長さなら、戻した回数を得点の下に置く */
+.record:has(.undos) {
+  width: 100%;
+}
+
+.record > span:has(.undos) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  line-height: 1.4;
 }
 
 /* 横向きのスマホでは、1つの記録を1行に並べて低くする */
