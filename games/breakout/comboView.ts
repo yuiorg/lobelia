@@ -77,6 +77,11 @@ export function createComboView(font: string, reduced: () => boolean, random: ()
       nextFirework = 0
     },
 
+    /** ボーナスのボールが着いたときの火花。 */
+    spark(x: number, y: number) {
+      if (!reduced()) sparks.push(...burst(x, y, 2, random))
+    },
+
     /** 次の面や、もう一度に進んだら、花火をやめる。 */
     endParty() {
       party = 0

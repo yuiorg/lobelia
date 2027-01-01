@@ -12,7 +12,3 @@ export function createBest(saved: string | null): Best {
 export function updateBest({ best, before }: Best, oldScore: number, score: number): Best {
   return { best: Math.max(best, score), before: score < oldScore ? best : before }
 }
-
-export function isNewBest({ best, before }: Best): boolean {
-  return best > before
-}

@@ -71,6 +71,13 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
   const score = /得点 (\d+)/.exec(await state(page))![1]
   expect(await readRecords(page)).toEqual([`最高記録: 1位 5000点、2位 ${score}点。直近3回: 前回 ${score}点`])
 
+  await page.clock.runFor(3000)
+  expect(await state(page)).toContain('結果: 2位に入りました！')
+  await page.locator('#game').click()
+  await page.clock.runFor(50)
+  expect(await state(page), '画面を押しただけでは、結果を閉じない').toContain('結果: ')
+  await expect(page.locator('#prompt')).toHaveText('クリックかスペースキーでもう一度')
+
   await page.keyboard.press('Space')
   await page.clock.runFor(50)
   expect(await state(page)).toMatch(/発射待ち.*得点 0、.*残り 3$/)
@@ -139,6 +146,32 @@ test.describe('スマホ', () => {
     await finger.swipe({ x, y }, 60, 0)
     await page.clock.runFor(100)
     expect(await state(page)).toContain('プレイ中')
+  })
+
+  test('終わった直後のタップは結果の画面へ飛ばすだけで、「もう一度」を押すと始まる', async ({ page }) => {
+    const finger = await createFinger(page)
+    const tap = async (selector: string) => {
+      await finger.down(await centerOf(page, selector))
+      await finger.up()
+      await page.clock.runFor(50)
+    }
+    const { x, y } = await centerOf(page, '#prompt')
+    for (const rest of ['残り 2', '残り 1', '残り 0']) {
+      // 動かして発射し、そのまま端に寄せて、ボールを拾わないようにする
+      await finger.swipe({ x, y }, -170, 0)
+      await finger.swipe({ x, y }, -170, 0)
+      await expect.poll(async () => (await page.clock.runFor(100), state(page)), { intervals: [0] }).toContain(rest)
+    }
+    expect(await state(page)).not.toContain('結果: ')
+    await tap('#game')
+    expect(await state(page)).toContain('結果: ')
+    await tap('#game')
+    await page.clock.runFor(1000)
+    await tap('#game')
+    expect(await state(page)).toContain('結果: ')
+
+    await tap('#prompt')
+    expect(await state(page)).toContain('発射待ち')
   })
 
   test('タップでも発射する', async ({ page }) => {

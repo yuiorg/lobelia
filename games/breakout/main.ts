@@ -1,9 +1,11 @@
 import { BALL, FLOOR_Y } from './ball.ts'
-import { createBest, isNewBest, updateBest } from './best.ts'
+import { createBest, updateBest } from './best.ts'
 import { BLOCK } from './blocks.ts'
 import { comboBonus } from './combo.ts'
 import { drawClearTitle } from './clearTitle.ts'
 import { createComboView } from './comboView.ts'
+import { endingAt, rankText, resultAt } from './ending.ts'
+import { BONUS_SPOT, drawBonus, drawResult } from './endingView.ts'
 import { ENEMY, SHOT } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
 import type { GameEvent } from './events.ts'
@@ -15,13 +17,13 @@ import type { ItemKind } from './item.ts'
 import { FIELD, PADDLE, centerPaddle, directionFromKeys, dragPaddle } from './paddle.ts'
 import { PIECE, breakBlock, movePieces } from './pieces.ts'
 import type { Piece } from './pieces.ts'
-import { playSound } from './sound.ts'
+import { playBonus, playSound } from './sound.ts'
 import { STAGES } from './stages.ts'
 import { WALL } from './wall.ts'
 import type { Wall } from './wall.ts'
 import { load, save } from '../../src/storage.ts'
 import { recordPlay } from '../../src/records.ts'
-import type { RecordBook } from '../../src/records.ts'
+import type { RecordBook, Records } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { setUpHelp } from '../../src/help.ts'
@@ -63,6 +65,8 @@ let popup: Popup | null = null
 let notice: { kind: ItemKind; x: number; y: number; life: number } | null = null
 /** 今の場面になってからの秒数。クリアの文字を動かすのに使う。 */
 let phaseSeconds = 0
+/** 終わったゲームを加えた記録と、その順位。 */
+let played: { records: Records; rank: number } = { records: { best: [], recent: [] }, rank: -1 }
 /** 別のタブやアプリへ移って、止めているところ。 */
 let paused = false
 /** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
@@ -137,8 +141,32 @@ function update(next: Game) {
   phaseSeconds = 0
   if (game.phase === 'cleared' || game.phase === 'completed') comboView.celebrate(game.phase === 'completed')
   else comboView.endParty()
-  const finished = game.phase === 'over' || game.phase === 'completed'
-  if (finished) recordPlay(recordBook(), game.score)
+  if (isFinished()) played = recordPlay(recordBook(), game.score)
+}
+
+const isFinished = () => game.phase === 'over' || game.phase === 'completed'
+/** 終わったあとに得点に変えるボールの数。 */
+const bonusBalls = () => (game.phase === 'completed' ? game.lives : 0)
+const ending = () => endingAt(bonusBalls(), phaseSeconds)
+
+/** 終わったあとの演出を進め、ボールが着くたびに音と火花を付ける。 */
+function advanceEnding(seconds: number) {
+  const before = ending()
+  phaseSeconds += seconds
+  if (!isFinished()) return
+  const after = ending()
+  if (after.arrived > before.arrived) {
+    if (soundOn) playBonus(after.arrived)
+    comboView.spark(BONUS_SPOT.x, BONUS_SPOT.y)
+    popup = { text: `+${BONUS_PER_LIFE}`, x: BONUS_SPOT.x + 130, y: BONUS_SPOT.y, life: 1 }
+  }
+  if (after.part === 'result' && before.part !== 'result') showResult()
+}
+
+function showResult() {
+  // ボーナスの途中で飛ばしても、花火が結果に重ならないようにする
+  comboView.endParty()
+  if (game.phase === 'completed' && played.rank === 0) comboView.celebrate(false)
 }
 
 function pauseIfPlaying() {
@@ -152,10 +180,22 @@ document.addEventListener('visibilitychange', () => {
 setUpHelp({ onOpen: pauseIfPlaying })
 setUpRecords(() => [{ book: recordBook() }], { speak: (score) => `${score}点` }, { onOpen: pauseIfPlaying })
 
-function pressButton() {
+/** onPrompt は、画面の下の案内そのものを押したか、キーで押したとき。 */
+function pressButton(onPrompt = true) {
   if (paused) {
     paused = false
     return
+  }
+  if (isFinished()) {
+    const { part, ready } = ending()
+    if (part !== 'result') {
+      // 演出の途中なら、結果の画面まで飛ばすだけにする
+      phaseSeconds = resultAt(bonusBalls())
+      showResult()
+      return
+    }
+    // 結果の画面は、「もう一度」を押すまで出しておく
+    if (!ready || !onPrompt) return
   }
   // 毎回同じ飛び方にならないように、左右どちらかへ 15〜35 度傾ける
   const degrees = (15 + Math.random() * 20) * (Math.random() < 0.5 ? -1 : 1)
@@ -204,7 +244,7 @@ for (const target of [canvas, prompt]) {
   target.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch') return
     usesTouch = false
-    pressButton()
+    pressButton(target === prompt)
   })
 }
 
@@ -215,14 +255,14 @@ const TAP_DISTANCE = 10
 const LAUNCH_DISTANCE = 24
 
 /** 操作に使っている指。2本目以降の指は無視する。 */
-let finger: { id: number; startX: number; startY: number; x: number; tap: boolean; phase: Phase } | null = null
+let finger: { id: number; startX: number; startY: number; x: number; tap: boolean; phase: Phase; onPrompt: boolean } | null = null
 
 // ゲーム画面の下の余白でも操作できるように、main で受け取る
 main.addEventListener('pointerdown', (event) => {
   if (event.pointerType !== 'touch' || finger || (event.target as Element).closest('a, button')) return
   usesTouch = true
   const { pointerId: id, clientX: x, clientY: y } = event
-  finger = { id, startX: x, startY: y, x, tap: true, phase: game.phase }
+  finger = { id, startX: x, startY: y, x, tap: true, phase: game.phase, onPrompt: prompt.contains(event.target as Node) }
 })
 main.addEventListener('pointermove', (event) => {
   if (finger?.id !== event.pointerId) return
@@ -239,7 +279,7 @@ main.addEventListener('pointermove', (event) => {
 main.addEventListener('pointerup', (event) => {
   if (finger?.id !== event.pointerId) return
   // 指を置いている間にゲームが終わったときは、離しただけでやり直しにしない
-  if (finger.tap && finger.phase === game.phase) pressButton()
+  if (finger.tap && finger.phase === game.phase) pressButton(finger.onPrompt)
   finger = null
 })
 main.addEventListener('pointercancel', (event) => {
@@ -271,7 +311,7 @@ function promptText(): string {
   // 指では、バーを動かすとそのまま発射する
   if (game.phase === 'ready') return usesTouch ? '指で左右に動かす' : `${button}発射`
   if (game.phase === 'cleared') return `${button}次の面へ`
-  return game.phase === 'playing' ? '' : `${button}もう一度`
+  return isFinished() && ending().ready ? `${button}もう一度` : ''
 }
 
 function drawTitle(text: string, y: number, size: number) {
@@ -285,8 +325,7 @@ function drawSign(icon: Icon, color: string) {
 }
 
 /** 左からボールの絵で、残りの数を見せる。右端が x。多いときは数字にする。 */
-function drawLives(x: number, y: number) {
-  const { lives } = game
+function drawLives(lives: number, x: number, y: number) {
   if (lives > 5) {
     drawText(`×${lives}`, x, y + 7, '600 20px', TEXT, 'right')
     x -= context.measureText(`×${lives}`).width + 4
@@ -419,11 +458,21 @@ function draw() {
   comboView.drawBack(context)
 
   drawIcon(context, 'star', 27, 27, '#e0a313', 0.85)
-  drawText(String(game.score), 43, 34, '600 20px', TEXT, 'left')
+  const { launched, counted, part, seconds: partSeconds } = isFinished() ? ending() : endingAt(0, 0)
+  const showsResult = isFinished() && part === 'result'
+  // ボーナスは、ボールが着くたびに数え上げる
+  const score = game.score - bonusBalls() * BONUS_PER_LIFE + counted
+  drawText(String(score), 43, 34, '600 20px', TEXT, 'left')
   drawIcon(context, 'crown', 27, 52, TEXT_MUTED, 0.6)
-  drawText(String(best.best), 43, 57, '14px', TEXT_MUTED, 'left')
+  drawText(String(isFinished() ? Math.max(best.before, score) : best.best), 43, 57, '14px', TEXT_MUTED, 'left')
   drawStages(27)
-  drawLives(FIELD.width - 16, 27)
+  drawLives(game.lives - launched, FIELD.width - 16, 27)
+  const look = { font: FONT, ballColor: BALL_COLOR, text: TEXT, muted: TEXT_MUTED, still: reducedMotion.matches }
+  if (showsResult) {
+    drawResult(context, partSeconds, { cleared: game.phase === 'completed', score, ...played }, look)
+    comboView.drawFront(context)
+    return
+  }
 
   for (const block of game.blocks) {
     context.fillStyle = rowColor(block.row)
@@ -487,17 +536,11 @@ function draw() {
   } else if (game.phase === 'cleared') {
     drawTitle('クリア！', 340, 84)
   } else if (game.phase === 'completed') {
-    drawTitle('全面クリア！', 215, 68)
-    drawSign('trophy', '#c98a06')
-    // 残ったボールの分のボーナス
-    drawText(`残りのボール${game.lives}個で +${BONUS_PER_LIFE * game.lives}`, FIELD.width / 2, 498, '600 20px', TEXT, 'center')
+    drawTitle('全面クリア！', 190, 68)
+    if (part === 'intro') drawSign('trophy', '#c98a06')
+    else drawBonus(context, ending(), score, look)
   } else if (game.phase === 'over') {
     drawIcon(context, 'dizzy', FIELD.width / 2, 330, BALL_COLOR, 4)
-  }
-  if ((game.phase === 'completed' || game.phase === 'over') && isNewBest(best)) {
-    // 王冠をかぶせて、最高得点を更新したことを知らせる
-    drawIcon(context, 'crown', FIELD.width / 2, 270, '#e0a313', 2.2)
-    drawText(`最高得点 ${best.best}`, FIELD.width / 2, 550, '700 26px', '#a36d00', 'center')
   }
 }
 
@@ -512,7 +555,8 @@ function describe(): string {
   }
   const { stage, score, lives, phase } = game
   const state = paused ? '一時停止中' : states[phase]
-  return `ブロック崩しの画面。${state}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best.best}、残り ${lives}`
+  const shown = isFinished() && ending().part === 'result' ? `。結果: ${rankText(played.records, played.rank, score)}` : ''
+  return `ブロック崩しの画面。${state}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best.best}、残り ${lives}${shown}`
 }
 
 function fade<T extends { life: number }>(shown: T | null, seconds: number): T | null {
@@ -543,7 +587,7 @@ function frame(now: number) {
   pieces = movePieces(pieces, seconds)
   blasts = blasts.map((blast) => ({ ...blast, life: blast.life - seconds / 0.35 })).filter((blast) => blast.life > 0)
   popup = fade(popup, seconds)
-  phaseSeconds += seconds
+  advanceEnding(seconds)
   notice = fade(notice, seconds)
   if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))
   if (!paused) comboView.move(seconds, game.phase === 'playing' ? game.balls : [])
