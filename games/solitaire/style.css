@@ -103,6 +103,18 @@ fieldset label:has(:focus-visible) {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+#joker {
+  color: #8f3fa6;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px #8f3fa6;
+}
+
+/* ジョーカーで、どの列にも置ける間 */
+#joker[aria-pressed='true'] {
+  color: #fff;
+  background: #8f3fa6;
+}
+
 button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -257,6 +269,16 @@ button:disabled {
   outline-offset: 0;
 }
 
+/* ジョーカーで置くために選んだカード */
+.chosen {
+  outline: 4px solid #c26be0;
+  outline-offset: -2px;
+}
+
+.stage:has(.wild) {
+  box-shadow: 0 0 0 4px #c26be0;
+}
+
 #finish {
   position: absolute;
   bottom: 16px;
@@ -283,6 +305,7 @@ button:disabled {
 
 #panel[hidden],
 #panel-best[hidden],
+#panel-joker[hidden],
 button[hidden] {
   display: none;
 }
@@ -294,6 +317,43 @@ button[hidden] {
 
 #panel-best {
   font-size: 1.5rem;
+}
+
+#panel-joker {
+  color: #8f3fa6;
+  font-size: 1.5rem;
+}
+
+#joker-dialog {
+  width: min(100% - 32px, 320px);
+  text-align: center;
+}
+
+#joker-dialog h2 {
+  text-wrap: balance;
+}
+
+#joker-dialog p {
+  margin: 0 0 10px;
+  color: #8f3fa6;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+#joker-dialog form {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+#joker-dialog form button {
+  min-width: 96px;
+}
+
+#joker-dialog form button[value='cancel'] {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .actions {

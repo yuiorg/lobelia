@@ -49,6 +49,13 @@ it('別に残してある最高記録は、どれよりもよいときだけ加�
   expect(loadRecords({ key: 'test-records-time', lowerIsBetter: true, oldBest: 900 }).best).toEqual([900])
 })
 
+it('最高記録に載せない回は、どれだけよくても、直近の記録にだけ載る', () => {
+  const book = { key: 'test-records-joker', lowerIsBetter: true, oldBest: 30 }
+  expect(recordPlay(book, 20, { onlyRecent: true })).toEqual({ records: { best: [30], recent: [20] }, rank: -1 })
+  expect(recordPlay(book, 30, { onlyRecent: true }).records).toEqual({ best: [30], recent: [30, 20] })
+  expect(loadRecords(book)).toEqual({ best: [30], recent: [30, 20] })
+})
+
 it('はじめのころの形で残した直近の記録も読む', () => {
   const saved = { best: [9], recent: [{ score: 12, joker: true }, { score: 9, joker: false }] }
   expect(parseRecords(JSON.stringify(saved))).toEqual({ best: [9], recent: [12, 9] })

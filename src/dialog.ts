@@ -6,7 +6,7 @@ export type DialogEvents = { onOpen?: () => void; onClose?: () => void }
  */
 export function setUpDialog(button: HTMLButtonElement, dialog: HTMLDialogElement, { onOpen, onClose }: DialogEvents) {
   function open() {
-    if (dialog.open) return
+    if (dialog.open || button.disabled) return
     onOpen?.()
     dialog.showModal()
     // 閉じるボタンに焦点が移って下まで動くことがあるので、上から読めるようにする

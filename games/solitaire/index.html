@@ -30,14 +30,16 @@
       </div>
       <div class="controls">
         <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
+        <button id="joker" type="button" aria-haspopup="dialog" aria-label="ジョーカー" data-icon="joker"></button>
         <button id="restart" type="button" aria-label="新しく配る" data-icon="retry"></button>
       </div>
       <div class="stage">
         <div id="board" role="group" aria-label="盤面"></div>
         <button id="finish" type="button" aria-label="残りを片付ける" data-icon="cards fast" hidden></button>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-result panel-best" hidden>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-result panel-joker panel-best" hidden>
           <h2 id="panel-title"></h2>
           <p id="panel-result"></p>
+          <p id="panel-joker"><span class="spoken">ジョーカーを使ったので、最高記録には載りません</span><span data-icon="joker noCrown"></span></p>
           <p id="panel-best"><span class="spoken">最短時間！</span><span data-icon="crown"></span></p>
           <div class="actions">
             <button id="continue" type="button" aria-label="続ける" data-icon="play"></button>
@@ -57,8 +59,18 @@
         <li><span><b>A♠</b>→<b>K♠</b></span>右上に、マークごとに重ねると、クリア</li>
         <li><span><i data-icon="card"></i>／<i data-icon="card3"></i></span>左上の山札から、めくる枚数</li>
         <li><span data-icon="undo"></span>どの配り方も解ける。行き詰まったら戻す</li>
+        <li><span><i data-icon="joker"></i>×1</span>1回だけ、数字と色に関係なく、好きな列に置ける</li>
+        <li><span><i data-icon="joker"></i>→<i data-icon="noCrown"></i></span>使った回は、最高記録に載らない</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
+    </dialog>
+    <dialog id="joker-dialog" aria-labelledby="joker-title" aria-describedby="joker-note">
+      <p id="joker-note"><span class="spoken">1ゲームに1回だけ。使った回は、最高記録に載りません</span><span aria-hidden="true"><i data-icon="joker"></i>→<i data-icon="noCrown"></i></span></p>
+      <h2 id="joker-title">好きなカードを、好きな列に置く？</h2>
+      <form method="dialog">
+        <button value="use" aria-label="ジョーカーを使う" data-icon="check"></button>
+        <button value="cancel" aria-label="やめる" data-icon="close"></button>
+      </form>
     </dialog>
     <script type="module" src="./main.ts"></script>
   </body>

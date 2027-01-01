@@ -73,11 +73,15 @@ function withOldBest({ best, recent }: Records, { lowerIsBetter = false, oldBest
 
 export const loadRecords = (book: RecordBook): Records => withOldBest(read(book), book)
 
-/** 終わったときに1回だけ呼ぶ。別のタブで増えた記録を消さないように、読み直してから足す。 */
-export function recordPlay(book: RecordBook, score: number): { records: Records; rank: number } {
+/**
+ * 終わったときに1回だけ呼ぶ。別のタブで増えた記録を消さないように、読み直してから足す。
+ * onlyRecent は、ジョーカーを使った回のように、最高記録に載せないとき。
+ */
+export function recordPlay(book: RecordBook, score: number, { onlyRecent = false } = {}): { records: Records; rank: number } {
   // oldBest が今回の記録そのものなら、二重に並べない
-  const before = book.oldBest === score ? read(book) : loadRecords(book)
-  const added = addPlay(before, score, book.lowerIsBetter)
+  const before = book.oldBest === score && !onlyRecent ? read(book) : loadRecords(book)
+  const played = addPlay(before, score, book.lowerIsBetter)
+  const added = onlyRecent ? { records: { ...played.records, best: before.best }, rank: -1 } : played
   const text = JSON.stringify(added.records)
   unsaved.set(book.key, text)
   save(book.key, text)

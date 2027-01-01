@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { createGame, play, tableOf } from '../games/solitaire/game.ts'
 import type { Game } from '../games/solitaire/game.ts'
-import { PILES, STOCK, TABLEAU } from '../games/solitaire/rules.ts'
+import { PILES, STOCK, TABLEAU, canPlace } from '../games/solitaire/rules.ts'
 import type { Move } from '../games/solitaire/rules.ts'
 import { autoMove, finishMoves } from '../games/solitaire/auto.ts'
 import { formatGame } from '../games/solitaire/saved.ts'
@@ -230,6 +230,83 @@ test('途中で新しく配るときは、聞いてから配る', async ({ page 
   await expect(panel).toBeHidden()
   await expect(spoken(page, '#moves')).toHaveText('0手')
   expect(await names(page)).not.toEqual(start)
+})
+
+/** ジョーカーでしか置けない、場札の列から列への操作。 */
+const jokerMove = (() => {
+  const tops = Array.from({ length: 7 }, (_, i) => TABLEAU + i)
+  const table = tableOf(first)
+  const pairs = tops.flatMap((from) => tops.map((to) => ({ from, count: 1, to })))
+  return pairs.find(({ from, to }) => from > TABLEAU && from !== to && !canPlace(table, to, table.piles[from].at(-1)!, 1))!
+})()
+
+async function useJoker(page: Page) {
+  await page.locator('#joker').click()
+  await page.getByRole('button', { name: 'ジョーカーを使う' }).click()
+}
+
+test('ジョーカーを使うと、好きなカードを好きな列に1回だけ置ける', async ({ page }) => {
+  const start = await names(page)
+  const joker = page.locator('#joker')
+  await drag(page, first, jokerMove)
+  expect(await names(page), '使う前は置けない').toEqual(start)
+
+  await joker.click()
+  await page.keyboard.press('Escape')
+  await expect(joker, 'やめると使わない').toHaveAttribute('aria-pressed', 'false')
+
+  await useJoker(page)
+  await expect(joker).toHaveAttribute('aria-pressed', 'true')
+  await drag(page, first, jokerMove)
+  await expect(page.locator(card(tableOf(first).piles[jokerMove.from].at(-1)!))).toHaveAttribute(
+    'aria-label',
+    new RegExp(`^${jokerMove.to - TABLEAU + 1}列目、`),
+  )
+  await expect(joker).toBeDisabled()
+  const placed = await names(page)
+  await reload(page)
+  expect(await names(page)).toEqual(placed)
+  await expect(joker, '開き直しても、2回は使えない').toBeDisabled()
+
+  await page.locator('#undo').click()
+  expect(await names(page)).toEqual(start)
+  await expect(joker, '戻すと、また使える').toBeEnabled()
+})
+
+test('ジョーカーは、カードと列を順に押しても、キーボードでも置ける', async ({ page }) => {
+  const { piles } = tableOf(first)
+  const [from, to] = [jokerMove.from, jokerMove.to].map((pile) => page.locator(card(piles[pile].at(-1)!)))
+  await useJoker(page)
+  await from.click()
+  await expect(from).toHaveClass(/chosen/)
+  await to.click()
+  await expect(spoken(page, '#moves')).toHaveText('1手')
+  await expect(page.locator('.chosen')).toHaveCount(0)
+
+  await page.locator('#undo').click()
+  await page.locator('#joker').focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Enter')
+  await from.focus()
+  await page.keyboard.press('Enter')
+  await to.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#joker')).toBeDisabled()
+  await expect(spoken(page, '#moves')).toHaveText('1手')
+})
+
+test('ジョーカーを使ってクリアした回は、最高記録に載らない', async ({ page }) => {
+  // Kが動いて空いた列へ、かわりにジョーカーで置く
+  const index = solution.findIndex((move, i) => {
+    if (move === 'draw' || move.to < TABLEAU) return false
+    return tableOf(playAll(solution.slice(0, i))).piles[move.to].length === 0
+  })
+  const moves = solution.map((move, i) => (i === index && move !== 'draw' ? { ...move, joker: true as const } : move))
+  await resume(page, playAll(moves.slice(0, -1)), 65_000)
+  await drag(page, playAll(moves.slice(0, -1)), moves.at(-1) as Exclude<Move, 'draw'>)
+  await expect(page.getByRole('dialog', { name: 'クリア！' })).toContainText('最高記録には載りません')
+  await expect(page.getByText('最短時間！')).toBeHidden()
+  expect((await readRecords(page))[0]).toBe('最高記録: なし。直近の記録: 1分05秒')
 })
 
 test('裏向きのカードがなくなったら、残りを自動で片付けられる', async ({ page }) => {

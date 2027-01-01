@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createGame, play, tableOf, undo } from './game.ts'
+import { createGame, play, tableOf, undo, usedJoker } from './game.ts'
 import type { Game } from './game.ts'
 import { formatGame, parseGame } from './saved.ts'
 
@@ -18,6 +18,16 @@ it('保存して読み込むと、戻せる操作も含めて同じゲームに�
   const saved = parseGame(formatGame({ game, elapsed: 1234 }), 3)!
   expect(saved).toEqual({ game, elapsed: 1234 })
   expect(tableOf(saved.game).piles[1]).toHaveLength(6)
+})
+
+it('ジョーカーは1回だけ使え、戻すとまた使える。使ったことは保存しても残る', () => {
+  const joker = { from: 1, count: 1, to: 6, joker: true } as const
+  const used = play(game, joker)!
+  expect([game, used, undo(used)!].map(usedJoker)).toEqual([false, true, false])
+  expect(play(used, { ...joker, to: 7 })).toBeNull()
+  expect(parseGame(formatGame({ game: used, elapsed: 0 }), 3)!.game).toEqual(used)
+  const twice = JSON.stringify({ cards, moves: [0, [1, 1, 6, 1], [1, 1, 7, 1]], elapsed: 0 })
+  expect(parseGame(twice, 3), '2回使った保存は読まない').toBeNull()
 })
 
 it.each([

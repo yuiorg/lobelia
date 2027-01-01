@@ -38,7 +38,7 @@ describe('山札', () => {
 
 describe('持てるカード', () => {
   it('場札は表のカードを途中からでも、ほかはいちばん上だけを持てる', () => {
-    const cards = table({ [STOCK]: [1], [WASTE]: [2, 3], 2: [0, 1], [TABLEAU]: [20, 21, 22] }, [1])
+    const cards = table({ [STOCK]: [1], [WASTE]: [2, 3], 2: [0, 1], [TABLEAU]: [20, CLUB(9), HEART(8)] }, [1])
     expect([0, 1, 2, 3].map((i) => canPick(cards, TABLEAU, i))).toEqual([false, true, true, false])
     expect([0, 1].map((i) => canPick(cards, WASTE, i))).toEqual([false, true])
     expect([0, 1].map((i) => canPick(cards, 2, i))).toEqual([false, true])
@@ -76,6 +76,27 @@ describe('置ける場所', () => {
     const cards = table({ [WASTE]: [SPADE(8)] })
     expect(canPlace(cards, WASTE, HEART(7), 1)).toBe(false)
     expect(canPlace(cards, STOCK, HEART(13), 1)).toBe(false)
+  })
+})
+
+describe('ジョーカー', () => {
+  const cards = table({ [WASTE]: [HEART(1)], [TABLEAU]: [SPADE(4), HEART(3)], [TABLEAU + 1]: [CLUB(9)] })
+  const joker = (from: number, count: number, to: number) => apply(cards, { from, count, to, joker: true }, 1)
+
+  it('数字と色に関係なく、まとめてでも、空いた列にも置ける', () => {
+    expect(joker(WASTE, 1, TABLEAU + 1)!.piles[TABLEAU + 1]).toEqual([CLUB(9), HEART(1)])
+    expect(joker(TABLEAU, 2, TABLEAU + 1)!.piles[TABLEAU + 1]).toEqual([CLUB(9), SPADE(4), HEART(3)])
+    expect(joker(TABLEAU, 1, TABLEAU + 2)!.piles[TABLEAU + 2]).toEqual([HEART(3)])
+  })
+
+  it('組札には置けず、列をまるごと空いた列へ移すこともできない', () => {
+    expect(joker(TABLEAU, 1, 3)).toBeNull()
+    expect(joker(TABLEAU, 2, TABLEAU + 2)).toBeNull()
+  })
+
+  it('上に置いたカードは持てるが、順に並んでいない所をまたいでは持てない', () => {
+    const placed = joker(TABLEAU, 2, TABLEAU + 1)!
+    expect([0, 1, 2].map((i) => canPick(placed, TABLEAU + 1, i))).toEqual([false, true, true])
   })
 })
 

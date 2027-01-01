@@ -13,6 +13,7 @@ it('組札に重ねる音は、AからKまで順に高くなる', () => {
 checkSounds({
   draw: notesFor({ type: 'draw' }),
   place: notesFor({ type: 'place' }),
+  joker: notesFor({ type: 'joker' }),
   'home A': home(1),
   'home K': home(13),
   cleared: notesFor({ type: 'cleared' }),
