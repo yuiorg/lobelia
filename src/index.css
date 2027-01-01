@@ -16,6 +16,31 @@ main {
 
 .desk {
   margin: 0 -12px;
+  padding-top: 52px;
+  padding-bottom: 28px;
+  background: none;
+}
+
+/* 上から見た天板。奥ほど狭く、木目も詰まって見える */
+.desk::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 16px 0 0;
+  background:
+    linear-gradient(
+      transparent 8%,
+      rgb(154 90 36 / 0.16) 0 9.5%,
+      transparent 0 20%,
+      rgb(154 90 36 / 0.16) 0 21.5%,
+      transparent 0 37%,
+      rgb(154 90 36 / 0.16) 0 38.5%,
+      transparent 0 62%,
+      rgb(154 90 36 / 0.16) 0 63.5%,
+      transparent 0
+    ),
+    var(--wood-light);
+  clip-path: polygon(20px 0, calc(100% - 20px) 0, 100% 100%, 0 100%);
 }
 
 .desk p {
@@ -66,11 +91,11 @@ main {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
-  min-height: 124px;
+  min-height: 84px;
   margin: 0;
-  padding: 18px 0 14px;
+  padding: 12px 0 6px;
   border: 0;
   border-radius: 0 0 10px 10px;
   color: var(--text);
@@ -85,11 +110,11 @@ main {
 /* 取っ手 */
 .front::before {
   content: '';
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #d9a06a 0 12%, #8a4f1d 48%);
-  box-shadow: 0 4px 5px rgb(34 84 120 / 0.3);
+  box-shadow: 0 7px 5px rgb(34 84 120 / 0.3);
   transition: scale 120ms ease-out;
 }
 
@@ -138,36 +163,60 @@ main {
 
 /* ---- 机の下に置いてある物。開けた引き出しは、この前に出てくる ---- */
 
-/* 床 */
+/* 机の前に立って、斜め上から見下ろした絵にそろえる。奥の壁、床、側板、置いた物の順に重ねる */
 body {
-  background-image: linear-gradient(
-    transparent calc(100svh - 104px),
-    #c99a63 0 calc(100svh - 98px),
-    #f3e2c4 0
-  );
-  background-repeat: no-repeat;
+  background:
+    url('./site/under/floor.svg') top 236px center / max(100%, 700px) auto no-repeat,
+    linear-gradient(var(--bg) 228px, #c99a63 0 236px, #f3e2c4 0);
+}
+
+.slot {
+  position: relative;
 }
 
 /* 高さは画面に合わせるので、引き出しが動いても、置いた物は動かない */
-main::after {
-  content: '';
+.under {
   position: absolute;
   z-index: -1;
-  top: 0;
-  right: 12px;
-  left: 12px;
-  height: 100svh;
-  --size: min(30svh, 56vw, 250px);
+  inset: 0 0 auto;
+  height: calc(100svh - 150px);
+  /* 机の下の暗がりと、床に落ちる影 */
+  background: linear-gradient(rgb(90 48 14 / 0.62) 84px, rgb(107 58 16 / 0.3) 190px, transparent 236px) no-repeat 50% 0 /
+    calc(100% - 30px) 236px;
+}
+
+.under::before,
+.under::after {
+  content: '';
+  position: absolute;
+  top: 70px;
+  left: 0;
+  width: 56px;
+  height: 150px;
+  background: url('./site/under/side.svg');
+}
+
+.under::after {
+  right: 0;
+  left: auto;
+  scale: -1 1;
+}
+
+.under div {
+  position: absolute;
+  inset: 196px 0 0;
+  --s: min((100svh - 346px) * 0.46, 48vw, 230px);
   background:
-    url('./site/under/ball.svg') right 46% bottom 22px / auto calc(var(--size) * 0.4),
-    url('./site/under/satchel.svg') left 3% bottom 42px / auto var(--size),
-    url('./site/under/books.svg') right 3% bottom 48px / auto calc(var(--size) * 0.56),
-    url('./site/under/bag.svg') right 14% top 190px / auto min(34svh, 270px);
+    url('./site/under/satchel.svg') left 2% top 2% / auto var(--s),
+    url('./site/under/books.svg') right 4% top 10% / auto calc(var(--s) * 0.74),
+    url('./site/under/ball.svg') left 24% bottom 12% / auto calc(var(--s) * 0.48),
+    url('./site/under/bag.svg') right 12% bottom 6% / auto calc(var(--s) * 0.74),
+    url('./site/under/rug.svg') center bottom 8px / min(100%, 620px) 86%;
   background-repeat: no-repeat;
 }
 
 /* 目を引く色を使っているので、ゲームを選ぶ間は隠す。引き出しが出きる頃に消え、閉め始めると戻る */
-.open main::after {
+.open .under {
   visibility: hidden;
   opacity: 0;
   transition:
@@ -414,7 +463,7 @@ li a.chosen img {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .open main::after,
+  .open .under,
   .drawer,
   .front::before,
   .front span {

@@ -1,5 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 230">
-  <ellipse cx="100" cy="221" rx="92" ry="8" fill="#225478" opacity=".2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 250">
+  <path transform="translate(120 147) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#6b3a10" opacity=".22"/>
+  <path transform="translate(120 138) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 136) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 134) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 132) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 130) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 128) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 126) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 124) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 122) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 120) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 118) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 116) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <path transform="translate(120 114) scale(1 0.84) rotate(-14) translate(-100 -120)" d="M22 60q0-40 40-40h76q40 0 40 40v144q0 16-16 16H42q-16 0-16-16z" fill="#a92c2a"/>
+  <g transform="translate(120 112) scale(1 0.84) rotate(-14) translate(-100 -120)">
   <path d="M78 22c0-22 44-22 44 0" fill="none" stroke="#8f2323" stroke-width="9"/>
   <path d="M30 120c-18 8-20 52-10 84M170 120c18 8 20 52 10 84" fill="none" stroke="#8f2323" stroke-width="12" stroke-linecap="round"/>
   <rect x="26" y="40" width="148" height="180" rx="16" fill="#a92c2a"/>
@@ -10,4 +24,5 @@
   <path d="M52 182v20M148 182v20" stroke="#8f2323" stroke-width="12"/>
   <rect x="88" y="168" width="24" height="30" rx="6" fill="#f4d58a"/>
   <circle cx="100" cy="183" r="5" fill="#b98a2e"/>
+  </g>
 </svg>

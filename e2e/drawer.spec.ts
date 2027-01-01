@@ -57,12 +57,12 @@ test('キーボードでも開け閉めでき、閉まっている間は中の�
 test('机の下の物は、引き出しを開けると見えなくなり、閉めると戻る', async ({ page }) => {
   await page.goto('')
   const front = page.getByRole('button', { name: '引き出し' })
-  const shown = () => page.locator('main').evaluate((main) => getComputedStyle(main, '::after').visibility)
-  expect(await shown()).toBe('visible')
+  const things = page.locator('.under')
+  await expect(things).toBeVisible()
   await front.click()
-  await expect.poll(shown).toBe('hidden')
+  await expect(things).toBeHidden()
   await front.click()
-  await expect.poll(shown).toBe('visible')
+  await expect(things).toBeVisible()
 })
 
 test.describe('スマホ', () => {
