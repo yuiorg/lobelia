@@ -31,11 +31,8 @@ main {
   overflow-anchor: none;
   border: solid var(--wood);
   border-width: 0 12px;
-  /* 引き出しの底に敷いた、水玉の紙 */
-  background:
-    radial-gradient(circle, rgb(255 255 255 / 0.75) 0 4px, transparent 4.5px) 0 0 / 36px 36px,
-    radial-gradient(circle, rgb(255 255 255 / 0.75) 0 4px, transparent 4.5px) 18px 18px / 36px 36px,
-    var(--inside);
+  /* 底の板の木目 */
+  background: repeating-linear-gradient(91.5deg, transparent 0 46px, rgb(154 90 36 / 0.16) 46px 48px), var(--inside);
   box-shadow:
     inset 9px 0 10px -4px rgb(34 84 120 / 0.3),
     inset -9px 0 10px -4px rgb(34 84 120 / 0.3),
@@ -59,7 +56,7 @@ main {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #cdeaff 0 12%, #3d94e0 48%);
+  background: radial-gradient(circle at 35% 30%, #d9a06a 0 12%, #8a4f1d 48%);
   box-shadow: 0 4px 5px rgb(34 84 120 / 0.3);
 }
 
