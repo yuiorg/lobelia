@@ -31,6 +31,56 @@ canvas {
   background: var(--surface);
 }
 
+/* 押して進む場面の案内。指の届きやすい画面の下に、ボタンの形で出す。バーに重ならない高さにする */
+#prompt {
+  position: fixed;
+  bottom: max(12px, (100dvh - 640px) * 0.25);
+  left: 50%;
+  width: max-content;
+  margin: 0;
+  padding: 10px 28px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  background: var(--accent);
+  box-shadow: 0 4px 14px rgb(34 48 74 / 0.25);
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.15s,
+    visibility 0.15s;
+}
+
+#prompt.shown {
+  visibility: visible;
+  opacity: 1;
+  animation: invite 1.4s ease-in-out infinite;
+}
+
+@keyframes invite {
+  50% {
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #prompt.shown {
+    animation: none;
+  }
+}
+
+/* 横向きのスマホでは、バーを隠さないように小さくする */
+@media (max-height: 480px) {
+  #prompt {
+    bottom: 4px;
+    padding: 2px 20px;
+    font-size: 0.875rem;
+  }
+}
+
 .items canvas {
   justify-self: center;
   width: 49px;

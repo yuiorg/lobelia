@@ -42,6 +42,7 @@ test('矢印キーとマウスでバーが動く', async ({ page }) => {
 
 test('スペースキーで発射し、ブロックを壊すと得点が入り、最高得点が残る', async ({ page }) => {
   expect(await state(page)).toContain('発射待ち')
+  await expect(page.locator('#prompt')).toHaveText('クリックかスペースキーで発射')
   expect(await ballY(page)).toBe(READY_Y)
   const blocks = (await drawn(page, 'roundRect')).length
 
@@ -121,9 +122,12 @@ test.describe('スマホ', () => {
     expect(await paddleX(page)).toBeLessThan(START_X - 50)
     expect(await ballY(page), 'すべらせただけでは発射しない').toBe(READY_Y)
 
-    await finger.down(center)
+    const prompt = page.locator('#prompt')
+    await expect(prompt).toHaveText('ここをタップして発射')
+    await finger.down(await centerOf(page, '#prompt'))
     await finger.up()
     await page.clock.runFor(100)
     expect(await ballY(page)).toBeLessThan(READY_Y)
+    await expect(prompt, '動いている間は、案内を消す').toBeHidden()
   })
 })

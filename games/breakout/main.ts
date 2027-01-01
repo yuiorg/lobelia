@@ -32,6 +32,7 @@ fillIcons()
 
 const main = document.querySelector('main')!
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
+const prompt = document.querySelector<HTMLElement>('#prompt')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const context = canvas.getContext('2d')!
 
@@ -57,8 +58,6 @@ let pieces: Piece[] = []
 let popup: Popup | null = null
 /** 取ったアイテムの絵。何を取ったか分かるように、バーの上に大きく見せる。 */
 let notice: { kind: ItemKind; x: number; y: number; life: number } | null = null
-/** 始めてからの秒数。絵を動かすのに使う。 */
-let time = 0
 /** 別のタブやアプリへ移って、止めているところ。 */
 let paused = false
 /** 画面の説明を、指とマウスのどちら向けにするか。最後に使ったほうに合わせる。 */
@@ -195,11 +194,14 @@ window.addEventListener('pointermove', (event) => {
   game = placePaddle(game, centerPaddle(game.paddle, ((event.clientX - rect.left) / rect.width) * FIELD.width))
 })
 
-canvas.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'touch') return
-  usesTouch = false
-  pressButton()
-})
+for (const target of [canvas, prompt]) {
+  // 指の操作は、下の main でまとめて受け取る
+  target.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') return
+    usesTouch = false
+    pressButton()
+  })
+}
 
 /** 指がこの距離（画面の px）より動いたら、タップではなくバーの操作とみなす。 */
 const TAP_DISTANCE = 10
@@ -249,12 +251,13 @@ function rowColor(row: number): string {
   return ROW_COLORS[row % ROW_COLORS.length]
 }
 
-/** 押す操作の絵と、押すと起きることの絵を並べる。押すのを誘うように、ゆっくり動かす。 */
-function drawPrompt(action: Icon, y: number) {
-  const x = FIELD.width / 2
-  const bob = reducedMotion.matches ? 0 : Math.sin(time * 5) * 3
-  drawIcon(context, usesTouch ? 'tap' : 'click', x - 26, y + bob, TEXT, 1.5)
-  drawIcon(context, action, x + 26, y, PADDLE_COLOR, 1.3)
+/** 押して進む場面で、画面の下に出す案内。指には、押す場所も伝える。 */
+function promptText(): string {
+  const button = usesTouch ? 'ここをタップして' : 'クリックかスペースキーで'
+  if (paused) return `${button}再開`
+  if (game.phase === 'ready') return `${button}発射`
+  if (game.phase === 'cleared') return `${button}次の面へ`
+  return game.phase === 'playing' ? '' : `${button}もう一度`
 }
 
 /** 画面の中央の大きな絵。 */
@@ -431,15 +434,10 @@ function draw() {
 
   if (paused) {
     drawSign('pause', TEXT_MUTED)
-    drawPrompt('play', 420)
-  } else if (game.phase === 'ready') {
-    drawPrompt('up', 480)
   } else if (game.phase === 'cleared') {
     drawSign('check', WIDE)
-    drawPrompt('play', 420)
   } else if (game.phase === 'completed') {
     drawSign('trophy', '#c98a06')
-    drawPrompt('retry', 420)
     // 残ったボールの分のボーナス
     drawIcon(context, 'star', FIELD.width / 2 + 16, 491, '#e0a313', 0.85)
     drawText(`+${BONUS_PER_LIFE * game.lives}`, FIELD.width / 2 + 32, 498, '600 20px', TEXT, 'left')
@@ -450,7 +448,6 @@ function draw() {
     context.fill()
   } else if (game.phase === 'over') {
     drawIcon(context, 'dizzy', FIELD.width / 2, 330, BALL_COLOR, 4)
-    drawPrompt('retry', 420)
   }
   if ((game.phase === 'completed' || game.phase === 'over') && isNewBest(best)) {
     // 王冠をかぶせて、最高得点を更新したことを知らせる
@@ -498,7 +495,6 @@ function frame(now: number) {
   // 別のタブから戻ったときに一気に動かないよう、1回に進める時間を抑える
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
-  time += seconds
   pieces = movePieces(pieces, seconds)
   popup = fade(popup, seconds)
   notice = fade(notice, seconds)
@@ -507,6 +503,10 @@ function frame(now: number) {
   draw()
   const description = describe()
   if (canvas.getAttribute('aria-label') !== description) canvas.setAttribute('aria-label', description)
+  const text = promptText()
+  // 消えるときは、薄くなる間も同じ文を残す
+  if (text && prompt.textContent !== text) prompt.textContent = text
+  prompt.classList.toggle('shown', text !== '')
   requestAnimationFrame(frame)
 }
 
