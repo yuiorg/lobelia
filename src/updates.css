@@ -9,6 +9,7 @@ main {
 h2 {
   margin: 28px 0 8px;
   font-size: 1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 ul {
@@ -22,7 +23,7 @@ ul {
 
 main li {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 36px minmax(0, 1fr);
   column-gap: 12px;
   padding: 12px 14px;
   line-height: 1.5;
@@ -48,14 +49,8 @@ li + li {
   font-weight: 600;
 }
 
-time {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
 p {
-  grid-column: 2 / -1;
+  grid-column: 2;
   margin: 0;
 }
 

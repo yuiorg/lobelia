@@ -19,8 +19,5 @@ export const readUpdates = (): Update[] => JSON.parse(read('./updates.json'))
 export const readNames = (): Record<string, string> =>
   Object.fromEntries([...read('./index.html').matchAll(/<a href="\.\/games\/([^/"]+)\/index\.html">([^<]+)</g)].map(([, game, name]) => [game, name]))
 
-/** 「2027/1/1」と「14:12」に分ける。 */
-export function splitTime(at: string): { day: string; time: string } {
-  const [date, time] = at.split('T')
-  return { day: date.split('-').map(Number).join('/'), time: `${Number(time.slice(0, 2))}${time.slice(2)}` }
-}
+/** 画面に出す、「2027/1/1」の形。時刻は並べる順番だけに使い、出さない。 */
+export const dayOf = (at: string): string => at.split('T')[0].split('-').map(Number).join('/')

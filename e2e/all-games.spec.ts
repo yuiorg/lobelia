@@ -5,8 +5,6 @@ import { PHONE, expect, test } from './support.ts'
 const games = readdirSync('games')
 
 test('一覧ページから、すべてのゲームを開いて戻れる', async ({ page }) => {
-  // ゲームが増えるほどページを開く回数が増えるので、待つ時間も本数に合わせる
-  test.setTimeout(games.length * 3000)
   await page.goto('')
   await expect(page.locator('li a')).toHaveCount(games.length)
   for (const game of games) {
@@ -20,7 +18,7 @@ test('一覧ページから、すべてのゲームを開いて戻れる', async
   }
 })
 
-test('一覧に、ゲームごとのアイコンと更新の日時が出る', async ({ page }) => {
+test('一覧に、ゲームごとのアイコンと更新日が出る', async ({ page }) => {
   await page.goto('')
   const icons = await page.locator('li img').evaluateAll((all) =>
     all.map((img) => ({ src: (img as HTMLImageElement).src, drawn: (img as HTMLImageElement).naturalWidth > 0 })),
@@ -29,7 +27,7 @@ test('一覧に、ゲームごとのアイコンと更新の日時が出る', as
   expect(new Set(icons.map(({ src }) => src)).size).toBe(games.length)
   const times = await page.locator('li time').allTextContents()
   expect(times).toHaveLength(games.length)
-  for (const time of times) expect(time).toMatch(/^20\d\d\/\d{1,2}\/\d{1,2} \d{1,2}:\d\d 更新$/)
+  for (const time of times) expect(time).toMatch(/^20\d\d\/\d{1,2}\/\d{1,2} 更新$/)
 })
 
 test('一覧でゲームを押すと反応が見え、戻ってきたときには残らない', async ({ page }) => {
@@ -73,15 +71,18 @@ test('タブのアイコンが、一覧とゲームのページで表示でき�
   }
 })
 
-test('更新情報を一覧から開いて戻れ、一覧の日時と同じ更新が載っている', async ({ page }) => {
+test('更新情報を一覧から開いて戻れ、一覧の更新日と同じ日に載っている', async ({ page }) => {
   await page.goto('')
-  const inList = await page.locator('li time').evaluateAll((all) => all.map((time) => time.getAttribute('datetime')!))
+  const inList = await page.locator('li a').evaluateAll((all) =>
+    all.map((link) => ({ name: link.querySelector('.name')!.textContent!, day: link.querySelector('time')!.dateTime })),
+  )
   await page.getByRole('link', { name: '更新情報' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('更新情報')
-  const names = await page.locator('li .name').allTextContents()
-  expect(names).not.toContain('')
-  const shown = await page.locator('li time').evaluateAll((all) => all.map((time) => time.getAttribute('datetime')!))
-  expect(shown).toEqual(expect.arrayContaining(inList))
+  for (const { name, day } of inList) {
+    // いちばん新しい更新が、一覧と同じ日にある
+    const latest = page.locator('section').filter({ has: page.locator('.name', { hasText: name }) }).first()
+    await expect(latest.locator('h2 time'), name).toHaveAttribute('datetime', day)
+  }
   await page.getByRole('link', { name: 'ゲーム一覧' }).click()
   await expect(page.locator('li a')).toHaveCount(games.length)
 })
