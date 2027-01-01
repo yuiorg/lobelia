@@ -204,6 +204,14 @@ test.describe('スマホ', () => {
     })
   }
 
+  // 実際の再読み込みはスマホのChromeの機能で、ここでは起きないので、止める指定がページに効いているかを調べる
+  for (const [path, expected] of [['index.html', 'auto'], ['updates.html', 'auto'], ...games.map((game) => [`games/${game}/index.html`, 'none'])]) {
+    test(`${path}: 下に引いたときの再読み込みを、${expected === 'none' ? '止める' : '止めない'}`, async ({ page }) => {
+      await page.goto(path)
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe(expected)
+    })
+  }
+
   for (const game of games) {
     test(`${game}: 横にはみ出さない`, async ({ page }) => {
       await page.goto(`games/${game}/index.html`)

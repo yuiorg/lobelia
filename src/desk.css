@@ -8,6 +8,8 @@
 }
 
 :root {
+  overscroll-behavior-y: auto;
+
   --wood: #e3a65c;
   --wood-light: #f0bd7a;
   --wood-dark: #9a5a24;

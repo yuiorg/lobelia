@@ -9,6 +9,8 @@
   font: 16px/1.6 -apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif;
   color: var(--text);
   background: var(--bg);
+  /* 遊んでいる途中に下へ引いても、ページが再読み込みされないようにする。ゲーム以外のページでは auto に戻す */
+  overscroll-behavior-y: none;
 }
 
 * {
