@@ -29,22 +29,27 @@
         </fieldset>
       </div>
       <div class="controls">
-        <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
+        <button id="undo" class="ending-hides" type="button" aria-label="1手戻す" data-icon="undo"></button>
         <div id="joker-home"></div>
-        <button id="restart" type="button" aria-label="新しく配る" data-icon="retry"></button>
+        <button id="restart" class="ending-hides" type="button" aria-label="新しく配る" data-icon="retry"></button>
       </div>
       <div class="stage">
         <div id="board" role="group" aria-label="盤面"></div>
         <button id="finish" type="button" aria-label="残りを片付ける" data-icon="cards fast" hidden></button>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-note panel-best result-rows panel-joker" hidden>
-          <h2 id="panel-title"></h2>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-note" hidden>
+          <h2 id="panel-title">リトライ？</h2>
           <p id="panel-note" class="spoken">今のゲームには戻れなくなります。</p>
-          <p id="panel-best"><span data-icon="crown"></span>最短時間！</p>
-          <dl id="result-rows"></dl>
-          <p id="panel-joker"><span data-icon="joker"></span>を使ったので、最高記録には載りません</p>
           <div class="actions">
-            <button id="continue" type="button" >続ける</button>
-            <button id="again" type="button">新しく配る</button>
+            <button id="continue" type="button">続ける</button>
+            <button id="deal" type="button">新しく配る</button>
+          </div>
+        </div>
+        <div id="result" class="ending" role="dialog" aria-labelledby="result-title" hidden>
+          <h2 id="result-title" class="good">クリア！</h2>
+          <div class="ending-result"></div>
+          <p id="result-joker" class="ending-later"><span data-icon="joker"></span>を使ったので、最高記録には載りません</p>
+          <div class="actions">
+            <button id="again" type="button">もう一度</button>
           </div>
         </div>
       </div>

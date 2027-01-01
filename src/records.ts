@@ -109,6 +109,15 @@ export function loadRanked(book: RecordBook): { records: Records; rank: number }
   return book.pending == null ? { records, rank: -1 } : addPlay(records, book.pending, book.lowerIsBetter, true)
 }
 
+/**
+ * いちばん新しい回が、最高記録の何番目か。入っていなければ -1。終わったあとに開き直して、recordPlay の rank が残っていないときに使う。
+ * 3位と同じ記録で入れなかった回だけは見分けられず、3位とみなす。
+ */
+export function rankOfLast({ best, recent: [last] }: Records): number {
+  if (last === undefined) return -1
+  return best.findLastIndex((entry) => scoreOf(entry) === scoreOf(last) && undosOf(entry) === undosOf(last))
+}
+
 type PlayOptions = {
   /** ジョーカーを使った回のように、最高記録に載せないとき。 */
   onlyRecent?: boolean

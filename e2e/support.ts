@@ -112,6 +112,17 @@ export async function hidePage(page: Page) {
 export const resultRows = (page: Page) =>
   page.locator('#result-rows > div').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' ')))
 
+/** 終わった画面の、大きい得点と、「新記録！」と、1位から3位まで。読み上げの文で返す。今回の行には「今回」が付く。 */
+export async function endingOf(page: Page) {
+  const ending = page.locator('.ending')
+  await expect(ending).toBeVisible()
+  return {
+    score: await ending.locator('.ending-score .spoken').textContent(),
+    record: await ending.locator('.ending-record:not(.spoken)').count() === 1,
+    ranking: await ending.locator('.ranking .spoken').allTextContents(),
+  }
+}
+
 /** 絵で見せている所の、読み上げの文。画面の絵と同じことを伝えている。 */
 export const spoken = (page: Page, selector: string) => page.locator(`${selector} .spoken`)
 

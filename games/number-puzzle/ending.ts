@@ -3,15 +3,6 @@ import { RECORD_COUNT, scoreOf } from '../../src/records.ts'
 
 /** 終わった盤面だけを見せておく時間（ミリ秒）。 */
 export const LOOK_MS = 1500
-/** 得点を数え上げる時間（ミリ秒）。 */
-export const COUNT_MS = 900
-
-/** 数え始めて elapsed ミリ秒後に見せる得点。だんだんゆっくりになる。 */
-export function countedScore(score: number, elapsed: number): number {
-  const rest = 1 - Math.min(elapsed / COUNT_MS, 1)
-  return Math.round(score * (1 - rest ** 3))
-}
-
 /** 合わさってできた数字が得点になるので、得点は4点ずつ増える。 */
 const SCORE_STEP = 4
 

@@ -1,6 +1,8 @@
 import { parseBest } from '../../src/best.ts'
 import { cardFace } from '../../src/cardView.ts'
-import { recordPlay } from '../../src/records.ts'
+import { setUpEnding } from '../../src/ending.ts'
+import type { Outcome } from '../../src/ending.ts'
+import { loadRecords, rankOfLast, recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
@@ -23,7 +25,6 @@ import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -40,10 +41,7 @@ const undoButton = element<HTMLButtonElement>('undo')
 const jokerHome = element('joker-home')
 const restartButton = element<HTMLButtonElement>('restart')
 const panel = element('panel')
-const panelTitle = element('panel-title')
-const panelNote = document.querySelector<HTMLElement>('#panel-note')!
-const panelJoker = element('panel-joker')
-const panelBest = element('panel-best')
+const dealButton = element<HTMLButtonElement>('deal')
 const continueButton = element<HTMLButtonElement>('continue')
 const againButton = element<HTMLButtonElement>('again')
 
@@ -56,6 +54,10 @@ const HELD_ORDER = 200
 const MOTION_MS = 200
 /** 配るときに、1枚ごとに遅らせる時間（ミリ秒）。 */
 const DEAL_DELAY = 15
+/** クリアしたあと、カードが飛び出してから結果を出すまでの時間と、1枚ごとの間、1枚が落ちる時間（ミリ秒）。 */
+const LOOK_MS = 2000
+const FLY_DELAY = 22
+const FLY_MS = 800
 /** 残りを自動で片付けるときの、1手ごとの間（ミリ秒）。 */
 const FINISH_MS = 90
 
@@ -115,6 +117,7 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 
 let game: Game
 let layout: Layout | null = null
+const ending = setUpEnding(element('result'), { sound: () => soundOn })
 /** 新しく配ってよいか聞いているか。 */
 let asking = false
 
@@ -252,31 +255,71 @@ function recordBook(drawCount: DrawCount): RecordBook {
   return { key: `solitaire-records-${drawCount}`, lowerIsBetter: true, oldBest: bests[drawCount] || null }
 }
 
-function recordBest() {
+/** 記録して、最高記録の何番目に入ったかを返す。 */
+function recordBest(): number {
   loadBest(game.drawCount)
   const onlyRecent = tableOf(game).jokerUsed
-  recordPlay(recordBook(game.drawCount), elapsed, { onlyRecent })
-  if (onlyRecent) return
+  const { rank } = recordPlay(recordBook(game.drawCount), elapsed, { onlyRecent })
   const { drawCount } = game
-  if (bests[drawCount] > 0 && bests[drawCount] <= elapsed) return
+  if (onlyRecent || (bests[drawCount] > 0 && bests[drawCount] <= elapsed)) return rank
   bests[drawCount] = elapsed
   save(bestKey(drawCount), String(elapsed))
+  return rank
+}
+
+/** クリアしたときの結果。rank を省くと、残っている記録から探す。 */
+function outcomeOf(rank?: number): Outcome {
+  const { drawCount, moves } = game
+  const { jokerUsed } = tableOf(game)
+  const records = loadRecords(recordBook(drawCount))
+  element('result-joker').hidden = !jokerUsed
+  return {
+    label: 'かかった時間',
+    score: elapsed,
+    details: [['手数', `${moves.length}手`]],
+    heading: `最短時間 ${drawCount}枚めくり`,
+    records,
+    rank: rank ?? (jokerUsed ? -1 : rankOfLast(records)),
+    celebrate: true,
+    speak: formatTime,
+    format: clockTime,
+  }
+}
+
+let flying: Animation[] = []
+
+/** 組札のカードが、Kから順に飛び出して落ちていく。 */
+function flyCards() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const { height } = boardElement.getBoundingClientRect()
+  const piles = tableOf(game).piles.filter((_, pile) => isFoundation(pile))
+  const order = Array.from({ length: 13 }, (_, i) => piles.map((pile) => pile[12 - i])).flat()
+  flying = order.map((card, i) => {
+    // 散らばり方は番号で決め、左へ大きく広げる。組札は右上にある
+    const x = -((i * 37) % 100) * 0.01 * boardElement.clientWidth * 0.8 + 20
+    return cardElements[card].animate(
+      [
+        { transform: 'none', easing: 'ease-out' },
+        { transform: `translate(${x * 0.35}px, -24px) rotate(${i % 2 ? 20 : -20}deg)`, offset: 0.3, easing: 'ease-in' },
+        { opacity: 1, offset: 0.9 },
+        // 下の端で消し、盤面の外に残さない
+        { opacity: 0, transform: `translate(${x}px, ${height - 40}px) rotate(${i % 2 ? 200 : -200}deg)` },
+      ],
+      { delay: MOTION_MS + i * FLY_DELAY, duration: FLY_MS, fill: 'forwards' },
+    )
+  })
+}
+
+function clearEnding() {
+  ending.close()
+  for (const animation of flying) animation.cancel()
+  flying = []
 }
 
 function renderPanel() {
-  const cleared = isCleared(tableOf(game))
   const best = bests[game.drawCount]
   showSign(bestText, `${icon('crown')}${clockTime(best)}`, best > 0 ? `最短 ${formatTime(best)}` : '')
-  panel.hidden = !cleared && !asking
-  if (panel.hidden) return
-  panelTitle.textContent = cleared ? 'クリア！' : 'リトライ？'
-  panelTitle.classList.toggle('cleared', cleared)
-  panelNote.hidden = cleared
-  showResultRows(cleared ? [['時間', clockTime(elapsed)], ['手数', `${game.moves.length}手`]] : [])
-  const { jokerUsed } = tableOf(game)
-  panelJoker.hidden = !cleared || !jokerUsed
-  panelBest.hidden = !cleared || jokerUsed || elapsed !== best
-  continueButton.hidden = cleared
+  panel.hidden = !asking
 }
 
 const gameKey = (drawCount: DrawCount) => `solitaire-game-${drawCount}`
@@ -311,10 +354,11 @@ function act(move: Move) {
   if (!isCleared(tableOf(game))) return
   // 記録と比べるときに端数でずれないように、1ミリ秒の単位にそろえる
   elapsed = Math.max(Math.round(elapsed), 1)
-  recordBest()
+  const rank = recordBest()
   saveGame()
   renderPanel()
-  againButton.focus({ preventScroll: true })
+  ending.start(LOOK_MS, outcomeOf(rank))
+  flyCards()
 }
 
 /** 残りを自動で片付けている間だけ true。 */
@@ -352,6 +396,7 @@ function undoMove() {
 
 function start(next: Game, time: number, motion: Motion) {
   stopFinishing()
+  clearEnding()
   hold = null
   markTarget(null)
   asking = false
@@ -360,6 +405,7 @@ function start(next: Game, time: number, motion: Motion) {
   game = next
   loadBest(game.drawCount)
   update(next, motion)
+  if (isCleared(tableOf(game))) ending.show(outcomeOf())
 }
 
 const startNew = (drawCount: DrawCount) => start(createGame(shuffleSolvable(Math.random, drawCount), drawCount), 0, 'deal')
@@ -454,7 +500,7 @@ boardElement.addEventListener('pointerdown', (event) => {
   // 2本目の指が触れたら拡大の操作なので、動かさない
   if (!event.isPrimary) return cancelHold()
   // ジョーカーの置き場は盤面の外にあり、リトライの確認やクリアの画面に隠れない
-  if (event.button !== 0 || finishing || !panel.hidden) return
+  if (event.button !== 0 || finishing || !panel.hidden || isCleared(tableOf(game))) return
   cancelHold()
   const target = event.target as HTMLElement
   const press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, to: null }
@@ -564,6 +610,7 @@ function onPress(button: HTMLElement, action: () => void) {
 }
 onPress(undoButton, undoMove)
 onPress(restartButton, askRestart)
+onPress(dealButton, restart)
 onPress(againButton, restart)
 onPress(continueButton, keepPlaying)
 onPress(finishButton, finish)

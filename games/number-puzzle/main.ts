@@ -2,7 +2,9 @@ import { parseBest } from '../../src/best.ts'
 import { loadRanked, recordPlay, scoreOf, toEntry, undosOf } from '../../src/records.ts'
 import type { Entry, RecordBook } from '../../src/records.ts'
 import { setUpRecords, undosPicture } from '../../src/recordsView.ts'
-import { unlockSound } from '../../src/sound.ts'
+import { hideConfetti, showConfetti } from '../../src/confetti.ts'
+import { COUNT_MS, ENDING_NOTES, countedScore, rankingRows } from '../../src/ending.ts'
+import { playNotes, unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
 import type { Direction } from '../../src/swipe.ts'
@@ -10,8 +12,7 @@ import { GOALS, hasReachedGoal, isStuck, slide } from './board.ts'
 import type { Size, Tile } from './board.ts'
 import { createGame, play, undo } from './game.ts'
 import type { Game } from './game.ts'
-import { COUNT_MS, LOOK_MS, countedScore, rankText } from './ending.ts'
-import { hideConfetti, rankingRows, showConfetti } from './endingView.ts'
+import { LOOK_MS, rankText } from './ending.ts'
 import { formatGame, parseGame } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
@@ -228,7 +229,7 @@ function showFinal() {
   // 新記録のほかは、表を見ればわかるので、読み上げだけにする
   finalRank.classList.toggle('spoken', rank !== 0)
   ranking.setAttribute('aria-label', `${board.size}×${board.size}の最高得点`)
-  ranking.innerHTML = rankingRows(records, rank)
+  ranking.innerHTML = rankingRows(records, rank, { speak: (score) => `${score}点`, undos: true })
 }
 
 /** 盤面を少し見せてから、結果の画面を出す。途中で押したら、finishEnding で最後まで飛ばす。 */
@@ -264,7 +265,7 @@ function finishEnding() {
   const { rank } = rankGame()
   if (rank < 0) return
   if (rank === 0 && !prefersStill()) showConfetti(stage)
-  if (soundOn) playSound({ type: rank === 0 ? 'record' : 'ranked' })
+  if (soundOn) playNotes(rank === 0 ? ENDING_NOTES.record : ENDING_NOTES.ranked, true)
 }
 
 /** 戻したり、別のゲームを始めたりするときに、演出を片付ける。 */

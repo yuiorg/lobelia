@@ -7,7 +7,7 @@ import type { Move } from '../games/solitaire/rules.ts'
 import { autoMove, finishMoves } from '../games/solitaire/auto.ts'
 import { formatGame } from '../games/solitaire/saved.ts'
 import { shuffleSolvable, solve } from '../games/solitaire/solver.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, resultRows, seededRandom, spoken, test } from './support.ts'
+import { PHONE, centerOf, createFinger, endingOf, expect, openGame, readRecords, reload, resultRows, seededRandom, spoken, test } from './support.ts'
 
 /** openGame と同じ順の乱数で配った、最初のゲームと、クリアまでの操作。 */
 const first = createGame(shuffleSolvable(seededRandom(), 1), 1)
@@ -43,8 +43,11 @@ async function drag(page: Page, game: Game, move: Exclude<Move, 'draw'>) {
 const names = (page: Page) => page.locator('.card').evaluateAll((all) => all.map((element) => element.getAttribute('aria-label')))
 
 async function resume(page: Page, game: Game, elapsed = 0) {
-  // ページを離れるときの保存で上書きされないように、開く直前に書き込む
-  await page.addInitScript((saved) => localStorage.setItem('solitaire-game-1', saved), formatGame({ game, elapsed }))
+  // ページを離れるときの保存で上書きされないように、開く直前に1回だけ書き込む
+  await page.addInitScript((saved) => {
+    if (!sessionStorage.getItem('resumed')) localStorage.setItem('solitaire-game-1', saved)
+    sessionStorage.setItem('resumed', 'yes')
+  }, formatGame({ game, elapsed }))
   await reload(page)
 }
 
@@ -113,14 +116,19 @@ test('最後の1枚を組札に重ねるとクリアになり、新しく配れ�
   const panel = page.getByRole('dialog', { name: 'クリア！' })
   await expect(panel).toBeHidden()
   await drag(page, game, solution.at(-1) as Exclude<Move, 'draw'>)
-  await expect(panel).toBeVisible()
-  expect(await resultRows(page)).toEqual(['時間 1:05', `手数 ${solution.length}手`])
+  await page.clock.runFor(1000)
+  await expect(panel, '少しの間、盤面を見せる').toBeHidden()
   await page.clock.runFor(5000)
+  await expect(panel).toBeVisible()
+  expect(await resultRows(page)).toEqual([`手数 ${solution.length}手`])
+  const result = { score: '1分05秒', record: true, ranking: ['1位 今回 1分05秒', '2位 なし', '3位 なし'] }
+  expect(await endingOf(page)).toEqual(result)
   await expect(spoken(page, '#time'), 'クリアしたら時計が止まる').toHaveText('1分05秒')
 
-  await expect(panel).toContainText('最短時間！')
   expect(await readRecords(page)).toEqual(['最高記録: 1位 1分05秒。直近3回: 前回 1分05秒', '最高記録: なし。直近3回: なし'])
-  await page.locator('#again').focus()
+  await reload(page)
+  expect(await endingOf(page), '開き直しても結果が残る').toEqual(result)
+  await expect(page.locator('#again')).toBeFocused()
 
   await page.keyboard.press('Enter')
   await expect(spoken(page, '#best')).toHaveText('最短 1分05秒')
@@ -161,9 +169,8 @@ test('最短より遅いクリアでは、記録を変えない。開き直し�
   const game = playAll(solution.slice(0, -1))
   await resume(page, game, 65_000)
   await drag(page, game, solution.at(-1) as Exclude<Move, 'draw'>)
-  const panel = page.getByRole('dialog', { name: 'クリア！' })
-  await expect(panel).toContainText('時間1:05')
-  await expect(page.getByText('最短時間！')).toBeHidden()
+  await page.clock.runFor(3000)
+  expect(await endingOf(page)).toEqual({ score: '1分05秒', record: false, ranking: ['1位 1分00秒', '2位 今回 1分05秒', '3位 なし'] })
   expect((await readRecords(page))[0]).toBe('最高記録: 1位 1分00秒、2位 1分05秒。直近3回: 前回 1分05秒')
   await expect(spoken(page, '#best')).toHaveText('最短 1分00秒')
 })
@@ -303,8 +310,9 @@ test('ジョーカーを使ってクリアした回は、最高記録に載ら�
   const game = playAll(moves.slice(0, -1))
   await resume(page, game, 65_000)
   await drag(page, game, moves.at(-1) as Exclude<Move, 'draw'>)
+  await page.clock.runFor(3000)
   await expect(page.getByRole('dialog', { name: 'クリア！' })).toContainText('最高記録には載りません')
-  await expect(page.getByText('最短時間！')).toBeHidden()
+  expect(await endingOf(page)).toEqual({ score: '1分05秒', record: false, ranking: ['1位 なし', '2位 なし', '3位 なし'] })
   expect((await readRecords(page))[0]).toBe('最高記録: なし。直近3回: 前回 1分05秒')
 })
 
@@ -350,6 +358,34 @@ test.describe('動きのある設定', () => {
     expect(await page.locator('.flip').count()).toBe(0)
     const order = await page.locator('.card').evaluateAll((all) => all.map((element) => Number((element as HTMLElement).style.zIndex)))
     expect(Math.max(...order), '手前に出したままのカードがない').toBeLessThanOrEqual(53)
+  })
+})
+
+test.describe('クリアしたあと', () => {
+  test.use({ ...PHONE, contextOptions: { reducedMotion: 'no-preference' } })
+
+  test('カードが飛び出す間に押すと、結果まで飛ぶだけで、次のゲームは始まらない', async ({ page }) => {
+    const game = playAll(solution.slice(0, -1))
+    await resume(page, game, 65_000)
+    const finger = await createFinger(page)
+    const { start, end } = await pointsOf(page, game, solution.at(-1) as Exclude<Move, 'draw'>)
+    await finger.swipe(start, end.x - start.x, end.y - start.y)
+    const again = page.locator('#again')
+    await page.clock.runFor(500)
+    await expect(again).toBeHidden()
+    const middle = await centerOf(page, '#restart')
+    await finger.down(middle)
+    await finger.up()
+    await expect(again).toBeVisible()
+    expect((await endingOf(page)).ranking[0]).toBe('1位 今回 1分05秒')
+    await finger.down({ x: middle.x, y: middle.y + 60 })
+    await finger.up()
+    await page.clock.runFor(3000)
+    await expect(again, 'ボタンのほかを押しても、結果に留まる').toBeVisible()
+    await finger.down(await centerOf(page, '#again'))
+    await finger.up()
+    await expect(page.locator('#result')).toBeHidden()
+    await expect(spoken(page, '#moves')).toHaveText('0手')
   })
 })
 

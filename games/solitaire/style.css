@@ -105,7 +105,7 @@ fieldset label:has(:focus-visible) {
 }
 
 /* 続けるボタンと並んだときは、続けるほうを目立たせる */
-#continue:not([hidden]) + #again,
+#continue + #deal,
 #restart {
   color: var(--accent);
   background: var(--surface);
@@ -307,31 +307,15 @@ button:disabled {
 }
 
 #panel[hidden],
-#panel-best[hidden],
-#panel-joker[hidden],
 button[hidden] {
   display: none;
 }
 
-#panel-best,
-#panel h2.cleared {
-  color: #a36d00;
-}
-
-#panel-best .icon {
-  margin-right: 4px;
-}
-
-#panel-best {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-#panel-joker {
+#result-joker {
   font-size: 0.9375rem;
 }
 
-#panel-joker .icon {
+#result-joker .icon {
   margin-right: 4px;
   color: #8f3fa6;
 }

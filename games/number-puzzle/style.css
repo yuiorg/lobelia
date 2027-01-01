@@ -512,67 +512,8 @@ main:has(#panel[data-state='over']:not([hidden])) .controls button {
   color: #c98a06;
 }
 
-#ranking {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-#ranking li {
-  border-radius: 10px;
-  color: var(--text);
-  background: #f1f5fb;
-}
-
-#ranking li.current {
-  background: #fff1c2;
-  box-shadow: inset 0 0 0 2px #d9a21b;
-}
-
-#ranking .sign {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 12px 3px 6px;
-}
-
-.medal {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 0.875rem;
-  background: #a87400;
-}
-
-#ranking li:nth-child(2) .medal {
-  background: #66728a;
-}
-
-#ranking li:nth-child(3) .medal {
-  background: #a2602d;
-}
-
-.now {
-  color: #8a5c00;
-  font-size: 0.875rem;
-}
-
-.rank-score {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 /* 数え終わるまでは、場所だけ空けておく */
-#panel[data-ending='count'] :is(#final-rank, #final h3, #ranking, .actions) {
+#panel[data-ending='count'] :is(#final-rank, #final h3, .ranking, .actions) {
   visibility: hidden;
 }
 
@@ -580,42 +521,8 @@ main:has(#panel[data-state='over']:not([hidden])) .controls button {
   animation: pop 500ms ease-out both;
 }
 
-#panel[data-ending='done'] #ranking li {
+#panel[data-ending='done'] .ranking li {
   animation: panel 250ms ease-out calc(var(--i) * 120ms) both;
-}
-
-.confetti {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.confetti i {
-  position: absolute;
-  top: -16px;
-  width: 8px;
-  height: 13px;
-  border-radius: 2px;
-  animation: confetti 1800ms linear var(--delay) both;
-}
-
-@keyframes confetti {
-  from {
-    opacity: 1;
-  }
-
-  80% {
-    opacity: 1;
-  }
-
-  to {
-    top: 100%;
-    opacity: 0;
-    translate: var(--drift);
-    rotate: var(--turn);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -677,7 +584,7 @@ p {
     --cell: 64px;
   }
 
-  #ranking .sign {
+  .ranking .sign {
     padding-block: 0;
   }
 }

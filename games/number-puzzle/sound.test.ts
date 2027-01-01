@@ -18,6 +18,4 @@ checkSounds({
   'merge 4096': merge(4096),
   reached: notesFor({ type: 'reached' }),
   over: notesFor({ type: 'over' }),
-  ranked: notesFor({ type: 'ranked' }),
-  record: notesFor({ type: 'record' }),
 })

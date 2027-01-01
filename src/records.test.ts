@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { addPlay, loadRanked, loadRecords, parseRecords, recordPlay, toEntry } from './records.ts'
+import { addPlay, loadRanked, loadRecords, parseRecords, rankOfLast, recordPlay, toEntry } from './records.ts'
 import type { Records } from './records.ts'
 
 const EMPTY: Records = { best: [], recent: [] }
@@ -12,6 +12,10 @@ it('最高記録は高い順、直近の記録は新しい順に、3つずつ残
 it('最高記録の何番目に入ったかがわかり、同じ点なら前からある記録が上になる', () => {
   const records = after(9, 7, 5)
   expect([10, 9, 8, 5, 1].map((score) => addPlay(records, score).rank)).toEqual([0, 1, 1, -1, -1])
+})
+
+it('開き直しても、いちばん新しい回が何位かがわかる', () => {
+  expect([after(), after(5, 9), after(5, 9, 7), after(9, 7, 5, 9), after(9, 7, 5, 1)].map(rankOfLast)).toEqual([-1, 0, 1, 1, -1])
 })
 
 it('保存した記録を読み、なかったり壊れていたりしたところは捨てる', () => {
