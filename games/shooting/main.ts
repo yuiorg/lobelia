@@ -7,18 +7,17 @@ import { load, save } from '../../src/storage.ts'
 import { DIFFICULTIES, bestKey } from './difficulty.ts'
 import type { Difficulty } from './difficulty.ts'
 import { draw } from './draw.ts'
-import type { Message } from './draw.ts'
 import { addEffects, advanceEffects, createEffects } from './effects.ts'
-import { BOSS_ENTER_SECONDS } from './enemies.ts'
 import { FIELD, STEP } from './field.ts'
-import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
+import { createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
 import type { GameEvent } from './game.ts'
+import { messageFor, resultDelay } from './message.ts'
+import type { State } from './message.ts'
 import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
 import { STAGES } from './stages.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import type { Icon } from '../../src/icons.ts'
 import { fillIcons, showButton, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -34,8 +33,6 @@ const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const SOUND_KEY = 'shooting-sound'
 const DIFFICULTY_KEY = 'shooting-difficulty'
 
-/** ready: 始める操作を待っている、ended: ゲームオーバーか全面クリアの画面 */
-type State = 'ready' | 'playing' | 'paused' | 'ended'
 let state: State = 'ready'
 
 const saved = load(DIFFICULTY_KEY)
@@ -129,15 +126,11 @@ function updateBest() {
 
 /** 終わった直後の操作で、結果の画面を飛ばさないようにする秒数。 */
 const RESULT_SECONDS = 1
-/** 全面クリアのあと、ボスの爆発を見せてから結果を出すまでの秒数。 */
-const AFTERGLOW_SECONDS = 1.5
-
-const resultDelay = () => (game.phase === 'completed' ? AFTERGLOW_SECONDS : 0)
 
 /** スペースキー、クリック、タップ。始める、再開する、もう一度遊ぶ。 */
 function press() {
   if (state === 'paused') return setState('playing')
-  if (state === 'playing' || (state === 'ended' && endedFor < resultDelay() + RESULT_SECONDS)) return
+  if (state === 'playing' || (state === 'ended' && endedFor < resultDelay(game) + RESULT_SECONDS)) return
   if (state === 'ended') reset()
   setState('playing')
   if (soundOn) playSound('start')
@@ -295,21 +288,7 @@ function resize() {
   canvas.height = Math.round(canvas.clientHeight * scale)
 }
 
-function message(): Message | null {
-  const prompt = (action: Icon): [Icon, Icon] => [usesTouch ? 'tap' : 'click', action]
-  const newBest = isNewBest ? best : undefined
-  if (state === 'ready') return { sign: 'ship', prompt: prompt('play') }
-  if (state === 'paused') return { sign: 'pause', prompt: prompt('play') }
-  if (state === 'ended' && endedFor < resultDelay()) return null
-  if (game.phase === 'over') return { sign: 'dizzy', score: game.score, newBest, prompt: prompt('retry') }
-  if (game.phase === 'completed') {
-    const bonus = { lives: game.lives, points: BONUS_PER_LIFE * game.lives }
-    return { sign: 'trophy', score: game.score, bonus, newBest, prompt: prompt('retry') }
-  }
-  if (game.phase === 'cleared') return game.time < AFTERGLOW_SECONDS ? null : { sign: 'check' }
-  if (game.boss && game.boss.age < BOSS_ENTER_SECONDS) return { sign: 'skull' }
-  return null
-}
+const message = () => messageFor({ state, game, endedFor, best, isNewBest, usesTouch })
 
 /** 画面は絵で伝えるので、画面を読み上げる人のために、同じことを文でも持たせる。 */
 function describe(): string {
@@ -319,8 +298,7 @@ function describe(): string {
     : state === 'paused' ? '一時停止中'
     : phase === 'over' ? 'ゲームオーバー'
     : phase === 'completed' ? '全面クリア'
-    : phase === 'cleared' ? '面クリア'
-    : 'プレイ中'
+    : message()?.title ?? 'プレイ中'
   return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボム ${bombs}`
 }
 

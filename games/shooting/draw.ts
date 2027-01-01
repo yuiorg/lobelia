@@ -56,12 +56,17 @@ const STARS = Array.from({ length: 50 }, (_, i) => ({
 /** 画面の中央に出す知らせ。 */
 export type Message = {
   sign: Icon
+  /** 何が起きたかを伝える短い言葉。 */
+  title: string
+  /** title を補う、小さな文。 */
+  note?: string
   score?: number
-  /** 残った機体の分のボーナス。 */
+  /** 全面クリアのときの、残りの数で入った得点。 */
   bonus?: { lives: number; points: number }
+  /** 更新した最高得点。 */
   newBest?: number
-  /** 押す操作と、押すと起きること。 */
-  prompt?: [action: Icon, result: Icon]
+  /** 次にする操作。 */
+  prompt?: string
 }
 
 export type View = {
@@ -281,18 +286,21 @@ function drawCount(context: CanvasRenderingContext2D, icon: Icon, count: number,
 
 const SIGN_COLORS: Partial<Record<Icon, string>> = { ship: '#2f6fc4', check: '#17804f', trophy: '#c98a06', skull: '#b8323f', dizzy: '#b8323f' }
 
-function drawMessage(context: CanvasRenderingContext2D, { sign, score, bonus, newBest, prompt }: Message) {
+function drawMessage(context: CanvasRenderingContext2D, { sign, title, note, score, bonus, newBest, prompt }: Message) {
   const x = FIELD.width / 2
-  const lines = Number(score !== undefined) + Number(bonus !== undefined) + Number(newBest !== undefined)
+  const rows = Number(score !== undefined) + Number(bonus !== undefined) + Number(newBest !== undefined)
   let y = 270
-  // 後ろの敵や弾と重なっても見えるように、板を敷く
+  // 後ろの敵や弾と重なっても読めるように、板を敷く
   context.fillStyle = 'rgb(13 22 48 / 0.82)'
   context.beginPath()
-  context.roundRect(x - 130, y - 64, 260, 128 + lines * 38 + (prompt ? 64 : 0), 16)
+  context.roundRect(x - 150, y - 64, 300, 176 + (note ? 34 : 0) + rows * 38 + (prompt ? 48 : 0), 16)
   context.fill()
   if (sign === 'dizzy') drawIcon(context, sign, x, y, SIGN_COLORS.dizzy!, 3.8)
   else drawBadge(context, sign, x, y, SIGN_COLORS[sign] ?? '#5b6b86', 42)
-  y += 74
+  y += 86
+  drawText(context, title, x, y, '700 32px', TEXT, 'center')
+  if (note) drawText(context, note, x, (y += 34), '600 20px', TEXT_MUTED, 'center')
+  y += 34
   const row = (icon: Icon, text: string, color: string) => {
     context.font = `700 24px ${FONT}`
     const width = context.measureText(text).width + 34
@@ -303,7 +311,5 @@ function drawMessage(context: CanvasRenderingContext2D, { sign, score, bonus, ne
   if (score !== undefined) row('star', String(score), TEXT)
   if (bonus) row('ship', `×${bonus.lives}  +${bonus.points}`, TEXT_MUTED)
   if (newBest !== undefined) row('crown', String(newBest), GOLD)
-  if (!prompt) return
-  drawIcon(context, prompt[0], x - 28, y + 14, TEXT, 1.5)
-  drawIcon(context, prompt[1], x + 28, y + 14, GOOD, 1.3)
+  if (prompt) drawText(context, prompt, x, y + 16, '700 24px', GOOD, 'center')
 }

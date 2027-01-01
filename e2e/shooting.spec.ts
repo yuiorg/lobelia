@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { FIELD } from '../games/shooting/field.ts'
 import { BULLET_RADIUS } from '../games/shooting/pattern.ts'
 import { PLAYER, START } from '../games/shooting/player.ts'
-import { PHONE, centerOf, createFinger, drawn, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
+import { PHONE, centerOf, createFinger, drawn, drawnTexts, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
 
 /** 自機の位置。当たり判定の丸から読む。 */
 async function player(page: Page) {
@@ -26,6 +26,7 @@ test.beforeEach(({ page }) => openGame(page, 'shooting'))
 
 test('スペースキーで始まり、矢印キーとマウスで動く', async ({ page }) => {
   expect(await described(page)).toContain('開始待ち')
+  expect(await drawnTexts(page)).toContain('クリックでスタート')
   await page.keyboard.press('ArrowLeft')
   await page.clock.runFor(500)
   expect(await player(page), '始めるまでは動かない').toEqual(START)
@@ -83,6 +84,7 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await expect(page.locator('[value=easy]')).toBeDisabled()
   await lose(page)
   expect(await described(page)).toContain('残り 0')
+  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['ゲームオーバー', 'クリックでもう一度']))
   const score = scoreOf(await described(page))
   const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点。直近3回: 前回 ${score}点`, none])
@@ -145,6 +147,7 @@ test.describe('スマホ', () => {
     await finger.swipe(center, -60, 0)
     await page.clock.runFor(50)
     expect(await described(page), 'すべらせただけでは始まらない').toContain('開始待ち')
+    expect(await drawnTexts(page)).toContain('タップでスタート')
 
     await finger.down(center)
     await finger.up()
