@@ -60,3 +60,69 @@ time {
 li a:hover {
   border-color: var(--accent);
 }
+
+/* ---- 押したときの動き。.chosen は index.ts が付ける ---- */
+
+li a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    scale 120ms ease-out,
+    background-color 120ms;
+}
+
+li a:active,
+li a.chosen {
+  border-color: var(--accent);
+  background: #dceafb;
+}
+
+li a:active {
+  scale: 0.96;
+}
+
+li a:active img {
+  scale: 0.88;
+}
+
+li img {
+  transition: scale 120ms ease-out;
+}
+
+li a.chosen img {
+  animation: hop 420ms ease-out;
+}
+
+@keyframes hop {
+  0% {
+    transform: scale(0.88);
+  }
+
+  35% {
+    transform: translateY(-5px) scale(1.18) rotate(-7deg);
+  }
+
+  65% {
+    transform: scale(0.96) rotate(4deg);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  li a,
+  li img {
+    transition: none;
+  }
+
+  li a:active,
+  li a:active img {
+    scale: none;
+  }
+
+  li a.chosen img {
+    animation: none;
+  }
+}

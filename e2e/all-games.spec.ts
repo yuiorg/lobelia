@@ -30,6 +30,22 @@ test('一覧に、ゲームごとのアイコンと更新の日時が出る', as
   for (const time of times) expect(time).toMatch(/^20\d\d\/\d{1,2}\/\d{1,2} \d{1,2}:\d\d 更新$/)
 })
 
+test('一覧でゲームを押すと反応が見え、戻ってきたときには残らない', async ({ page }) => {
+  await page.goto('')
+  // 開く途中の様子を調べられるように、ページは移らないようにする
+  await page.evaluate(() => addEventListener('click', (event) => event.preventDefault()))
+  await page.getByRole('link', { name: 'ソリティア' }).click()
+  const link = page.getByRole('link', { name: 'リバーシ' })
+  await link.click()
+  await expect(link).toHaveClass('chosen')
+  await expect(page.locator('li a.chosen')).toHaveCount(1)
+  expect(await link.locator('img').evaluate((img) => getComputedStyle(img).animationName)).toBe('hop')
+
+  // ブラウザが、離れる前の画面をそのまま出したとき
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await expect(page.locator('li a.chosen')).toHaveCount(0)
+})
+
 test('更新情報を一覧から開いて戻れ、一覧の日時と同じ更新が載っている', async ({ page }) => {
   await page.goto('')
   const inList = await page.locator('li time').evaluateAll((all) => all.map((time) => time.getAttribute('datetime')!))
