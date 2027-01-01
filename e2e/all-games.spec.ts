@@ -5,6 +5,8 @@ import { PHONE, expect, test } from './support.ts'
 const games = readdirSync('games')
 
 test('一覧ページから、すべてのゲームを開いて戻れる', async ({ page }) => {
+  // ゲームが増えるほどページを開く回数が増えるので、待つ時間も本数に合わせる
+  test.setTimeout(games.length * 3000)
   await page.goto('')
   await expect(page.locator('li a')).toHaveCount(games.length)
   for (const game of games) {
