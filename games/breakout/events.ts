@@ -8,4 +8,5 @@ export type GameEvent =
   | { type: 'defeat'; enemy: Enemy }
   | { type: 'combo'; combo: number }
   | { type: 'catch'; kind: ItemKind }
-  | { type: 'launch' | 'bounce' | 'wall' | 'shrink' | 'lost' | 'over' | 'cleared' | 'completed' }
+  | { type: 'blast'; x: number; y: number }
+  | { type: 'launch' | 'bounce' | 'wall' | 'floor' | 'shrink' | 'lost' | 'over' | 'cleared' | 'completed' }

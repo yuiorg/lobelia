@@ -9,6 +9,9 @@ import type { Wall } from './wall.ts'
 
 export const BALL = { radius: 8 } as const
 
+/** アイテムの床の高さ。バーの少し下に張る。 */
+export const FLOOR_Y = 618
+
 /** バーの端に当たったときの跳ね返る角度。真上を 0 とする（ラジアン）。 */
 export const MAX_BOUNCE_ANGLE = Math.PI / 3
 
@@ -54,19 +57,20 @@ export function splitBall(ball: Ball): Ball[] {
 
 /**
  * ボールを進める。当たったブロックは、返す blocks から除く。敵に当たったときは、返す enemy を null にする。
- * pierce なら、ブロックと敵を跳ね返らずに突き抜ける。
+ * floor があれば、バーの下へ落ちたボールを1回だけ跳ね返し、返す floor を false にする。
  */
 export function moveBall(
   ball: Ball,
   paddle: Paddle,
   blocks: readonly Block[],
   seconds: number,
-  { walls = [], enemy = null, pierce = false }: { walls?: readonly Wall[]; enemy?: Enemy | null; pierce?: boolean } = {},
-): { ball: Ball; blocks: readonly Block[]; enemy: Enemy | null; hitPaddle: boolean; hitWall: boolean } {
+  { walls = [], enemy = null, floor = false }: { walls?: readonly Wall[]; enemy?: Enemy | null; floor?: boolean } = {},
+): { ball: Ball; blocks: readonly Block[]; enemy: Enemy | null; floor: boolean; hitPaddle: boolean; hitWall: boolean } {
   const steps = Math.ceil(seconds / MAX_STEP)
   let next = ball
   let rest = blocks
   let foe = enemy
+  let hasFloor = floor
   let hitPaddle = false
   let hitWall = false
   for (let i = 0; i < steps; i++) {
@@ -74,6 +78,10 @@ export function moveBall(
     if (hitsPaddle(next, paddle)) {
       next = bounceOnPaddle(next, paddle)
       hitPaddle = true
+    }
+    if (hasFloor && next.vy > 0 && next.y > FLOOR_Y - BALL.radius) {
+      next = { ...next, y: FLOOR_Y - BALL.radius, vy: -next.vy }
+      hasFloor = false
     }
     for (const wall of walls) {
       const bounced = bounceOnWall(next, wall)
@@ -83,17 +91,17 @@ export function moveBall(
     if (foe) {
       const offset = offsetFrom(next.x, next.y, foe, ENEMY)
       if (Math.hypot(offset.dx, offset.dy) < BALL.radius) {
-        if (!pierce) next = bounce(next, offset)
+        next = bounce(next, offset)
         foe = null
       }
     }
     const hit = nearestHit(next, rest)
     if (hit) {
-      if (!pierce) next = bounce(next, offsetFrom(next.x, next.y, hit, BLOCK))
+      next = bounce(next, offsetFrom(next.x, next.y, hit, BLOCK))
       rest = rest.filter((block) => block !== hit)
     }
   }
-  return { ball: next, blocks: rest, enemy: foe, hitPaddle, hitWall }
+  return { ball: next, blocks: rest, enemy: foe, floor: hasFloor, hitPaddle, hitWall }
 }
 
 /** 同時に2つ以上に触れたときは、いちばん近い1つだけに当てる。 */

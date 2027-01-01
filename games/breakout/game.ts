@@ -1,6 +1,6 @@
 import { ballOnPaddle, isLost, launchBall, moveBall, splitBall } from './ball.ts'
 import type { Ball } from './ball.ts'
-import { createBlocks } from './blocks.ts'
+import { BLOCK, createBlocks, neighborsOf } from './blocks.ts'
 import type { Block } from './blocks.ts'
 import { comboBonus } from './combo.ts'
 import { ENEMY_WAIT, SHOT, createEnemy, moveEnemy } from './enemy.ts'
@@ -25,12 +25,8 @@ export const WIDE_SECONDS = 12
 /** 敵の弾に当たってから、バーが縮んでいる秒数。 */
 export const NARROW_SECONDS = 6
 
-/** アイテムを取ってから、ブロックを突き抜けている秒数。 */
-export const PIERCE_SECONDS = 5
-
-/** アイテムを取ってから、ボールが遅い秒数と、その間の速さの倍率。 */
-export const SLOW_SECONDS = 10
-const SLOW_RATE = 0.65
+/** 爆発のアイテムを1つ取ると、爆発する回数。 */
+export const BLASTS = 3
 
 /** 一度に動くボールの数の上限。 */
 export const MAX_BALLS = 5
@@ -50,10 +46,10 @@ export type Game = {
   wideSeconds: number
   /** 縮んだバーが元の長さに戻るまでの秒数。縮んでいなければ 0。 */
   narrowSeconds: number
-  /** ブロックを突き抜ける残りの秒数。 */
-  pierceSeconds: number
-  /** ボールが遅い残りの秒数。 */
-  slowSeconds: number
+  /** 当たったブロックの周りも一緒に壊れる、残りの回数。 */
+  blasts: number
+  /** 落ちたボールを1回だけ跳ね返す床があるか。 */
+  floor: boolean
   /** 動いているボール。アイテムを取ると増え、全部落とすと残り数が1つ減る。 */
   balls: readonly GameBall[]
   blocks: readonly Block[]
@@ -89,7 +85,7 @@ function startStage({ paddle, score, lives, bag }: Pick<Game, 'paddle' | 'score'
   return waitForLaunch({ stage, paddle, blocks, walls, ...enemy, score, lives, bag })
 }
 
-const NO_EFFECTS = { wideSeconds: 0, narrowSeconds: 0, pierceSeconds: 0, slowSeconds: 0, items: [], shots: [] } as const
+const NO_EFFECTS = { wideSeconds: 0, narrowSeconds: 0, blasts: 0, floor: false, items: [], shots: [] } as const
 
 /** ボールをバーに載せる。バーは元の長さに戻し、落ちてくる途中のアイテムと弾は消す。 */
 function waitForLaunch(
@@ -139,8 +135,6 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
     ;[wideSeconds, narrowSeconds] = [0, NARROW_SECONDS]
     events.push({ type: 'shrink' })
   }
-  const pierceSeconds = has('pierce') ? PIERCE_SECONDS : Math.max(game.pierceSeconds - seconds, 0)
-  const slowSeconds = has('slow') ? SLOW_SECONDS : Math.max(game.slowSeconds - seconds, 0)
   const lives = game.lives + caught.filter((item) => item.kind === 'life').length
   const paddle = resizePaddle(game.paddle, paddleWidth(wideSeconds, narrowSeconds))
 
@@ -149,13 +143,23 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
 
   let { blocks, score } = game
   let enemy = movedEnemy
+  let blasts = has('blast') ? BLASTS : game.blasts
+  let floor = game.floor || has('floor')
   const balls: GameBall[] = []
-  const ballSeconds = slowSeconds > 0 ? seconds * SLOW_RATE : seconds
   for (const before of has('multi') ? split(game.balls) : game.balls) {
-    const moved = moveBall(before, paddle, blocks, ballSeconds, { walls, enemy, pierce: pierceSeconds > 0 })
+    const moved = moveBall(before, paddle, blocks, seconds, { walls, enemy, floor })
     let { combo } = before
-    const rest = moved.blocks
-    for (const block of blocks.filter((block) => !rest.includes(block))) {
+    let rest = moved.blocks
+    const broken = blocks.filter((block) => !moved.blocks.includes(block))
+    for (const block of [...broken]) {
+      if (blasts === 0) break
+      blasts--
+      const around = neighborsOf(block, rest)
+      rest = rest.filter((other) => !around.includes(other))
+      broken.push(...around)
+      events.push({ type: 'blast', x: block.x + BLOCK.width / 2, y: block.y + BLOCK.height / 2 })
+    }
+    for (const block of broken) {
       combo++
       score += block.score + comboBonus(combo)
       events.push({ type: 'break', block, combo })
@@ -168,7 +172,9 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
       combo = 0
       events.push({ type: 'bounce' })
     }
-    ;({ blocks, enemy } = moved)
+    if (floor && !moved.floor) events.push({ type: 'floor' })
+    ;({ enemy, floor } = moved)
+    blocks = rest
     if (!isLost(moved.ball)) balls.push({ ...moved.ball, combo })
   }
   let { bag } = game
@@ -184,8 +190,8 @@ export function advance(current: Game, direction: Direction, seconds: number, ra
     paddle,
     wideSeconds,
     narrowSeconds,
-    pierceSeconds,
-    slowSeconds,
+    blasts,
+    floor,
     balls,
     blocks,
     items: [...items, ...dropped],

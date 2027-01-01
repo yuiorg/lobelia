@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BALL, MAX_BOUNCE_ANGLE, ballOnPaddle, isLost, launchBall, moveBall as moveAll, splitBall } from './ball.ts'
+import { BALL, FLOOR_Y, MAX_BOUNCE_ANGLE, ballOnPaddle, isLost, launchBall, moveBall as moveAll, splitBall } from './ball.ts'
 import type { Ball } from './ball.ts'
 import { BLOCK, createBlocks } from './blocks.ts'
 import type { Block } from './blocks.ts'
@@ -86,12 +86,12 @@ describe('3つに分ける', () => {
   })
 })
 
-it('突き抜けるボールは、向きを変えずに並んだブロックを続けて壊す', () => {
-  const column = [0, 1, 2].map((row): Block => ({ x: 200, y: 200 + row * 28, row, score: 10, hasItem: false }))
-  const ball = { x: 220, y: 300, vx: 0, vy: -SPEED }
-  const result = moveAll(ball, paddle, column, 0.4, { pierce: true })
-  expect(result.blocks).toEqual([])
-  expect(result.ball).toMatchObject({ vx: 0, vy: -SPEED })
+it('床は、落ちてきたボールを1回だけ、速さを変えずに跳ね返す', () => {
+  const ball = { x: 20, y: FLOOR_Y - 20, vx: 30, vy: SPEED }
+  const result = moveAll(ball, paddle, [], 0.1, { floor: true })
+  expect(result).toMatchObject({ floor: false, ball: { vx: 30, vy: -SPEED } })
+  const again = moveAll(ball, paddle, [], 0.2, { floor: result.floor })
+  expect(isLost(again.ball)).toBe(true)
 })
 
 it('長く動かしても、壁の外へ出ず、速さも変わらない', () => {

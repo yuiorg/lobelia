@@ -12,6 +12,8 @@ const NOTES: Record<FixedEvent, Note[]> = {
   launch: [{ frequency: 330, to: 660, seconds: 0.12 }],
   bounce: [{ frequency: 262, seconds: 0.08 }],
   wall: [{ frequency: 196, seconds: 0.08 }],
+  floor: [{ frequency: 262, to: 523, seconds: 0.14 }],
+  blast: [{ frequency: 220, to: 70, seconds: 0.22, type: 'triangle' }],
   defeat: [
     { frequency: 440, to: 880, seconds: 0.12 },
     { frequency: 1175, at: 0.1, seconds: 0.18 },

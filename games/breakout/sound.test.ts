@@ -20,11 +20,12 @@ it('コンボが増えるほど、音が高くなる', () => {
 })
 
 const breaks = createBlocks(STAGES[0].rows).map((block) => [`break ${block.score}`, notesFor({ type: 'break', block, combo: 1 })])
-const others = (['launch', 'bounce', 'wall', 'shrink', 'lost', 'over', 'cleared', 'completed'] as const).map((type) => [
+const others = (['launch', 'bounce', 'wall', 'floor', 'shrink', 'lost', 'over', 'cleared', 'completed'] as const).map((type) => [
   type,
   notesFor({ type }),
 ])
 const defeat = ['defeat', notesFor({ type: 'defeat', enemy: createEnemy() })]
+const blast = ['blast', notesFor({ type: 'blast', x: 0, y: 0 })]
 const caught = ['catch', notesFor({ type: 'catch', kind: 'wide' })]
 const combos = [2, 5, 11].map((combo) => [`combo ${combo}`, notesFor({ type: 'combo', combo })])
-checkSounds(Object.fromEntries([...breaks, ...others, defeat, caught, ...combos]))
+checkSounds(Object.fromEntries([...breaks, ...others, defeat, blast, caught, ...combos]))

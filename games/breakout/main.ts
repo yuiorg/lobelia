@@ -1,4 +1,4 @@
-import { BALL } from './ball.ts'
+import { BALL, FLOOR_Y } from './ball.ts'
 import { createBest, isNewBest, updateBest } from './best.ts'
 import { BLOCK } from './blocks.ts'
 import { comboBonus } from './combo.ts'
@@ -54,6 +54,8 @@ const keys = { left: false, right: false }
 let game = createGame()
 /** 飛び散っている途中のかけら。 */
 let pieces: Piece[] = []
+/** 広がっている途中の爆発。 */
+let blasts: { x: number; y: number; life: number }[] = []
 /** 壊した場所に浮かべる、得点の数字。life は 1 から始まり、0 になると消える。 */
 let popup: Popup | null = null
 /** 取ったアイテムの絵。何を取ったか分かるように、バーの上に大きく見せる。 */
@@ -102,8 +104,11 @@ function popupFor(event: GameEvent): Popup | null {
 
 /** 次の状態に変え、その間に起きたことに音と演出を付ける。 */
 function update(next: Game) {
+  if (soundOn) {
+    // 爆発で一度に何個も壊れたときは、同じ種類の音を重ねず、最後の1つだけ鳴らす
+    for (const event of new Map(next.events.map((event) => [event.type, event])).values()) playSound(event)
+  }
   for (const event of next.events) {
-    if (soundOn) playSound(event)
     popup = popupFor(event) ?? popup
     if (event.type === 'catch') {
       notice = { kind: event.kind, x: next.paddle.x + next.paddle.width / 2, y: PADDLE.y - 32, life: 1.2 }
@@ -113,6 +118,7 @@ function update(next: Game) {
     }
     if (reducedMotion.matches) continue
     if (event.type === 'break') pieces.push(...breakBlock(event.block, Math.random))
+    if (event.type === 'blast') blasts.push({ x: event.x, y: event.y, life: 1 })
     if (event.type === 'defeat') pieces.push(...breakBlock({ ...event.enemy, row: 0, score: 0, hasItem: false }, Math.random))
   }
   if (next.phase !== 'playing') comboView.clear()
@@ -296,9 +302,36 @@ function isLit(seconds: number): boolean {
   return seconds > 0 && (seconds >= 3 || seconds % 0.6 >= 0.3)
 }
 
-function ballColor({ pierceSeconds, slowSeconds }: Game): string {
-  if (isLit(pierceSeconds)) return ITEM_COLORS.pierce
-  return isLit(slowSeconds) ? ITEM_COLORS.slow : BALL_COLOR
+/** 爆発が残っている間は、火の付いた爆弾にする。 */
+function drawBall(x: number, y: number) {
+  const bomb = game.blasts > 0
+  context.fillStyle = bomb ? ITEM_COLORS.blast : BALL_COLOR
+  context.beginPath()
+  context.arc(x, y, BALL.radius, 0, Math.PI * 2)
+  context.fill()
+  if (!bomb) return
+  // 残りの回数だけ、火花を出す
+  context.fillStyle = '#f2a51f'
+  for (let i = 0; i < game.blasts; i++) {
+    const angle = ((i - (game.blasts - 1) / 2) * Math.PI) / 4 - Math.PI / 2
+    context.beginPath()
+    context.arc(x + Math.cos(angle) * 13, y + Math.sin(angle) * 13, 3, 0, Math.PI * 2)
+    context.fill()
+  }
+}
+
+function drawBlast({ x, y, life }: { x: number; y: number; life: number }) {
+  const radius = 20 + (1 - life) * 70
+  context.globalAlpha = life * 0.7
+  context.fillStyle = '#f2a51f'
+  context.beginPath()
+  context.arc(x, y, radius, 0, Math.PI * 2)
+  context.fill()
+  context.fillStyle = '#fff3cf'
+  context.beginPath()
+  context.arc(x, y, radius * 0.55, 0, Math.PI * 2)
+  context.fill()
+  context.globalAlpha = 1
 }
 
 /** ブロックと違って壊れないことが分かるように、びょうを付けた金属の板にする。 */
@@ -388,6 +421,15 @@ function draw() {
   }
   context.globalAlpha = 1
 
+  blasts.forEach(drawBlast)
+
+  if (game.floor) {
+    context.fillStyle = ITEM_COLORS.floor
+    context.beginPath()
+    context.roundRect(4, FLOOR_Y, FIELD.width - 8, 6, 3)
+    context.fill()
+  }
+
   context.fillStyle = paddleColor(game)
   context.beginPath()
   context.roundRect(game.paddle.x, PADDLE.y, game.paddle.width, PADDLE.height, PADDLE.height / 2)
@@ -406,12 +448,7 @@ function draw() {
   if (game.phase === 'ready' || game.phase === 'playing') {
     game.walls.forEach(drawWall)
     if (game.enemy) drawEnemy(game.enemy)
-    context.fillStyle = ballColor(game)
-    for (const { x, y } of game.balls) {
-      context.beginPath()
-      context.arc(x, y, BALL.radius, 0, Math.PI * 2)
-      context.fill()
-    }
+    for (const { x, y } of game.balls) drawBall(x, y)
   }
 
   comboView.drawFront(context)
@@ -489,6 +526,7 @@ function frame(now: number) {
   const seconds = Math.min((now - previous) / 1000, 0.05)
   previous = now
   pieces = movePieces(pieces, seconds)
+  blasts = blasts.map((blast) => ({ ...blast, life: blast.life - seconds / 0.35 })).filter((blast) => blast.life > 0)
   popup = fade(popup, seconds)
   notice = fade(notice, seconds)
   if (!paused) update(advance(game, directionFromKeys(keys.left, keys.right), seconds))

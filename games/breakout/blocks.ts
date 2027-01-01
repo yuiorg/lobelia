@@ -27,6 +27,16 @@ export function createBlocks(rows: readonly string[]): Block[] {
   )
 }
 
+/** すぐ隣の、上下左右とななめのブロック。 */
+export function neighborsOf(block: Block, blocks: readonly Block[]): Block[] {
+  return blocks.filter(
+    (other) =>
+      other !== block &&
+      Math.abs(other.x - block.x) < (BLOCK.width + LAYOUT.gap) * 1.5 &&
+      Math.abs(other.y - block.y) < (BLOCK.height + LAYOUT.gap) * 1.5,
+  )
+}
+
 type Size = { width: number; height: number }
 
 /** 左上が box、大きさが size の四角の中でいちばん近い点から、(x, y) までのずれ。 */

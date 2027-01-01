@@ -5,10 +5,10 @@ import type { Paddle } from './paddle.ts'
 
 export const ITEM = { width: 40, height: 20, speed: 160 } as const
 
-/** wide: バーが伸びる、multi: ボールが増える、pierce: ブロックを突き抜ける、slow: ボールが遅くなる、life: 残りのボールが1つ増える */
-export type ItemKind = 'wide' | 'multi' | 'pierce' | 'slow' | 'life'
+/** wide: バーが伸びる、multi: ボールが増える、blast: 当たったブロックの周りも壊れる、floor: 落ちたボールを1回だけ跳ね返す、life: 残りのボールが1つ増える */
+export type ItemKind = 'wide' | 'multi' | 'blast' | 'floor' | 'life'
 
-const KINDS: readonly ItemKind[] = ['wide', 'multi', 'pierce', 'slow', 'life']
+const KINDS: readonly ItemKind[] = ['wide', 'multi', 'blast', 'floor', 'life']
 
 /**
  * 次に出るアイテムを、袋から1つ取り出す。袋が空なら、全種類を1つずつ入れて混ぜる。

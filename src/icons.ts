@@ -120,8 +120,8 @@ const ICONS = {
   flame: [area(FLAME)],
   wide: [line('M-7-4L-11 0-7 4M-11 0H11M7-4L11 0 7 4')],
   multi: [area(circle(-9, 0, 3.5)), area(circle(0, 0, 3.5)), area(circle(9, 0, 3.5))],
-  pierce: [line('M-11 0H11M6-5L11 0 6 5M-2-6V6')],
-  slow: [line(`${circle(0, 0, 6)}M0-3V0L3 1.5`)],
+  blast: [area(circle(-3, 2, 4.5)), line('M0-1l2.5-2M6-5.5V-6M7.5-3h.8M7.5-5l.6-.6')],
+  floor: [line('M-11 6.5H11', 2.6), line('M0 2V-7M-4-3.5L0-7.5 4-3.5')],
   life: [area('M0 6C-11-1-5-9 0-3C5-9 11-1 0 6z')],
 
   // ---- マインスイーパー ----

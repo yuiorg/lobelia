@@ -9,8 +9,8 @@ type Context = CanvasRenderingContext2D
 export const ITEM_COLORS: Readonly<Record<ItemKind, string>> = {
   wide: '#17804f',
   multi: '#2563c9',
-  pierce: '#7a3cc2',
-  slow: '#0b7a86',
+  blast: '#3a3550',
+  floor: '#0b7a86',
   life: '#c93a78',
 }
 

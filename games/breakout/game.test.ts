@@ -4,11 +4,11 @@ import { ballOnPaddle } from './ball.ts'
 import { BLOCK, createBlocks } from './blocks.ts'
 import { ENEMY, ENEMY_WAIT, SHOT, createEnemy } from './enemy.ts'
 import {
+  BLASTS,
   BONUS_PER_LIFE,
   LIVES,
   NARROW_SECONDS,
   MAX_BALLS,
-  PIERCE_SECONDS,
   WIDE_SECONDS,
   advance,
   createGame,
@@ -127,10 +127,10 @@ describe('アイテム', () => {
   }
 
   it('? のブロックを壊すと、袋の先頭のアイテムが落ちる。ほかのブロックからは落ちない', () => {
-    const start: Game = { ...createGame(), bag: ['slow', 'multi'] }
+    const start: Game = { ...createGame(), bag: ['floor', 'multi'] }
     const index = start.blocks.findIndex((block) => block.hasItem)
     const { items, bag } = hitOnly(start, index)
-    expect(items).toMatchObject([{ kind: 'slow' }])
+    expect(items).toMatchObject([{ kind: 'floor' }])
     expect(items[0].x + ITEM.width / 2).toBeCloseTo(start.blocks[index].x + BLOCK.width / 2)
     expect(bag).toEqual(['multi'])
     expect(hitOnly(start, 0)).toMatchObject({ items: [], bag: start.bag })
@@ -153,19 +153,25 @@ describe('アイテム', () => {
     expect(advance(many, 0, 0.05).balls).toHaveLength(MAX_BALLS)
   })
 
-  it('ゆっくりのアイテムを取っている間は、進む距離が短くなる', () => {
-    const moved = (kind: ItemKind) => {
-      const game = { ...aboutToCatch(kind), balls: [{ x: 200, y: 400, vx: 0, vy: -SPEED, combo: 0 }] }
-      return 400 - advance(game, 0, 0.05).balls[0].y
-    }
-    expect(moved('slow')).toBeGreaterThan(0)
-    expect(moved('slow')).toBeLessThan(moved('wide') * 0.8)
+  it('爆発のアイテムを取ると、決まった回数だけ、当たったブロックの周りも壊れる。ボールは跳ね返る', () => {
+    const start = { ...createGame(), blocks: createBlocks(['.......#', '###.....', '###.....', '###.....']) }
+    const game = advance({ ...start, ...aboutToCatch('blast'), blocks: start.blocks }, 0, 0.05)
+    expect(game.blasts).toBe(BLASTS)
+    const hit = start.blocks[8]
+    const ball = { x: hit.x + BLOCK.width / 2, y: hit.y + BLOCK.height + 15, vx: 0, vy: -SPEED, combo: 0 }
+    const after = advance({ ...game, balls: [ball] }, 0, 0.05)
+    // いちばん下の段の真ん中に当たり、下の2段の6つが消える。離れたブロックと、いちばん上の段は残る
+    expect(after.blocks).toEqual(start.blocks.slice(0, 4))
+    expect(after).toMatchObject({ blasts: BLASTS - 1, balls: [{ vy: SPEED, combo: 6 }] })
   })
 
-  it('突き抜けるアイテムは、決まった時間で終わる', () => {
-    const game = advance(aboutToCatch('pierce'), 0, 0.05)
-    expect(game.pierceSeconds).toBe(PIERCE_SECONDS)
-    expect(run(game, PIERCE_SECONDS + 0.5).pierceSeconds).toBe(0)
+  it('床のアイテムを取ると、落ちたボールが1回だけ戻ってくる', () => {
+    const game = advance(aboutToCatch('floor'), 0, 0.05)
+    expect(game.floor).toBe(true)
+    const falling = { ...game, balls: [{ x: 20, y: 590, vx: 0, vy: SPEED, combo: 3 }] }
+    const saved = run(falling, 0.2)
+    expect(saved).toMatchObject({ floor: false, lives: LIVES, balls: [{ vy: -SPEED, combo: 3 }] })
+    expect(run({ ...falling, floor: false }, 0.5)).toMatchObject({ phase: 'ready', lives: LIVES - 1 })
   })
 
   it('残りが増えるアイテムは、1つ増やす', () => {
@@ -187,9 +193,9 @@ describe('アイテム', () => {
   })
 
   it('ボールを落とすか、次の面へ進むと、バーは元の長さに戻り、アイテムは消える', () => {
-    const wide = { ...advance(aboutToCatch(), 0, 0.05), items: [{ x: 0, y: 100, kind: 'wide' as const }], pierceSeconds: 3, slowSeconds: 3 }
-    const reset = { phase: 'ready', items: [], wideSeconds: 0, pierceSeconds: 0, slowSeconds: 0, paddle: { width: PADDLE.width } }
-    expect(drop(wide)).toMatchObject(reset)
+    const wide = { ...advance(aboutToCatch(), 0, 0.05), items: [{ x: 0, y: 100, kind: 'wide' as const }], blasts: 2, floor: true }
+    const reset = { phase: 'ready', items: [], wideSeconds: 0, blasts: 0, floor: false, paddle: { width: PADDLE.width } }
+    expect(drop({ ...wide, floor: false })).toMatchObject(reset)
     expect(press({ ...wide, phase: 'cleared' }, 0)).toMatchObject(reset)
   })
 })
