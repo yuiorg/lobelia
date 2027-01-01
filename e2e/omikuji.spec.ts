@@ -78,8 +78,14 @@ test('保存できないブラウザでも引けて、開き直しても同じ�
   expect(await result(page)).toBe(first)
 })
 
-test('今日のゲームを開ける', async ({ page }) => {
+test('今日のゲームは、アイコンと名前のボタンで出し、押すと弾んでから開く', async ({ page }) => {
   await draw(page)
+  await expect(page.locator('#game')).toHaveCSS('text-decoration-line', 'none')
+  await expect.poll(() => page.locator('#game img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  // 開く前の見た目を確かめるために、1回だけ移動を止める
+  await page.evaluate(() => addEventListener('click', (event) => event.preventDefault(), { once: true }))
+  await page.locator('#game').click()
+  await expect(page.locator('#game')).toHaveClass('chosen')
   const name = await page.locator('#game').innerText()
   await page.locator('#game').click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)

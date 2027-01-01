@@ -1,3 +1,4 @@
+import { setUpChosen } from '../../src/chosen.ts'
 import { setUpDialog } from '../../src/dialog.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { fillIcons, showSound } from '../../src/signs.ts'
@@ -70,6 +71,9 @@ function drawToday(now: Date): Fortune {
 
 // ---- 画面 ----
 
+/** それぞれのゲームのアイコン。 */
+const ICONS = import.meta.glob<string>('../*/icon.svg', { eager: true, query: '?url', import: 'default' })
+
 /** 画面が今どの日の分か。 */
 let day = ''
 let shaking = false
@@ -96,8 +100,9 @@ function showSlip({ date, rank, message, color, number, game }: Fortune) {
   // 引いたあとで一覧から消えたゲームは出さない
   element('game-row').hidden = !(game in GAMES)
   const link = element<HTMLAnchorElement>('game')
-  link.textContent = GAMES[game] ?? ''
   link.href = `../${game}/index.html`
+  element('game-name').textContent = GAMES[game] ?? ''
+  element<HTMLImageElement>('game-icon').src = ICONS[`../${game}/icon.svg`] ?? ''
   element('message').textContent = `${dateName(date)}の運勢は、${rank}。${message}`
 }
 
@@ -163,6 +168,7 @@ function renderDays() {
   )
 }
 
+setUpChosen([element<HTMLAnchorElement>('game')])
 setUpHelp()
 setUpDialog(element<HTMLButtonElement>('records-button'), element<HTMLDialogElement>('records'), { onOpen: renderDays })
 syncDay()

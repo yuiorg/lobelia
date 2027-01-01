@@ -72,31 +72,13 @@ h1 {
   transition: scale 120ms ease-out;
 }
 
-/* 押すと沈んで弾む。.chosen は index.ts が付ける */
+/* 押すと沈んで弾む。.chosen は chosen.ts が付ける */
 .desk a:active {
   scale: 0.9;
 }
 
 .desk a.chosen {
   animation: hop 420ms ease-out;
-}
-
-@keyframes hop {
-  0% {
-    transform: scale(0.88);
-  }
-
-  35% {
-    transform: translateY(-5px) scale(1.18) rotate(-7deg);
-  }
-
-  65% {
-    transform: scale(0.96) rotate(4deg);
-  }
-
-  100% {
-    transform: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

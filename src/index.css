@@ -361,7 +361,7 @@ ul.moving {
   pointer-events: none;
 }
 
-/* ---- 押したときの動き。.chosen は index.ts が付ける ---- */
+/* ---- 押したときの動き。.chosen は chosen.ts が付ける ---- */
 
 li a {
   -webkit-tap-highlight-color: transparent;

@@ -24,7 +24,7 @@ p {
 #stage {
   display: grid;
   place-items: center;
-  min-height: 430px;
+  min-height: 480px;
 }
 
 #box {
@@ -156,8 +156,53 @@ dd {
   font-weight: 700;
 }
 
-dd a {
-  padding: 8px 0;
+/* 今日のゲーム。一覧のお気に入りのボタンと同じ、縁と厚みのあるボタンにする */
+#game-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+#game-row dd {
+  width: 100%;
+}
+
+#game {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 10px;
+  border: 1.5px solid #9ecbee;
+  border-radius: 16px;
+  color: var(--text);
+  line-height: 1.35;
+  text-decoration: none;
+  background: #fff;
+  box-shadow: 0 4px 0 #9ecbee;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    scale 120ms ease-out,
+    translate 120ms ease-out;
+}
+
+#game img {
+  flex: none;
+  border-radius: 11px;
+}
+
+/* 押すと沈み、アイコンが弾む。.chosen は chosen.ts が付ける */
+#game:active {
+  translate: 0 3px;
+  scale: 0.96;
+}
+
+#game.chosen img {
+  animation: hop 420ms ease-out;
 }
 
 #swatch {
@@ -248,7 +293,17 @@ dd a {
 
 @media (prefers-reduced-motion: reduce) {
   .shaking svg,
-  #slip.opening {
+  #slip.opening,
+  #game.chosen img {
     animation: none;
+  }
+
+  #game {
+    transition: none;
+  }
+
+  #game:active {
+    translate: none;
+    scale: none;
   }
 }
