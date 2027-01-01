@@ -1,27 +1,30 @@
 import { REELS, TYPES } from './types.ts'
 import type { Type } from './types.ts'
 
-/** 1日ぶんのリール。止めた所の絵の id を、まだ回っているリールでは null を入れる。 */
+/** 1日ぶんのリール。止めた文字を、まだ回っているリールでは null を入れる。 */
 export type Day = { date: string; stops: readonly (string | null)[] }
 
 export const newDay = (date: string): Day => ({ date, stops: REELS.map(() => null) })
 
-/** 見えている位置から、止まる絵の番号を決める。いちばん真ん中に近い絵で止まる。 */
+/** 見えている位置から、止まる文字の番号を決める。いちばん真ん中に近い文字で止まる。 */
 export const nearest = (position: number) => Math.round(position)
 
-/** 番号は止まらずに増えていくので、絵の数で割った余りで絵を決める。 */
-export const stopAt = (reel: number, index: number): string => REELS[reel].stops[index % REELS[reel].stops.length].id
+/** 番号は止まらずに増えていくので、文字の数で割った余りで文字を決める。 */
+export const stopAt = (reel: number, index: number): string => REELS[reel][index % REELS[reel].length].letter
 
 /** リールを1本止める。もう止まっていれば、前のまま残す。 */
-export const withStop = (day: Day, reel: number, id: string): Day => ({
+export const withStop = (day: Day, reel: number, letter: string): Day => ({
   ...day,
-  stops: day.stops.map((stop, i) => stop ?? (i === reel ? id : null)),
+  stops: day.stops.map((stop, i) => stop ?? (i === reel ? letter : null)),
 })
 
-/** 全部止まっていれば、そのタイプ。まだなら undefined。 */
-export const typeOf = ({ stops }: Day): Type | undefined => TYPES.find(({ key }) => key === stops.join('-'))
+/** 「ENFP-AC」の形にする。 */
+const codeOf = (stops: Day['stops']) => `${stops.slice(0, 4).join('')}-${stops.slice(4).join('')}`
 
-const isStop = (reel: number, stop: unknown) => stop === null || REELS[reel].stops.some(({ id }) => id === stop)
+/** 全部止まっていれば、そのタイプ。まだなら undefined。 */
+export const typeOf = ({ stops }: Day): Type | undefined => TYPES.find(({ key }) => key === codeOf(stops))
+
+const isStop = (reel: number, stop: unknown) => stop === null || REELS[reel].some(({ letter }) => letter === stop)
 
 /** 保存した文字列から、その日の分を読む。別の日の分や、読めないものは、まだ回していないことにする。 */
 export function parseDay(saved: string | null, today: string): Day {

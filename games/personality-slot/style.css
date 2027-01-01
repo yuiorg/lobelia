@@ -18,12 +18,6 @@ p {
   margin: 0;
 }
 
-.picture {
-  display: block;
-  flex: none;
-  pointer-events: none;
-}
-
 /* ---- おもちゃのスロット ---- */
 
 #machine {
@@ -55,13 +49,17 @@ p {
 
 #reels {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  /* 4文字と2文字の間を、少し空ける */
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 1px repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.reel:nth-child(5) {
+  grid-column: 6;
 }
 
 .reel {
   display: grid;
-  gap: 8px;
   padding: 0;
   border: 0;
   color: #17463f;
@@ -77,33 +75,27 @@ p {
   cursor: default;
 }
 
-.reel-name {
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-/* 絵1枚ぶんの高さを --cell にし、真ん中の絵の上下に、隣の絵が少し見えるようにする */
+/* 1文字ぶんの高さを --cell にし、真ん中の文字の上下に、隣の文字が少し見えるようにする */
 .window {
-  --cell: 92px;
+  --cell: 66px;
 
   position: relative;
   display: block;
-  height: 134px;
+  height: 104px;
   overflow: hidden;
   border: 3px solid #2f8f80;
-  border-radius: 16px;
+  border-radius: 12px;
   background: #fffdf4;
 }
 
 .window::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgb(70 90 110 / 0.35), transparent 24%, transparent 76%, rgb(70 90 110 / 0.35));
+  background: linear-gradient(rgb(70 90 110 / 0.35), transparent 26%, transparent 74%, rgb(70 90 110 / 0.35));
   content: '';
 }
 
-/* 下から上へ並べ、下へ動かす。いちばん下は、1つ前の絵 */
+/* 下から上へ並べ、下へ動かす。いちばん下は、1つ前の文字 */
 .strip {
   position: absolute;
   bottom: calc(50% - var(--cell) * 1.5);
@@ -115,84 +107,94 @@ p {
   will-change: transform;
 }
 
-.strip .picture {
-  width: 76px;
-  max-width: calc(100% - 8px);
-  height: var(--cell);
-  margin: 0 auto;
+/* 2つの文字は色を変えて、回っていても見分けやすくする */
+.letter {
+  color: #2f6fc4;
+  font-family: 'Arial Rounded MT Bold', 'Hiragino Maru Gothic ProN', ui-rounded, 'Arial Black', Arial, sans-serif;
+  font-weight: 800;
 }
 
-.stop {
+.letter.second {
+  color: #d0561f;
+}
+
+.strip .letter {
   display: grid;
   place-items: center;
-  min-height: 48px;
-  border: 2px solid #b06d00;
-  border-radius: 14px;
-  color: #4d3000;
-  font-weight: 700;
-  background: #ffd65c;
-  box-shadow: 0 4px 0 #b06d00;
-}
-
-.reel:disabled .stop {
-  border-color: #3d9a8b;
-  color: #2b7166;
-  background: #7ed3c2;
-  box-shadow: 0 4px 0 #3d9a8b;
-}
-
-/* 止めたあとは、ボタンが押し込まれたままになる */
-.reel.stopped .stop {
-  translate: 0 4px;
-  box-shadow: none;
+  height: var(--cell);
+  font-size: 2.75rem;
+  line-height: 1;
 }
 
 .reel.stopped .window {
   border-color: #c98a06;
 }
 
-/* 結果が出たら、止めるボタンをしまって、結果に場所をゆずる */
-.done .stop {
+/* 止めた文字の意味。止める前から場所を空けておく */
+.short {
+  min-height: 1.6em;
+  margin-top: 4px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 結果が出たら、リールを低くして、結果に場所をゆずる。意味は結果に出す */
+.done .window {
+  height: 76px;
+}
+
+.done .short {
   display: none;
 }
 
-.done .window {
-  height: 96px;
-}
-
-/* ---- 回すボタン ---- */
+/* ---- 回すボタンと止めるボタン。続けて押せるように、同じ場所に出す ---- */
 
 #controls {
   display: grid;
-  place-items: center;
-  min-height: 60px;
+  justify-items: center;
+  align-content: start;
+  gap: 14px;
+  min-height: 110px;
   margin-top: 30px;
   text-align: center;
 }
 
-#start {
-  min-width: 220px;
-  min-height: 56px;
+#action {
+  width: min(100%, 260px);
+  min-height: 64px;
   padding: 6px 20px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   color: #fff;
   font: inherit;
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
   background: var(--accent);
-  box-shadow: 0 4px 0 #1f4f92;
+  box-shadow: 0 5px 0 #1f4f92;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-#start:active {
-  translate: 0 3px;
+#action.spinning {
+  color: #4d3000;
+  background: #ffd65c;
+  box-shadow: 0 5px 0 #b06d00;
+}
+
+#action:active {
+  translate: 0 4px;
   box-shadow: 0 1px 0 #1f4f92;
 }
 
+#action.spinning:active {
+  box-shadow: 0 1px 0 #b06d00;
+}
+
 #hint {
-  font-size: 1.125rem;
-  font-weight: 700;
+  color: var(--text-muted);
 }
 
 /* ---- 結果。ノートの切れ端を、テープで留めたように見せる ---- */
@@ -253,34 +255,33 @@ p {
 }
 
 #traits {
-  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  margin: 12px 0 0;
 }
 
 #traits div {
-  display: grid;
-  grid-template-columns: 38px 1fr;
-  column-gap: 12px;
+  display: flex;
   align-items: center;
-  padding: 5px 0;
+  gap: 8px;
+  min-height: 42px;
   border-top: 1px solid #cfe0f2;
 }
 
-#traits .picture {
-  grid-row: span 2;
-  width: 38px;
-  height: 38px;
-}
-
 #traits dt {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  line-height: 1.3;
+  flex: none;
+  width: 1.5rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  text-align: center;
 }
 
 #traits dd {
   margin: 0;
+  font-size: 0.9375rem;
   font-weight: 700;
-  line-height: 1.4;
+  white-space: nowrap;
 }
 
 #progress {
@@ -309,79 +310,90 @@ p {
   font-weight: 700;
 }
 
+/* はじめの4文字ごとのまとまりに、残りの2文字を4つずつ並べる */
 #found {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 3px;
-  margin: 10px 0 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
 #found li {
-  aspect-ratio: 1;
-  border-radius: 8px;
-  background: #e6edf6;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-align: center;
 }
 
+#found div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+#found span,
 #found button {
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 3px;
+  height: 30px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
-  background: #ffc9bd;
+  border-radius: 7px;
+  color: #8a98ad;
+  font: inherit;
+  font-size: 0.8125rem;
+  background: #e9eff7;
+}
+
+#found button {
+  color: #4d3000;
+  font-weight: 700;
+  background: #ffdc70;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
-
-/* 1本目のリールの絵で、色を分ける */
-#found [data-first='loupe'] {
-  background: #bfe3f8;
-}
-
-#found [data-first='dice'] {
-  background: #ffe28a;
-}
-
-#found [data-first='turtle'] {
-  background: #c5e8a4;
 }
 
 #found .chosen {
   outline: 3px solid var(--accent);
 }
 
-#found .picture {
-  width: 100%;
-  height: 100%;
-}
-
 #found-type {
   display: grid;
   align-content: center;
   justify-items: center;
-  min-height: 92px;
+  min-height: 78px;
   margin-top: 10px;
   text-align: center;
   line-height: 1.4;
 }
 
-#found-type div {
-  display: flex;
-  gap: 8px;
-}
-
-#found-type .picture {
-  width: 38px;
-  height: 38px;
+#found-type strong {
+  color: var(--accent);
+  font-size: 1.125rem;
 }
 
 #found-type span {
   color: var(--text-muted);
   font-size: 0.875rem;
+}
+
+/* 文字の意味を6行並べるので、ほかのゲームより詰める */
+#help .items {
+  gap: 6px;
+}
+
+#help li {
+  grid-template-columns: 64px 1fr;
+  font-size: 0.9375rem;
+}
+
+#help i {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 400;
 }
 
 /* 横向きのスマホでは、リールを低くして、回すボタンまで1画面に収める */
@@ -392,19 +404,15 @@ p {
   }
 
   .window {
-    height: 92px;
-  }
-
-  .stop {
-    min-height: 44px;
+    height: 84px;
   }
 
   #controls {
-    margin-top: 12px;
+    margin-top: 16px;
   }
 
   #found {
-    grid-template-columns: repeat(16, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 

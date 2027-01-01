@@ -23,8 +23,8 @@
         <div id="reels"></div>
       </div>
       <div id="controls">
-        <button id="start" type="button">回す</button>
-        <p id="hint" hidden>好きなところで止めよう</p>
+        <button id="action" type="button">回す</button>
+        <p id="hint" hidden>文字を押しても止まる</p>
       </div>
       <article id="result" tabindex="-1" hidden>
         <p id="date"></p>
@@ -44,12 +44,16 @@
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
       <ul class="items">
-        <li><span data-icon="tap"></span>「回す」を押し、回っている絵を押して、好きなところで止める</li>
-        <li><span data-icon="cards"></span>3つの絵の組み合わせで、64タイプのどれかに決まる</li>
-        <li><span data-icon="once"></span>回せるのは1日1回。止めた絵は、その日はずっと変わらない</li>
-        <li><span data-icon="clock"></span>夜の0時を過ぎると、新しく回せる</li>
+        <li><span data-icon="tap"></span>「回す」のあと「止める」を押すと、左から1文字ずつ止まる</li>
+        <li><span>E<i>か</i>I</span>外に向かう、内に向かう</li>
+        <li><span>S<i>か</i>N</span>目の前を見る、先を想像する</li>
+        <li><span>T<i>か</i>F</span>理屈で決める、気持ちで決める</li>
+        <li><span>J<i>か</i>P</span>計画どおり、その場しだい</li>
+        <li><span>A<i>か</i>T</span>自信をもつ、慎重に見直す</li>
+        <li><span>C<i>か</i>S</span>人と協力する、自分でやる</li>
+        <li><span data-icon="once"></span>回せるのは1日1回。夜の0時を過ぎると、また回せる</li>
         <li><span data-icon="grid"></span>今までに出たタイプを見る</li>
-        <li><span data-icon="sparkle"></span>その日の気分で楽しむ遊び。本当の性格を調べるものではない</li>
+        <li><span data-icon="sparkle"></span>その日の気分で楽しむ遊び。本当の性格は調べられない</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

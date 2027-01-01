@@ -1,7 +1,8 @@
 import { playNotes } from '../../src/sound.ts'
 import type { Note } from '../../src/sound.ts'
 
-export type Sound = 'start' | 'stop0' | 'stop1' | 'stop2' | 'result'
+export const STOP_SOUNDS = ['stop0', 'stop1', 'stop2', 'stop3', 'stop4', 'stop5'] as const
+export type Sound = 'start' | 'result' | (typeof STOP_SOUNDS)[number]
 
 /** ばねのおもちゃが止まるような、短く弾む音。止めるたびに高くなる。 */
 const stop = (frequency: number): readonly Note[] => [
@@ -13,8 +14,11 @@ const NOTES: Record<Sound, readonly Note[]> = {
   // ぜんまいを巻くような音
   start: [0, 0.07, 0.14, 0.21, 0.28].map((at, i) => ({ frequency: 330 + i * 70, to: 300 + i * 70, at, seconds: 0.06 })),
   stop0: stop(523),
-  stop1: stop(659),
-  stop2: stop(784),
+  stop1: stop(587),
+  stop2: stop(659),
+  stop3: stop(698),
+  stop4: stop(784),
+  stop5: stop(880),
   result: [
     { frequency: 523, seconds: 0.12 },
     { frequency: 784, at: 0.1, seconds: 0.12 },
