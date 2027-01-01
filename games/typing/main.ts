@@ -211,7 +211,7 @@ function showResult(best: number, isBest: boolean) {
   const flicking = game.method === 'flick'
   showSign(
     element('result-title'),
-    `${icon(flicking ? 'tap' : 'keyboard')}${levelIcon(LEVELS.indexOf(level))}`,
+    `${icon(flicking ? 'flick' : 'keyboard')}${levelIcon(LEVELS.indexOf(level))}`,
     `${LEVEL_NAMES[level]}${flicking ? '（フリック）' : ''}の結果`,
   )
   showSign(element('result-score'), `${icon('star')}${game.score}`, `${game.score}点`)
@@ -486,7 +486,7 @@ setUpRecords(
     const method = chooser.hidden ? game.method : chosenMethod()
     return LEVELS.map((level, i) => ({
       book: recordBook(level, method),
-      picture: `${canFlick ? icon(method === 'flick' ? 'tap' : 'keyboard') : ''}${levelIcon(i)}`,
+      picture: `${canFlick ? icon(method === 'flick' ? 'flick' : 'keyboard') : ''}${levelIcon(i)}`,
       name: `${LEVEL_NAMES[level]}${method === 'flick' ? '（フリック）' : ''}`,
     }))
   },

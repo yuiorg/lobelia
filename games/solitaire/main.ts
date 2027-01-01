@@ -209,7 +209,7 @@ function render(motion: Motion = 'still', returning: readonly Card[] = []) {
   stockButton.textContent = stock.length === 0 && waste.length > 0 ? '↻' : ''
   stockButton.setAttribute('aria-label', stock.length > 0 ? `山札をめくる。残り${stock.length}枚` : 'めくった札を山札に戻す')
 
-  showSign(movesText, `${icon('tap')}${game.moves.length}`, `${game.moves.length}手`)
+  showSign(movesText, `${icon('moves')}${game.moves.length}`, `${game.moves.length}手`)
   undoButton.disabled = game.moves.length === 0 || isCleared(table)
   finishButton.hidden = finishing || !finishMoves(table, game.drawCount)
   renderPanel()
@@ -250,7 +250,7 @@ function renderPanel() {
   const { length } = game.moves
   // 読み上げるだけの文が、見出しとボタンの間に行として残らないようにする
   panelResult.classList.toggle('spoken', !cleared)
-  if (cleared) showSign(panelResult, `${icon('clock')}${clockTime(elapsed)} ${icon('tap')}${length}`, `時間 ${formatTime(elapsed)}、${length}手`)
+  if (cleared) showSign(panelResult, `${icon('clock')}${clockTime(elapsed)} ${icon('moves')}${length}`, `時間 ${formatTime(elapsed)}、${length}手`)
   else showSign(panelResult, '', '今のゲームには戻れなくなります。')
   panelBest.hidden = !cleared || elapsed !== best
   continueButton.hidden = cleared

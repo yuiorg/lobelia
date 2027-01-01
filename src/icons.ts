@@ -29,7 +29,6 @@ const burst = (count: number, outer: number, inner: number) =>
     return `${(Math.cos(angle) * radius).toFixed(2)} ${(Math.sin(angle) * radius).toFixed(2)}`
   }).join('L')}z`
 
-const HAND = area('M-2.5-4.5a2.5 2.5 0 0 1 5 0V3a4 4 0 0 1 4 4a6 6 0 0 1-6 6h-2a5 5 0 0 1-5-5V5.5a2.5 2.5 0 0 1 2.5-2.5H-2.5z')
 const MOUSE = line(`${rect(-8, -12, 16, 24, 7.5)}M0-12V-2`)
 const SPEAKER = soft('M-8-2.5h3.5L0-6.5v13l-4.5-4H-8z')
 const SWORD = line('M8-9l1 5-10 10-4-4L5-8zM-6 1l6 6M-9 9l5-5')
@@ -91,9 +90,13 @@ const ICONS = {
   cards: [line('M-4-9.5H8a2 2 0 0 1 2 2V6'), line(rect(-10, -6, 15, 16))],
 
   // ---- 操作 ----
-  tap: [line('M-7.41-3.83A7.5 7.5 0 1 1 7.41-3.83'), HAND],
-  /** 指を左右にすべらせる */
-  drag: [line('M-7-9l-6 4 6 4M-13-5h7M7-9l6 4-6 4M13-5H6'), HAND],
+  // 手や指の形は、意図しない身ぶりに見えることがあるので使わない。触れる場所を点で表す
+  /** 触れた点と、広がる波 */
+  tap: [area(circle(0, 0, 4.5)), line(circle(0, 0, 10))],
+  /** 触れたまま左右に動かす */
+  drag: [area(circle(0, 0, 4.5)), line('M-8-4.5L-12 0l4 4.5M8-4.5L12 0l-4 4.5')],
+  /** フリック。触れて、上下左右にはじく */
+  flick: [area(circle(0, 0, 4)), area('M0-12l4.5 4.5h-9zM0 12l4.5-4.5h-9zM-12 0l4.5-4.5v9zM12 0l-4.5-4.5v9z')],
   click: [MOUSE, area('M-8-4.5A6.5 6.5 0 0 1-1-11V-1H-8z')],
   rightClick: [MOUSE, area('M8-4.5A6.5 6.5 0 0 0 1-11V-1H8z')],
   /** マウスを左右に動かす */
@@ -119,6 +122,8 @@ const ICONS = {
   // ---- ソリティアと荷物運びパズル ----
   card: [line(CARD)],
   card3: [line('M-5-6.5V-9a1.5 1.5 0 0 1 1.5-1.5h12A1.5 1.5 0 0 1 10-9V5M-8-3v-2.5A1.5 1.5 0 0 1-6.5-7h12A1.5 1.5 0 0 1 7-5.5V8'), line(rect(-11, -3.5, 14, 14, 1.5))],
+  /** カードを動かした数 */
+  moves: [faint(area(rect(-13, -6, 8, 12, 1.5))), area(rect(5, -6, 8, 12, 1.5)), line('M-3 0H2.5M0-3L2.8 0 0 3')],
   /** 歩いた数 */
   steps: [area('M-5-7c3 0 4 3 3 7h-6c-1-4 0-7 3-7z'), area(circle(-5, 5, 2.6)), area('M5-11c3 0 4 3 3 7H2c-1-4 0-7 3-7z'), area(circle(5, 1, 2.6))],
   /** 面を選ぶ */
