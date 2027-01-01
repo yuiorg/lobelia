@@ -1,24 +1,31 @@
-import { suitOf } from './cards.ts'
-import { FOUNDATION, PILES, STOCK, TABLEAU, WASTE, apply, canPick, canPlace, isCleared, isFoundation, isTableau } from './rules.ts'
+import { JOKER, suitOf } from './cards.ts'
+import { FOUNDATION, JOKER_HOME, STOCK, TABLEAU, WASTE, apply, canPick, canPlace, isCleared, isFoundation, isTableau } from './rules.ts'
 import type { DrawCount, Move, Table } from './rules.ts'
 
 /**
  * 置き場 pile の index 枚目から上を、押すだけで動かすときの操作。動かせなければ null。
- * 組札、カードのある列、空いた列の順に選ぶ。組札に重ねたカードは、うっかり戻さないように動かさない。
+ * 組札、カードのある列、空いた列、ジョーカーの上の順に選ぶ。使い終わったジョーカーは片付ける。
+ * 組札に重ねたカードは、うっかり戻さないように動かさない。
  */
 export function autoMove(table: Table, pile: number, index: number): Move | null {
-  if (isFoundation(pile) || !canPick(table, pile, index)) return null
+  if (isFoundation(pile) || pile === JOKER_HOME || !canPick(table, pile, index)) return null
   const card = table.piles[pile][index]
   const count = table.piles[pile].length - index
+  // どこにでも置けるので、上にカードがある間は、行き先を決めない
+  if (card === JOKER) return count === 1 ? { from: pile, count, to: JOKER_HOME } : null
   const home = FOUNDATION + suitOf(card)
   if (canPlace(table, home, card, count)) return { from: pile, count, to: home }
 
-  const columns = Array.from({ length: PILES - TABLEAU }, (_, i) => TABLEAU + i).filter(
+  const columns = Array.from({ length: JOKER_HOME - TABLEAU }, (_, i) => TABLEAU + i).filter(
     (to) => to !== pile && canPlace(table, to, card, count),
   )
   // 列のいちばん下から空いた列へ動かしても、何も変わらない
   const moved = isTableau(pile) && index === 0
-  const to = columns.find((to) => table.piles[to].length > 0) ?? (moved ? undefined : columns[0])
+  const topOf = (to: number) => table.piles[to].at(-1)
+  const to =
+    columns.find((to) => topOf(to) !== undefined && topOf(to) !== JOKER) ??
+    columns.find((to) => topOf(to) === undefined && !moved) ??
+    columns.find((to) => topOf(to) === JOKER)
   return to === undefined ? null : { from: pile, count, to }
 }
 
@@ -40,13 +47,14 @@ export function finishMoves(start: Table, drawCount: DrawCount): Move[] | null {
   return moves.length > 0 ? moves : null
 }
 
-/** 組札に重ねられる札があれば、その操作。 */
+/** 組札に重ねられる札があれば、その操作。なければ、下のカードを使えるようにジョーカーを片付ける。 */
 function homeMove(table: Table): Move | null {
-  for (let from = WASTE; from < PILES; from++) {
+  for (let from = WASTE; from < JOKER_HOME; from++) {
     const top = table.piles[from].at(-1)
     if (isFoundation(from) || top === undefined) continue
     const to = FOUNDATION + suitOf(top)
-    if (canPlace(table, to, top, 1)) return { from, count: 1, to }
+    if (top !== JOKER && canPlace(table, to, top, 1)) return { from, count: 1, to }
   }
-  return null
+  const joker = table.piles.findIndex((pile, i) => isTableau(i) && pile.at(-1) === JOKER)
+  return joker < 0 ? null : { from: joker, count: 1, to: JOKER_HOME }
 }

@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest'
 import { neighbor } from './focus.ts'
 import type { Spot } from './focus.ts'
-import { STOCK, TABLEAU, WASTE } from './rules.ts'
+import { PILES, STOCK, TABLEAU, WASTE } from './rules.ts'
 import type { Table } from './rules.ts'
 
 /** 1列目は裏1枚と表2枚、2列目は空、3列目は1枚。めくった札が1枚あり、組札はハートだけ。 */
 const table: Table = {
-  piles: Array.from({ length: 13 }, (_, i) => ({ 1: [9], 3: [13], [TABLEAU]: [1, 2, 3], [TABLEAU + 2]: [4] })[i] ?? []),
+  piles: Array.from({ length: PILES }, (_, i) => ({ 1: [9], 3: [13], [TABLEAU]: [1, 2, 3], [TABLEAU + 2]: [4] })[i] ?? []),
   hidden: [1, 0, 0, 0, 0, 0, 0],
+  jokerUsed: false,
 }
 const spot = (pile: number, index = 0): Spot => ({ pile, index })
 

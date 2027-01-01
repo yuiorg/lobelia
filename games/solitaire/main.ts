@@ -7,20 +7,19 @@ import { load, save } from '../../src/storage.ts'
 import type { Direction } from '../../src/swipe.ts'
 import { clockTime, formatTime } from '../../src/time.ts'
 import { autoMove, finishMoves } from './auto.ts'
-import { cardName, isRed, rankLabel, rankOf, suitMark, suitOf } from './cards.ts'
+import { JOKER, cardName, isRed, rankLabel, rankOf, suitMark, suitOf } from './cards.ts'
 import type { Card } from './cards.ts'
 import { neighbor } from './focus.ts'
-import { createGame, play, tableOf, undo, usedJoker } from './game.ts'
+import { createGame, play, tableOf, undo } from './game.ts'
 import type { Game } from './game.ts'
 import { arrange, dropPile } from './layout.ts'
 import type { Layout, Place } from './layout.ts'
-import { FOUNDATION, PILES, STOCK, TABLEAU, WASTE, canPick, canPlace, canPlaceByJoker, isCleared, isFoundation, isTableau } from './rules.ts'
+import { FOUNDATION, JOKER_HOME, PILES, STOCK, TABLEAU, WASTE, canPick, canPlace, isCleared, isFoundation, isTableau } from './rules.ts'
 import type { DrawCount, Move } from './rules.ts'
 import { formatGame, parseGame } from './saved.ts'
 import { shuffleSolvable } from './solver.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
-import { setUpDialog } from '../../src/dialog.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
@@ -36,8 +35,7 @@ const drawChoice = element('draw-count')
 const soundButton = element<HTMLButtonElement>('sound')
 const finishButton = element<HTMLButtonElement>('finish')
 const undoButton = element<HTMLButtonElement>('undo')
-const jokerButton = element<HTMLButtonElement>('joker')
-const jokerDialog = element<HTMLDialogElement>('joker-dialog')
+const jokerHome = element('joker-home')
 const restartButton = element<HTMLButtonElement>('restart')
 const panel = element('panel')
 const panelTitle = element('panel-title')
@@ -80,15 +78,21 @@ function createCard(card: Card): HTMLElement {
   element.className = isRed(card) ? 'card red' : 'card'
   element.tabIndex = -1
   element.dataset.card = String(card)
+  if (card === JOKER) {
+    element.className = 'card joker'
+    element.innerHTML = `<div class="corner">${icon('joker')}</div><div class="mark">${icon('joker')}</div>`
+    return element
+  }
   const mark = suitMark(suitOf(card))
   element.innerHTML = `<div class="corner">${rankLabel(card)}<span>${mark}</span></div><div class="mark">${mark}</div>`
   return element
 }
 
 const pileElements = Array.from({ length: PILES }, (_, pile) => createPile(pile))
-const cardElements = Array.from({ length: 52 }, (_, card) => createCard(card))
+const cardElements = Array.from({ length: JOKER + 1 }, (_, card) => createCard(card))
 const stockButton = pileElements[STOCK]
-boardElement.append(...pileElements, ...cardElements)
+// ジョーカーの置き場だけは、盤面の外の #joker-home で見せる
+boardElement.append(...pileElements.slice(0, JOKER_HOME), ...cardElements)
 
 const SOUND_KEY = 'solitaire-sound'
 let soundOn = load(SOUND_KEY) !== 'off'
@@ -116,11 +120,9 @@ let asking = false
 /** 止まっている間にたまった時間（ミリ秒）。動いている間は、resumedAt からの時間を足す。 */
 let elapsed = 0
 let resumedAt: number | null = null
-/** ジョーカーを使うと決めて、まだ置いていないか。置いたときに、はじめて使ったことになる。 */
-let wild = false
-/** ジョーカーで置くために、押して選んだカード。次に押した列へ置く。 */
-let chosen: Card | null = null
-/** 遊び方などのダイアログを開いているか。 */
+/** 置き場のジョーカーを押して選んだか。次に押した列へ置く。 */
+let chosen = false
+/** 遊び方を開いているか。 */
 let readingHelp = false
 
 const elapsedNow = () => elapsed + (resumedAt === null ? 0 : performance.now() - resumedAt)
@@ -144,6 +146,7 @@ function moveTo(element: HTMLElement, x: number, y: number) {
 
 function describe(card: Card, { pile, faceUp }: Place): string {
   if (!faceUp) return '裏向きのカード'
+  if (pile === JOKER_HOME) return tableOf(game).jokerUsed ? '使い終わったジョーカー' : 'ジョーカー'
   if (pile === WASTE) return `めくった札、${cardName(card)}`
   if (isFoundation(pile)) return `組札、${cardName(card)}`
   return `${pile - TABLEAU + 1}列目、${cardName(card)}`
@@ -170,10 +173,16 @@ function render(motion: Motion = 'still', returning: readonly Card[] = []) {
   settle()
   const table = tableOf(game)
   const previous = layout
-  const next = arrange(table, boardElement.clientWidth, boardElement.clientHeight, game.drawCount)
+  const board = boardElement.getBoundingClientRect()
+  const home = jokerHome.getBoundingClientRect()
+  const next = arrange(table, boardElement.clientWidth, boardElement.clientHeight, game.drawCount, {
+    x: home.x - board.x,
+    y: home.y - board.y,
+  })
   layout = next
   boardElement.style.setProperty('--w', `${next.width}px`)
   boardElement.style.setProperty('--h', `${next.height}px`)
+  boardElement.style.setProperty('--home', String(home.height / next.height))
   next.piles.forEach(({ x, y }, pile) => moveTo(pileElements[pile], x, y))
 
   boardElement.classList.toggle('still', motion !== 'move')
@@ -204,7 +213,8 @@ function render(motion: Motion = 'still', returning: readonly Card[] = []) {
     }
     if (motion === 'move' && before && before.faceUp !== place.faceUp) element.classList.add('flip')
     element.classList.toggle('down', !place.faceUp)
-    element.setAttribute('role', place.faceUp ? 'button' : 'img')
+    const usable = place.faceUp && !(place.pile === JOKER_HOME && table.jokerUsed)
+    element.setAttribute('role', usable ? 'button' : 'img')
     element.setAttribute('aria-label', describe(card, place))
   })
   if (motion === 'still') {
@@ -219,10 +229,9 @@ function render(motion: Motion = 'still', returning: readonly Card[] = []) {
 
   showSign(movesText, `${icon('moves')}${game.moves.length}`, `${game.moves.length}手`)
   undoButton.disabled = game.moves.length === 0 || isCleared(table)
-  jokerButton.disabled = finishing || usedJoker(game) || isCleared(table)
-  jokerButton.setAttribute('aria-pressed', String(wild))
-  boardElement.classList.toggle('wild', wild)
-  cardElements.forEach((element, card) => element.classList.toggle('chosen', card === chosen))
+  cardElements[JOKER].classList.toggle('home', next.cards[JOKER].pile === JOKER_HOME)
+  cardElements[JOKER].classList.toggle('chosen', chosen)
+  boardElement.classList.toggle('wild', chosen)
   finishButton.hidden = finishing || !finishMoves(table, game.drawCount)
   renderPanel()
 }
@@ -244,7 +253,7 @@ function recordBook(drawCount: DrawCount): RecordBook {
 
 function recordBest() {
   loadBest(game.drawCount)
-  const onlyRecent = usedJoker(game)
+  const onlyRecent = tableOf(game).jokerUsed
   recordPlay(recordBook(game.drawCount), elapsed, { onlyRecent })
   if (onlyRecent) return
   const { drawCount } = game
@@ -266,9 +275,9 @@ function renderPanel() {
   panelResult.classList.toggle('spoken', !cleared)
   if (cleared) showSign(panelResult, `${icon('clock')}${clockTime(elapsed)} ${icon('moves')}${length}`, `時間 ${formatTime(elapsed)}、${length}手`)
   else showSign(panelResult, '', '今のゲームには戻れなくなります。')
-  const joker = usedJoker(game)
-  panelJoker.hidden = !cleared || !joker
-  panelBest.hidden = !cleared || joker || elapsed !== best
+  const { jokerUsed } = tableOf(game)
+  panelJoker.hidden = !cleared || !jokerUsed
+  panelBest.hidden = !cleared || jokerUsed || elapsed !== best
   continueButton.hidden = cleared
 }
 
@@ -281,7 +290,7 @@ function saveGame() {
 /** 場が変わったあとの、画面と時計と保存をまとめて行う。 */
 function update(next: Game, motion: Motion) {
   game = next
-  chosen = null
+  chosen = false
   updateClock()
   render(motion)
   saveGame()
@@ -293,13 +302,12 @@ function soundOf(move: Move): SoundEvent {
   const table = tableOf(game)
   if (isCleared(table)) return { type: 'cleared' }
   if (isFoundation(move.to)) return { type: 'home', rank: rankOf(table.piles[move.to].at(-1)!) }
-  return { type: move.joker ? 'joker' : 'place' }
+  return { type: move.from === JOKER_HOME ? 'joker' : 'place' }
 }
 
 function act(move: Move) {
   const next = play(game, move)
   if (!next) return
-  if (usedJoker(next)) wild = false
   update(next, 'move')
   if (soundOn) playSound(soundOf(move))
   if (!isCleared(tableOf(game))) return
@@ -324,7 +332,6 @@ function finish() {
   const moves = finishMoves(tableOf(game), game.drawCount)
   if (!moves || finishing) return
   cancelHold()
-  wild = false
   finishing = true
   const step = () => {
     act(moves.shift()!)
@@ -350,7 +357,6 @@ function start(next: Game, time: number, motion: Motion) {
   hold = null
   markTarget(null)
   asking = false
-  wild = false
   elapsed = time
   resumedAt = null
   game = next
@@ -399,16 +405,10 @@ function chooseDraw(input: HTMLInputElement) {
 type Hold = { pointerId: number; x: number; y: number; cards: readonly Card[]; from: number; dragging: boolean; to: number | null }
 let hold: Hold | null = null
 
-/** 置き場 from の上から count 枚を to へ置く操作。ジョーカーは、ふつうに置けないときだけ使う。置けなければ null。 */
-function moveFor(from: number, count: number, to: number): Move | null {
-  const table = tableOf(game)
-  if (canPlace(table, to, table.piles[from].at(-count)!, count)) return { from, count, to }
-  return wild && canPlaceByJoker(table, from, count, to) ? { from, count, to, joker: true } : null
-}
-
 function dropTarget({ cards, from }: Hold, dx: number, dy: number): number | null {
+  const table = tableOf(game)
   const targets = Array.from({ length: PILES }, (_, pile) => pile).filter(
-    (pile) => pile !== from && moveFor(from, cards.length, pile),
+    (pile) => pile !== from && canPlace(table, pile, cards[0], cards.length),
   )
   const { x, y } = layout!.cards[cards[0]]
   return dropPile(layout!, { x: x + dx, y: y + dy }, targets)
@@ -432,27 +432,18 @@ function cancelHold() {
   if (dragging) render('move', cards)
 }
 
-/** ジョーカーで、選んだカードを置き場 pile へ置く。選んでいないか、置けなければ false。 */
-function placeChosen(pile: number): boolean {
-  if (chosen === null) return false
-  const { pile: from, index } = layout!.cards[chosen]
-  const move = from === pile ? null : moveFor(from, tableOf(game).piles[from].length - index, pile)
-  if (move) act(move)
-  return move !== null
-}
-
-/** ジョーカーを使う間は、押すだけでは行き先が決まらないので、動かすカード、置く列の順に押してもらう。 */
-function chooseCard(card: Card) {
-  const { pile, index } = layout!.cards[card]
-  if (placeChosen(pile)) return
-  chosen = card === chosen || !canPick(tableOf(game), pile, index) ? null : card
-  render()
-}
+const placeJoker = (to: number) => act({ from: JOKER_HOME, count: 1, to })
 
 /** 押されたカードを、置ける場所へ動かす。どこにも置けなければ、小さく揺らして知らせる。 */
 function pressCard(card: Card) {
-  if (wild) return chooseCard(card)
   const { pile, index } = layout!.cards[card]
+  if (chosen && isTableau(pile)) return placeJoker(pile)
+  // どの列にも置けるので、行き先は次に押して選んでもらう
+  if (chosen || pile === JOKER_HOME) {
+    chosen = !chosen && canPick(tableOf(game), pile, index)
+    render()
+    if (pile === JOKER_HOME) return
+  }
   const move = autoMove(tableOf(game), pile, index)
   if (move) return act(move)
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -464,7 +455,8 @@ function pressCard(card: Card) {
 boardElement.addEventListener('pointerdown', (event) => {
   // 2本目の指が触れたら拡大の操作なので、動かさない
   if (!event.isPrimary) return cancelHold()
-  if (event.button !== 0 || finishing) return
+  // ジョーカーの置き場は盤面の外にあり、リトライの確認やクリアの画面に隠れない
+  if (event.button !== 0 || finishing || !panel.hidden) return
   cancelHold()
   const target = event.target as HTMLElement
   const press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, to: null }
@@ -475,7 +467,7 @@ boardElement.addEventListener('pointerdown', (event) => {
     if (Number.isNaN(card)) {
       // 空いた置き場
       const pile = pileElements.indexOf(target)
-      if (pile >= 0) placeChosen(pile)
+      if (chosen && isTableau(pile)) placeJoker(pile)
       return
     }
     const { pile, index } = layout!.cards[card]
@@ -512,7 +504,7 @@ boardElement.addEventListener('pointerup', (event) => {
   cancelHold()
   if (from === STOCK) {
     if (!dragging) act('draw')
-  } else if (to !== null) act(moveFor(from, cards.length, to)!)
+  } else if (to !== null) act({ from, count: cards.length, to })
   else if (!dragging) pressCard(cards[0])
 })
 boardElement.addEventListener('pointercancel', cancelHold)
@@ -545,7 +537,7 @@ boardElement.addEventListener('keydown', (event) => {
     focusSpot(next.pile, next.index)
   } else if (card !== undefined && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault()
-    if (event.repeat || finishing) return
+    if (event.repeat || finishing || !panel.hidden) return
     const { moves } = game
     pressCard(Number(card))
     if (game.moves === moves || isCleared(tableOf(game))) return
@@ -587,7 +579,6 @@ for (const input of inputs) {
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && asking) return keepPlaying()
-  if (event.key === 'Escape' && wild) return setWild(false)
   if (event.key.toLowerCase() !== 'z' || event.altKey || event.shiftKey) return
   event.preventDefault()
   undoMove()
@@ -605,25 +596,6 @@ function readHelp(reading: boolean) {
 }
 const stopClock = { onOpen: () => readHelp(true), onClose: () => readHelp(false) }
 setUpHelp(stopClock)
-
-function setWild(on: boolean) {
-  wild = on
-  chosen = null
-  render()
-}
-setUpDialog(jokerButton, jokerDialog, {
-  onOpen: () => {
-    // 前に選んだ答えが残っていると、Escキーで閉じたときにも使うことになる
-    jokerDialog.returnValue = ''
-    asking = false
-    cancelHold()
-    stopClock.onOpen()
-  },
-  onClose: () => {
-    stopClock.onClose()
-    setWild(jokerDialog.returnValue === 'use')
-  },
-})
 setUpRecords(
   () => [
     { book: recordBook(1), picture: icon('card'), name: '1枚めくり' },

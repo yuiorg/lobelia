@@ -1,7 +1,7 @@
 import { isRed, rankOf, shuffle, suitOf } from './cards.ts'
 import type { Card } from './cards.ts'
 import { isEasy } from './casual.ts'
-import { FOUNDATION, PILES, STOCK, TABLEAU, WASTE, apply, canPlace, deal, isCleared } from './rules.ts'
+import { FOUNDATION, JOKER_HOME, STOCK, TABLEAU, WASTE, apply, canPlace, deal, isCleared } from './rules.ts'
 import type { DrawCount, Move, Table } from './rules.ts'
 
 /** 山札を draws 回めくってから、move で動かす。score が高いほど先に試す。 */
@@ -11,7 +11,7 @@ type Node = { table: Table; steps: Step[]; path: Path | null }
 type Path = { step: Step; parent: Path | null }
 
 /**
- * 裏向きのカードも見えるものとして、クリアまでの操作を1つ探す。
+ * 裏向きのカードも見えるものとして、ジョーカーを使わずに、クリアまでの操作を1つ探す。
  * limit 通りの場を調べても見つからなければ、解けるかどうかわからないまま null を返す。
  */
 export function solve(start: Table, drawCount: DrawCount, limit: number): Move[] | null {
@@ -49,7 +49,7 @@ function movesOf(path: Path): Move[] {
 
 /** 同じ場かどうかを見分ける文字列。場札の列の並び順だけが違う場は、同じとみなす。 */
 function keyOf({ piles, hidden }: Table, drawCount: DrawCount): string {
-  const columns = piles.slice(TABLEAU).map((pile, i) => `${hidden[i]}:${pile.join()}`)
+  const columns = piles.slice(TABLEAU, JOKER_HOME).map((pile, i) => `${hidden[i]}:${pile.join()}`)
   // 1枚ずつめくるなら、どこまでめくっていても、残っているカードは全部使える
   const position = drawCount === 1 ? '' : piles[WASTE].length
   return `${columns.sort().join('/')}|${piles[STOCK].length + piles[WASTE].length}:${position}`
@@ -61,7 +61,7 @@ function stepsFrom(table: Table, drawCount: DrawCount): Step[] {
   const steps: Step[] = []
   const add = (step: Step) => steps.push(step)
 
-  for (let from = TABLEAU; from < PILES; from++) {
+  for (let from = TABLEAU; from < JOKER_HOME; from++) {
     const pile = piles[from]
     if (pile.length === 0) continue
     const down = hidden[from - TABLEAU]
@@ -95,7 +95,7 @@ function stepsFrom(table: Table, drawCount: DrawCount): Step[] {
 
 /** card を置ける場札の列。空いた列はどれも同じなので、1つだけ選ぶ。 */
 function columnFor(table: Table, card: Card, from: number): number | null {
-  for (let to = TABLEAU; to < PILES; to++) if (to !== from && canPlace(table, to, card, 1)) return to
+  for (let to = TABLEAU; to < JOKER_HOME; to++) if (to !== from && canPlace(table, to, card, 1)) return to
   return null
 }
 

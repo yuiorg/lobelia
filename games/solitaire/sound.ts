@@ -1,7 +1,7 @@
 import { playNotes } from '../../src/sound.ts'
 import type { Note } from '../../src/sound.ts'
 
-/** 1回の操作で鳴らす音。joker はジョーカーで置いたとき、home は組札に重ねたときで、rank は重ねたカードの数字。 */
+/** 1回の操作で鳴らす音。joker はジョーカーを使ったとき、home は組札に重ねたときで、rank は重ねたカードの数字。 */
 export type SoundEvent = { type: 'draw' } | { type: 'place' } | { type: 'joker' } | { type: 'home'; rank: number } | { type: 'cleared' }
 
 /** AからKまで、重ねるほど高い音にする（ドレミファソラシを2回近く）。 */

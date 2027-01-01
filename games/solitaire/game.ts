@@ -19,12 +19,8 @@ export const createGame = (cards: readonly Card[], drawCount: DrawCount): Game =
 
 export const tableOf = (game: Game): Table => game.tables.at(-1)!
 
-/** ジョーカーを使ったか。使った操作まで戻すと、使わなかったことになる。 */
-export const usedJoker = ({ moves }: Game) => moves.some((move) => move !== 'draw' && move.joker)
-
-/** ルールに合わないか、ジョーカーの2回目なら null。 */
+/** ルールに合わなければ null。 */
 export function play(game: Game, move: Move): Game | null {
-  if (move !== 'draw' && move.joker && usedJoker(game)) return null
   const table = apply(tableOf(game), move, game.drawCount)
   return table && { ...game, moves: [...game.moves, move], tables: [...game.tables, table] }
 }

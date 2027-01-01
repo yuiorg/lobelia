@@ -1,6 +1,9 @@
 /** カードは 0 から 51 の番号で表す。13枚ずつ、スペード、ハート、クラブ、ダイヤの順。 */
 export type Card = number
 
+/** どのカードの上にも置け、上にどのカードでも置けるカード。 */
+export const JOKER: Card = 52
+
 const SUITS = [
   { mark: '♠', name: 'スペード' },
   { mark: '♥', name: 'ハート' },
@@ -18,7 +21,7 @@ export const rankLabel = (card: Card) => RANKS[rankOf(card) - 1]
 /** スマホで絵文字に変わらないように、文字として表示する印（U+FE0E）を付ける。 */
 export const suitMark = (suit: number) => `${SUITS[suit].mark}\uFE0E`
 export const suitName = (suit: number) => SUITS[suit].name
-export const cardName = (card: Card) => `${suitName(suitOf(card))}の${rankLabel(card)}`
+export const cardName = (card: Card) => (card === JOKER ? 'ジョーカー' : `${suitName(suitOf(card))}の${rankLabel(card)}`)
 
 export function shuffle(random: () => number): Card[] {
   const cards = Array.from({ length: 52 }, (_, i) => i)

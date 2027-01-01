@@ -14,5 +14,5 @@ it('3枚ずつめくるときは、先を読まずに遊んでも、だいたい
 
 it('Aが取り出せない場では、あきらめて終わる', () => {
   const piles = Array.from({ length: 13 }, (_, i) => (i === 6 ? [0, 12, 25] : i === 0 ? [30, 31, 32, 33] : []))
-  expect(playCasually({ piles, hidden: [2, 0, 0, 0, 0, 0, 0] }, 3, seededRandom())).toBe(false)
+  expect(playCasually({ piles, hidden: [2, 0, 0, 0, 0, 0, 0], jokerUsed: false }, 3, seededRandom())).toBe(false)
 })

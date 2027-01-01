@@ -1,4 +1,4 @@
-import { FOUNDATION, PILES, STOCK, TABLEAU, WASTE, isTableau } from './rules.ts'
+import { FOUNDATION, JOKER_HOME, PILES, STOCK, TABLEAU, WASTE, isTableau } from './rules.ts'
 import type { DrawCount, Table } from './rules.ts'
 
 /** 画面上の場所（px） */
@@ -23,8 +23,14 @@ const DOWN_MIN = 0.05
 /** 組札の下に、少なくとも高さ何枚ぶんの場所を取るか */
 const COLUMN_HEIGHTS = 2.7
 
-/** 盤面の広さに合わせて、カードの大きさと場所を決める。 */
-export function arrange({ piles, hidden }: Table, boardWidth: number, boardHeight: number, drawCount: DrawCount): Layout {
+/** 盤面の広さに合わせて、カードの大きさと場所を決める。ジョーカーの置き場は盤面の外にあるので、jokerHome で受け取る。 */
+export function arrange(
+  { piles, hidden }: Table,
+  boardWidth: number,
+  boardHeight: number,
+  drawCount: DrawCount,
+  jokerHome = { x: 0, y: 0 },
+): Layout {
   const width = Math.min(boardWidth / (7 + 6 * GAP), boardHeight / ((1 + COLUMN_HEIGHTS) * RATIO + GAP * 2))
   const height = width * RATIO
   const step = width * (1 + GAP)
@@ -33,6 +39,7 @@ export function arrange({ piles, hidden }: Table, boardWidth: number, boardHeigh
 
   // 上の段は、山札、めくった札、1つ空けて組札の順に並べる
   const bases = Array.from({ length: PILES }, (_, pile) => {
+    if (pile === JOKER_HOME) return jokerHome
     if (isTableau(pile)) return { x: left + step * (pile - TABLEAU), y: top }
     return { x: left + step * (pile < FOUNDATION ? pile : pile + 1), y: 0 }
   })
@@ -75,6 +82,8 @@ export function dropPile(layout: Layout, held: { x: number; y: number }, targets
   let best: number | null = null
   let bestArea = 0
   for (const pile of targets) {
+    // 盤面の外なので、ドラッグでは片付けない
+    if (pile === JOKER_HOME) continue
     // 組札は、どのマークの場所に置いても、正しい場所へ入れる
     const spots: Rect[] = isTableau(pile) ? [column(layout, pile)] : layout.piles.slice(FOUNDATION, TABLEAU)
     for (const spot of spots) {

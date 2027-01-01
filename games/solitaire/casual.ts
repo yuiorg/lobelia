@@ -1,5 +1,5 @@
 import { suitOf } from './cards.ts'
-import { FOUNDATION, PILES, STOCK, TABLEAU, WASTE, apply, canPlace, isCleared } from './rules.ts'
+import { FOUNDATION, JOKER_HOME, STOCK, TABLEAU, WASTE, apply, canPlace, isCleared } from './rules.ts'
 import type { DrawCount, Move, Table } from './rules.ts'
 
 const PLAYS = 20
@@ -24,11 +24,11 @@ export function playCasually(start: Table, drawCount: DrawCount, random: () => n
   return false
 }
 
-/** 場が必ず先へ進む手。どれも後戻りしないので、いつかは終わる。 */
+/** 場が必ず先へ進む手。ジョーカーは使わない。どれも後戻りしないので、いつかは終わる。 */
 function goodMoves(table: Table): Move[] {
   const { piles, hidden } = table
   const moves: Move[] = []
-  for (let from = WASTE; from < PILES; from++) {
+  for (let from = WASTE; from < JOKER_HOME; from++) {
     if (from >= FOUNDATION && from < TABLEAU) continue
     const pile = piles[from]
     if (pile.length === 0) continue
@@ -38,7 +38,7 @@ function goodMoves(table: Table): Move[] {
     // 場札は、裏向きのカードが表になるときだけ、表のカードを全部まとめて動かす
     const index = from === WASTE ? pile.length - 1 : hidden[from - TABLEAU]
     if (from !== WASTE && index === 0) continue
-    for (let to = TABLEAU; to < PILES; to++) {
+    for (let to = TABLEAU; to < JOKER_HOME; to++) {
       if (to !== from && canPlace(table, to, pile[index], pile.length - index)) {
         moves.push({ from, count: pile.length - index, to })
         break

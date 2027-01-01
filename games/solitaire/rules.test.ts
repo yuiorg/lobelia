@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { STOCK, TABLEAU, WASTE, apply, canPick, canPlace, deal, isCleared } from './rules.ts'
+import { JOKER } from './cards.ts'
+import { JOKER_HOME, PILES, STOCK, TABLEAU, WASTE, apply, canPick, canPlace, deal, isCleared } from './rules.ts'
 import type { Table } from './rules.ts'
 
 const ordered = Array.from({ length: 52 }, (_, i) => i)
@@ -8,16 +9,17 @@ const [SPADE, HEART, CLUB, DIAMOND] = [0, 13, 26, 39].map((base) => (rank: numbe
 /** 書いた置き場のほかは空の場。 */
 function table(piles: Record<number, number[]>, hidden: number[] = []): Table {
   return {
-    piles: Array.from({ length: 13 }, (_, i) => piles[i] ?? []),
+    piles: Array.from({ length: PILES }, (_, i) => piles[i] ?? []),
     hidden: Array.from({ length: 7 }, (_, i) => hidden[i] ?? 0),
+    jokerUsed: false,
   }
 }
 
 it('場札に1枚から7枚を配り、いちばん上だけを表にして、残り24枚を山札にする', () => {
   const { piles, hidden } = deal(ordered)
-  expect(piles.map((pile) => pile.length)).toEqual([24, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7])
+  expect(piles.map((pile) => pile.length)).toEqual([24, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 1])
   expect(hidden).toEqual([0, 1, 2, 3, 4, 5, 6])
-  expect(piles.flat().toSorted((a, b) => a - b)).toEqual(ordered)
+  expect(piles.flat().toSorted((a, b) => a - b)).toEqual([...ordered, JOKER])
 })
 
 describe('山札', () => {
@@ -80,23 +82,31 @@ describe('置ける場所', () => {
 })
 
 describe('ジョーカー', () => {
-  const cards = table({ [WASTE]: [HEART(1)], [TABLEAU]: [SPADE(4), HEART(3)], [TABLEAU + 1]: [CLUB(9)] })
-  const joker = (from: number, count: number, to: number) => apply(cards, { from, count, to, joker: true }, 1)
+  const home = { [JOKER_HOME]: [JOKER] }
+  const start = table({ ...home, [WASTE]: [HEART(1)], [TABLEAU]: [1, SPADE(4)], [TABLEAU + 1]: [CLUB(9)] }, [1])
+  const move = (cards: Table, from: number, count: number, to: number) => apply(cards, { from, count, to }, 1)
+  const placed = move(start, JOKER_HOME, 1, TABLEAU)!
 
-  it('数字と色に関係なく、まとめてでも、空いた列にも置ける', () => {
-    expect(joker(WASTE, 1, TABLEAU + 1)!.piles[TABLEAU + 1]).toEqual([CLUB(9), HEART(1)])
-    expect(joker(TABLEAU, 2, TABLEAU + 1)!.piles[TABLEAU + 1]).toEqual([CLUB(9), SPADE(4), HEART(3)])
-    expect(joker(TABLEAU, 1, TABLEAU + 2)!.piles[TABLEAU + 2]).toEqual([HEART(3)])
+  it('どの列にも、空いた列にも置けるが、組札には置けない', () => {
+    expect(placed.piles[TABLEAU]).toEqual([1, SPADE(4), JOKER])
+    expect(placed.hidden[0]).toBe(1)
+    expect(move(start, JOKER_HOME, 1, TABLEAU + 2)!.piles[TABLEAU + 2]).toEqual([JOKER])
+    for (const to of [2, 3, 4, 5]) expect(move(start, JOKER_HOME, 1, to)).toBeNull()
   })
 
-  it('組札には置けず、列をまるごと空いた列へ移すこともできない', () => {
-    expect(joker(TABLEAU, 1, 3)).toBeNull()
-    expect(joker(TABLEAU, 2, TABLEAU + 2)).toBeNull()
+  it('上には、数字と色に関係なく、どのカードでも置け、まとめて動かせる', () => {
+    const covered = move(placed, WASTE, 1, TABLEAU)!
+    expect(covered.piles[TABLEAU]).toEqual([1, SPADE(4), JOKER, HEART(1)])
+    expect(move(placed, TABLEAU + 1, 1, TABLEAU)).not.toBeNull()
+    expect(move(covered, TABLEAU, 2, TABLEAU + 1)!.piles[TABLEAU + 1]).toEqual([CLUB(9), JOKER, HEART(1)])
   })
 
-  it('上に置いたカードは持てるが、順に並んでいない所をまたいでは持てない', () => {
-    const placed = joker(TABLEAU, 2, TABLEAU + 1)!
-    expect([0, 1, 2].map((i) => canPick(placed, TABLEAU + 1, i))).toEqual([false, true, true])
+  it('片付けると、もう使えない', () => {
+    const away = move(placed, TABLEAU, 1, JOKER_HOME)!
+    expect(away.piles[TABLEAU]).toEqual(start.piles[TABLEAU])
+    expect(away.piles[JOKER_HOME]).toEqual([JOKER])
+    expect(move(away, JOKER_HOME, 1, TABLEAU)).toBeNull()
+    expect(move(start, WASTE, 1, JOKER_HOME), 'ほかのカードは置けない').toBeNull()
   })
 })
 

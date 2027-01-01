@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
-import { createGame, play, tableOf, undo, usedJoker } from './game.ts'
+import { createGame, play, tableOf, undo } from './game.ts'
+import { JOKER } from './cards.ts'
+import { JOKER_HOME } from './rules.ts'
 import type { Game } from './game.ts'
 import { formatGame, parseGame } from './saved.ts'
 
@@ -20,14 +22,24 @@ it('保存して読み込むと、戻せる操作も含めて同じゲームに�
   expect(tableOf(saved.game).piles[1]).toHaveLength(6)
 })
 
-it('ジョーカーは1回だけ使え、戻すとまた使える。使ったことは保存しても残る', () => {
-  const joker = { from: 1, count: 1, to: 6, joker: true } as const
-  const used = play(game, joker)!
-  expect([game, used, undo(used)!].map(usedJoker)).toEqual([false, true, false])
-  expect(play(used, { ...joker, to: 7 })).toBeNull()
-  expect(parseGame(formatGame({ game: used, elapsed: 0 }), 3)!.game).toEqual(used)
-  const twice = JSON.stringify({ cards, moves: [0, [1, 1, 6, 1], [1, 1, 7, 1]], elapsed: 0 })
-  expect(parseGame(twice, 3), '2回使った保存は読まない').toBeNull()
+it('ジョーカーを使ったことは保存しても残り、戻すとまた使える', () => {
+  const used = play(game, { from: JOKER_HOME, count: 1, to: 6 })!
+  const saved = parseGame(formatGame({ game: used, elapsed: 0 }), 3)!.game
+  expect(saved).toEqual(used)
+  expect(tableOf(saved).jokerUsed).toBe(true)
+  expect(tableOf(undo(saved)!).jokerUsed).toBe(false)
+})
+
+it('カードとして置く前のジョーカーの保存も読み、上のカードがなくなったら片付けてある', () => {
+  const load = (moves: unknown[]) => parseGame(JSON.stringify({ cards, moves, elapsed: 0 }), 3)!.game
+  // 5列目のハートの2を、スペードのAの上に置いた
+  const old = [[10, 1, 6, 1]]
+  expect(tableOf(load(old)).piles[6]).toEqual([0, JOKER, 14])
+  // ハートの2をスペードの3へどけて、すぐ下のAを組札に重ねた
+  const after = tableOf(load([...old, [6, 1, 7], [6, 1, 2]]))
+  expect(after.piles[2]).toEqual([0])
+  expect(after.piles[JOKER_HOME]).toEqual([JOKER])
+  expect(after.jokerUsed).toBe(true)
 })
 
 it.each([

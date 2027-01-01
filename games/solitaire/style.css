@@ -44,6 +44,14 @@ p {
   justify-content: space-between;
 }
 
+/* 使う前のジョーカーの場所。カードは盤面の中にあり、main.ts がここに重ねる */
+#joker-home {
+  width: 33px;
+  height: 46px;
+  border: 1px dashed #b98cc8;
+  border-radius: 4px;
+}
+
 button {
   padding: 6px 20px;
   border: 0;
@@ -101,18 +109,6 @@ fieldset label:has(:focus-visible) {
   color: var(--accent);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-#joker {
-  color: #8f3fa6;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px #8f3fa6;
-}
-
-/* ジョーカーで、どの列にも置ける間 */
-#joker[aria-pressed='true'] {
-  color: #fff;
-  background: #8f3fa6;
 }
 
 button:disabled {
@@ -269,10 +265,52 @@ button:disabled {
   outline-offset: 0;
 }
 
-/* ジョーカーで置くために選んだカード */
+.card.joker {
+  border-color: #8f3fa6;
+  color: #8f3fa6;
+  transform-origin: 0 0;
+  transition-property: translate, scale;
+}
+
+.card.joker .corner {
+  font-size: calc(var(--w) * 0.26);
+}
+
+.card.joker .mark {
+  font-size: calc(var(--w) * 0.44);
+}
+
+/* --home は、置き場に収まる大きさ */
+.card.joker.home {
+  scale: var(--home);
+  border-width: 2px;
+}
+
+.card.joker.home.held {
+  scale: 1;
+}
+
+.card.joker.home .corner {
+  visibility: hidden;
+}
+
+.card.joker.home .mark {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--w) * 0.56);
+}
+
+/* 片付けたあと */
+.card.joker.home[role='img'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* 押して選んだジョーカー。次に押した列へ置く */
 .chosen {
-  outline: 4px solid #c26be0;
-  outline-offset: -2px;
+  color: #fff !important;
+  background: #8f3fa6;
 }
 
 .stage:has(.wild) {
@@ -322,38 +360,6 @@ button[hidden] {
 #panel-joker {
   color: #8f3fa6;
   font-size: 1.5rem;
-}
-
-#joker-dialog {
-  width: min(100% - 32px, 320px);
-  text-align: center;
-}
-
-#joker-dialog h2 {
-  text-wrap: balance;
-}
-
-#joker-dialog p {
-  margin: 0 0 10px;
-  color: #8f3fa6;
-  font-size: 1.5rem;
-  text-align: center;
-}
-
-#joker-dialog form {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-
-#joker-dialog form button {
-  min-width: 96px;
-}
-
-#joker-dialog form button[value='cancel'] {
-  color: var(--accent);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .actions {

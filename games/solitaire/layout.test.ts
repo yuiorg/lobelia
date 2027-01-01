@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest'
 import { arrange, dropPile } from './layout.ts'
-import { FOUNDATION, TABLEAU, WASTE, deal } from './rules.ts'
+import { FOUNDATION, JOKER_HOME, PILES, TABLEAU, WASTE, deal } from './rules.ts'
 import type { Table } from './rules.ts'
 
 const table = deal(Array.from({ length: 52 }, (_, i) => i))
 /** 裏向き6枚の上に、KからAまでの13枚が重なった、いちばん長い列。 */
 const longest: Table = {
-  piles: Array.from({ length: 13 }, (_, i) => (i === TABLEAU + 6 ? Array.from({ length: 19 }, (_, card) => card) : [])),
+  piles: Array.from({ length: PILES }, (_, i) => (i === TABLEAU + 6 ? Array.from({ length: 19 }, (_, card) => card) : [])),
   hidden: [0, 0, 0, 0, 0, 0, 6],
+  jokerUsed: false,
 }
 
 const SIZES: [string, number, number][] = [
@@ -24,7 +25,7 @@ it.each(SIZES)('%sで、どのカードも盤面に収まり、下のカード�
       expect(x + layout.width).toBeLessThanOrEqual(width + 0.01)
       expect(y + layout.height).toBeLessThanOrEqual(height + 0.01)
     }
-    for (const pile of cards.piles.slice(TABLEAU)) {
+    for (const pile of cards.piles.slice(TABLEAU, JOKER_HOME)) {
       const tops = pile.map((card) => layout.cards[card].y)
       expect(new Set(tops).size, '完全には重ならない').toBe(tops.length)
       expect(tops).toEqual(tops.toSorted((a, b) => a - b))

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { autoMove, finishMoves } from './auto.ts'
-import { TABLEAU, WASTE, apply, isCleared } from './rules.ts'
+import { JOKER } from './cards.ts'
+import { JOKER_HOME, PILES, TABLEAU, WASTE, apply, isCleared } from './rules.ts'
 import type { DrawCount, Table } from './rules.ts'
 
 const [SPADE, HEART, CLUB, DIAMOND] = [0, 13, 26, 39].map((base) => (rank: number) => base + rank - 1)
 
 function table(piles: Record<number, number[]>, hidden: number[] = []): Table {
   return {
-    piles: Array.from({ length: 13 }, (_, i) => piles[i] ?? []),
+    piles: Array.from({ length: PILES }, (_, i) => piles[i] ?? []),
     hidden: Array.from({ length: 7 }, (_, i) => hidden[i] ?? 0),
+    jokerUsed: false,
   }
 }
 
@@ -37,6 +39,20 @@ describe('押すだけで動かす', () => {
   })
 })
 
+describe('ジョーカー', () => {
+  it('ほかに置ける所がないときだけ、ジョーカーの上に置く', () => {
+    const piles = { [WASTE]: [HEART(5)], [TABLEAU]: [JOKER], [TABLEAU + 1]: [SPADE(9)] }
+    expect(autoMove(table(piles), WASTE, 0)).toEqual({ from: WASTE, count: 1, to: TABLEAU })
+    expect(autoMove(table({ ...piles, [TABLEAU + 1]: [SPADE(6)] }), WASTE, 0)).toEqual({ from: WASTE, count: 1, to: TABLEAU + 1 })
+  })
+
+  it('上に何もないジョーカーは片付け、カードがあれば動かさない。置き場のジョーカーは、行き先を決めない', () => {
+    expect(autoMove(table({ [TABLEAU]: [SPADE(4), JOKER] }), TABLEAU, 1)).toEqual({ from: TABLEAU, count: 1, to: JOKER_HOME })
+    expect(autoMove(table({ [TABLEAU]: [JOKER, SPADE(4)], [TABLEAU + 1]: [SPADE(9)] }), TABLEAU, 0)).toBeNull()
+    expect(autoMove(table({ [JOKER_HOME]: [JOKER] }), JOKER_HOME, 0)).toBeNull()
+  })
+})
+
 describe('残りを片付ける', () => {
   /** J までは組札に重ね、Q と K だけが残っている。 */
   const home = Object.fromEntries([0, 13, 26, 39].map((base, i) => [i + 2, Array.from({ length: 11 }, (_, n) => base + n)]))
@@ -46,6 +62,12 @@ describe('残りを片付ける', () => {
     const start = table({ ...home, ...columns, 0: [CLUB(12), CLUB(13)], [WASTE]: [DIAMOND(13), DIAMOND(12)] })
     const moves = finishMoves(start, drawCount)!
     expect(isCleared(moves.reduce((cards, move) => apply(cards, move, drawCount)!, start))).toBe(true)
+  })
+
+  it('ジョーカーがカードの間に残っていても、片付けてクリアする', () => {
+    const start = table({ ...home, [TABLEAU]: [SPADE(13), JOKER, HEART(12)], [TABLEAU + 1]: [HEART(13), SPADE(12)], 0: [CLUB(13), CLUB(12), DIAMOND(13), DIAMOND(12)] })
+    const moves = finishMoves(start, 1)!
+    expect(isCleared(moves.reduce((cards, move) => apply(cards, move, 1)!, start))).toBe(true)
   })
 
   it('裏向きのカードがあるとき、めくっても取り出せないとき、もうクリアしているときは何も返さない', () => {
