@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <title>フラッシュ暗算</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>フラッシュ暗算</h1>
+        <nav>
+          <button id="sound" type="button"></button>
+          <button id="help-button" type="button" aria-haspopup="dialog" aria-label="遊び方" data-icon="help"></button>
+          <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
+        </nav>
+      </header>
+      <div class="status">
+        <p id="cleared"></p>
+        <button id="joker" type="button" disabled></button>
+        <button id="new" type="button" aria-label="やり直す" data-icon="retry"></button>
+      </div>
+      <div class="stage">
+        <div id="play">
+          <div id="screen">
+            <p id="question"></p>
+            <p id="number"></p>
+            <p id="message" role="status"></p>
+            <button id="go" type="button" aria-label="続ける" data-icon="play" hidden></button>
+          </div>
+          <div id="keypad" role="group" aria-label="数字のキー"></div>
+          <div id="rescue" role="group" aria-label="ジョーカーを使うか" hidden>
+            <button id="rescue-joker" type="button"></button>
+            <button id="give-up" type="button" class="sub" aria-label="使わずに終わる" data-icon="flag"></button>
+          </div>
+        </div>
+        <div id="result" class="cover" role="dialog" aria-labelledby="result-title" hidden>
+          <h2 id="result-title"></h2>
+          <p id="result-sum"></p>
+          <div id="result-records"></div>
+          <div class="actions">
+            <button id="again" type="button" aria-label="もう一度" data-icon="retry"></button>
+            <button id="change" type="button" class="sub" aria-label="難しさを変える" data-icon="level2"></button>
+          </div>
+        </div>
+        <div id="chooser" class="cover" role="dialog" aria-label="難しさを選ぶ" hidden>
+          <fieldset id="levels">
+            <legend class="spoken">難しさ</legend>
+            <label><input type="radio" name="level" value="easy" autocomplete="off" /><span data-icon="level1"></span><b aria-hidden="true">7</b><span class="spoken">やさしい、1桁</span></label>
+            <label><input type="radio" name="level" value="normal" autocomplete="off" /><span data-icon="level2"></span><b aria-hidden="true">47</b><span class="spoken">ふつう、2桁</span></label>
+            <label><input type="radio" name="level" value="hard" autocomplete="off" /><span data-icon="level3"></span><b aria-hidden="true">385</b><span class="spoken">むずかしい、3桁</span></label>
+          </fieldset>
+          <div id="chooser-records"></div>
+          <div class="actions">
+            <button id="start" type="button" aria-label="始める" data-icon="play"></button>
+            <button id="close" type="button" class="sub" aria-label="続きに戻る" data-icon="back"></button>
+          </div>
+        </div>
+      </div>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">遊び方</h2>
+      <ul class="items">
+        <li><span><i data-icon="eye"></i><b>3</b>→<b>8</b></span>次々に出る数字を、全部足す</li>
+        <li><span><b>11</b><i data-icon="check"></i></span>合計を入れる。時間の制限はない</li>
+        <li><span data-icon="check speed"></span>正解するほど、数字が増えて速くなる</li>
+        <li><span data-icon="close flag"></span>まちがえると終わり</li>
+        <li><span><i data-icon="joker"></i>×1</span>1回だけ、同じ問題をゆっくり見直せる。まちがえた後でも使える</li>
+        <li><span><i data-icon="joker"></i>→<i data-icon="noCrown"></i></span>使った回は、最高記録に載らない</li>
+      </ul>
+      <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

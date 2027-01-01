@@ -2,8 +2,8 @@ import { setUpDialog } from './dialog.ts'
 import { icon } from './icons.ts'
 import { showButton, sign } from './signs.ts'
 
-/** 「使うと、この回は最高記録に載らない」の絵。ジョーカーを使う前に、必ず見せる。 */
-export const jokerNote = () => sign(`${icon('joker')}→${icon('noCrown')}`, '使うと、この回は最高記録に載りません')
+/** 「使うと、この回は最高記録に載らない」の絵。ジョーカーを使う前に、必ず見せる。picture を渡すと、効果の絵も並べる。 */
+export const jokerNote = (picture = '') => sign(`${icon('joker')}→${picture}${icon('noCrown')}`, '使うと、この回は最高記録に載りません')
 
 /**
  * ジョーカーのボタンを押すと、最高記録に載らないことを見せて、使うかを確かめる。使うと決めたら onUse を呼ぶ。

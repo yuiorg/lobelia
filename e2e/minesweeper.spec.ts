@@ -36,7 +36,11 @@ test('遊び方を読んでいる間は、時間を数えない', async ({ page 
   await page.locator('#help-button').click()
   await page.clock.runFor(5000)
   await expect(spoken(page, '#time')).toHaveText('時間: 2秒')
+  // 閉じた知らせは少し遅れて届くので、届いてから時計を進める
+  const help = page.locator('#help')
+  await help.evaluate((element) => element.addEventListener('close', () => element.setAttribute('data-closed', '')))
   await page.keyboard.press('Escape')
+  await expect(help).toHaveAttribute('data-closed')
   await page.clock.runFor(1000)
   await expect(spoken(page, '#time')).toHaveText('時間: 3秒')
 })

@@ -1,0 +1,406 @@
+@import '../../src/base.css';
+
+:root {
+  --miss: #b8323f;
+  --right: #17804f;
+}
+
+html {
+  /* 続けて押したときに、拡大しないようにする */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  width: min(100% - 16px, 480px);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+}
+
+header {
+  margin-bottom: 4px;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+.status,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.status p {
+  margin-right: auto;
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#cleared .icon {
+  color: var(--right);
+}
+
+button {
+  min-height: 42px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.status button {
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--surface);
+}
+
+#joker {
+  border-color: #8f3fa6;
+  color: #8f3fa6;
+}
+
+#joker:disabled {
+  border-color: var(--border);
+  opacity: 0.35;
+}
+
+.sub {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+}
+
+#play {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+#screen {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  max-height: 400px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+#question {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+#number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.2em;
+  font-size: clamp(4rem, 26vw, 8rem);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 始まる前の合図 */
+#number i {
+  width: 20px;
+  height: 20px;
+  margin: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 答えは5桁まで入るようにする */
+:is([data-phase='answering'], [data-phase='right'], [data-phase='missed']) #number {
+  color: var(--accent);
+  font-size: clamp(3.5rem, 20vw, 6rem);
+}
+
+[data-phase='right'] #number {
+  color: var(--right);
+}
+
+[data-phase='missed'] #number {
+  color: var(--miss);
+}
+
+[data-phase='right'] #screen {
+  border-color: var(--right);
+}
+
+[data-phase='missed'] #screen {
+  border-color: var(--miss);
+}
+
+#message {
+  position: absolute;
+  bottom: 8px;
+  color: var(--right);
+  font-size: 1.75rem;
+  line-height: 1.4;
+}
+
+[data-phase='missed'] #message {
+  color: var(--miss);
+}
+
+#go {
+  position: absolute;
+  min-width: 120px;
+  min-height: 64px;
+  font-size: 1.5rem;
+}
+
+#keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+#keypad[hidden],
+#rescue[hidden],
+#go[hidden],
+.actions button[hidden] {
+  display: none;
+}
+
+#keypad button {
+  min-height: 60px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 1.625rem;
+  background: var(--surface);
+}
+
+#keypad button:active:not(:disabled) {
+  background: #cfe1fa;
+}
+
+#keypad button[data-key='enter'] {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+}
+
+#keypad button:disabled {
+  opacity: 0.4;
+}
+
+/* 選ぶまでの間に画面が動かないように、キーと同じ高さにする */
+#rescue {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  min-height: 264px;
+  outline: 0;
+}
+
+#rescue button {
+  min-height: 76px;
+  font-size: 1.5rem;
+}
+
+#rescue-joker {
+  background: #8f3fa6;
+}
+
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 8px;
+  text-align: center;
+  background: var(--surface);
+}
+
+.cover[hidden] {
+  display: none;
+}
+
+.cover .actions {
+  gap: 12px;
+  margin: 0;
+}
+
+.cover .actions button {
+  min-width: 112px;
+  min-height: 52px;
+  font-size: 1.125rem;
+}
+
+h2 {
+  font-size: 2.25rem;
+  line-height: 1.2;
+}
+
+#result-sum .sign {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+}
+
+#result-sum b {
+  color: var(--right);
+  font-size: 1.25rem;
+}
+
+#result-sum s,
+#result-sum .icon {
+  color: var(--miss);
+}
+
+.cover .records {
+  width: min(100%, 360px);
+}
+
+fieldset {
+  display: flex;
+  gap: 6px;
+  width: min(100%, 360px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* 選ぶ部品は見た目だけ隠し、キーボードと読み上げでは使えるようにする */
+fieldset input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+fieldset label {
+  position: relative;
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 84px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+fieldset label:has(:checked) {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+}
+
+fieldset label:has(:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 背の低いスマホでは、キーを詰めて1画面に収める */
+@media (orientation: portrait) and (max-height: 620px) {
+  #screen {
+    min-height: 150px;
+  }
+
+  #keypad button {
+    min-height: 50px;
+  }
+
+  #rescue {
+    min-height: 224px;
+  }
+}
+
+/* 横向きのスマホでは、キーを数字の右に置く */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    width: min(100% - 32px, 760px);
+  }
+
+  #play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+
+  #screen {
+    min-height: 0;
+  }
+
+  #number {
+    font-size: 6rem;
+  }
+
+  :is([data-phase='answering'], [data-phase='right'], [data-phase='missed']) #number {
+    font-size: 4.5rem;
+  }
+
+  #keypad {
+    gap: 6px;
+  }
+
+  #keypad button {
+    min-height: 44px;
+  }
+
+  #rescue {
+    min-height: 0;
+  }
+
+  /* 記録を右に置いて、高さを抑える */
+  .cover:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    place-items: center;
+    align-content: center;
+    gap: 8px 16px;
+    padding: 4px;
+  }
+
+  .cover .records {
+    grid-area: 1 / 2 / span 3 / 3;
+  }
+
+  .cover h2 {
+    font-size: 1.75rem;
+  }
+}
