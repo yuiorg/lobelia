@@ -256,24 +256,29 @@ for (const [game, words] of Object.entries(LEVEL_WORDS)) {
 test.describe('スマホ', () => {
   test.use(PHONE)
 
-  test('お気に入りのハートは、指で押せる大きさで、アイコンの絵に重ならない', async ({ page }) => {
+  test('お気に入りのハートは、指で押せる大きさで、どのゲームでも札の右の端にあり、名前に重ならない', async ({ page }) => {
     await page.goto('')
-    const sizes = await page.locator('li').evaluateAll((all) =>
+    const places = await page.locator('li').evaluateAll((all) =>
       all.map((item) => {
-        const button = item.querySelector<HTMLElement>('.favorite')!
-        const icon = item.querySelector<HTMLElement>('li a img')!
-        const heart = button.querySelector('svg')!
         // 傾ける前の位置で比べる
         item.style.rotate = '0deg'
+        const box = (selector: string) => item.querySelector(selector)!.getBoundingClientRect()
+        const [button, label, name] = [box('.favorite'), box('.label'), box('.name')]
         return {
-          size: Math.min(button.offsetWidth, button.offsetHeight),
-          gap: heart.getBoundingClientRect().left - icon.getBoundingClientRect().right,
+          size: Math.min(button.width, button.height),
+          fromEdge: Math.abs(button.right - label.right),
+          fromTop: button.top - label.top,
+          fromBottom: button.bottom - label.bottom,
+          gap: button.left - name.right,
         }
       }),
     )
-    for (const { size, gap } of sizes) {
+    for (const { size, fromEdge, fromTop, fromBottom, gap } of places) {
       expect(size).toBeGreaterThanOrEqual(44)
-      expect(gap).toBeGreaterThanOrEqual(-4)
+      expect(fromEdge).toBeLessThanOrEqual(2)
+      expect(Math.abs(fromTop)).toBeLessThanOrEqual(1)
+      expect(Math.abs(fromBottom)).toBeLessThanOrEqual(1)
+      expect(gap).toBeGreaterThanOrEqual(0)
     }
     await page.getByRole('button', { name: '今日のおみくじをお気に入りにする' }).tap()
     await expect(page.locator('li .name').first()).toHaveText('今日のおみくじ')

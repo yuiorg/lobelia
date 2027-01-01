@@ -7,14 +7,15 @@
   font-display: swap;
 }
 
-/* ゲームのアイコンと名前が一番目立つように、背景と飾りには、赤やオレンジなどの目を引く色を使わない */
+/* ゲームのアイコンと名前が一番目立つように、背景と飾りには、赤やオレンジなどの目を引く色を使わない。
+   くすませると寂しく見えるので、明るく澄んだ色にする */
 :root {
   overscroll-behavior-y: auto;
 
-  --wood: #d3cbbb;
-  --wood-light: #e5dfd2;
-  --wood-dark: #8f8878;
-  --inside: #9fb0b5;
+  --wood: #f7df9f;
+  --wood-light: #fdefc6;
+  --wood-dark: #e6c272;
+  --inside: #bfe8f8;
 }
 
 /* ---- 机の天板。一覧と更新情報で使う ---- */
@@ -29,19 +30,19 @@
   gap: 8px 16px;
   padding: 24px 24px 20px;
   border-bottom: 10px solid var(--wood-dark);
-  background: repeating-linear-gradient(177deg, transparent 0 22px, rgb(110 104 92 / 0.13) 22px 24px), var(--wood-light);
-  box-shadow: 0 6px 14px rgb(38 46 58 / 0.45);
+  background: repeating-linear-gradient(177deg, transparent 0 22px, rgb(230 194 114 / 0.3) 22px 24px), var(--wood-light);
+  box-shadow: 0 6px 14px rgb(34 84 120 / 0.28);
 }
 
 /* 名前シール */
 h1 {
   margin: 0;
   padding: 6px 18px 4px;
-  border: 3px solid #6f8ba6;
+  border: 3px solid #3d94e0;
   border-radius: 10px;
   font: 400 1.75rem / 1.4 'Title', 'Hiragino Maru Gothic ProN', sans-serif;
   background: #fff;
-  box-shadow: 0 2px 3px rgb(38 46 58 / 0.3);
+  box-shadow: 0 2px 3px rgb(34 84 120 / 0.25);
   rotate: -1.5deg;
 }
 
@@ -63,8 +64,8 @@ h1 {
   border-radius: 3px;
   color: var(--text);
   text-decoration: none;
-  background: #f6f1d9;
-  box-shadow: 0 2px 3px rgb(38 46 58 / 0.3);
+  background: #fff;
+  box-shadow: 0 2px 3px rgb(34 84 120 / 0.25);
   rotate: 2deg;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;

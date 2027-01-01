@@ -74,7 +74,7 @@ article:has(img + img) .icons {
   padding: 14px;
   border-radius: 25%;
   color: #fff;
-  background: #6f8ba6;
+  background: #3d94e0;
 }
 
 h3 {
@@ -116,7 +116,7 @@ details li::before {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #8fa9c4;
+  background: #58b4ea;
 }
 
 summary {

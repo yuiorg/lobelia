@@ -31,11 +31,15 @@ main {
   overflow-anchor: none;
   border: solid var(--wood);
   border-width: 0 12px;
-  background: var(--inside);
+  /* 引き出しの底に敷いた、水玉の紙 */
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.75) 0 4px, transparent 4.5px) 0 0 / 36px 36px,
+    radial-gradient(circle, rgb(255 255 255 / 0.75) 0 4px, transparent 4.5px) 18px 18px / 36px 36px,
+    var(--inside);
   box-shadow:
-    inset 9px 0 10px -4px rgb(38 46 58 / 0.5),
-    inset -9px 0 10px -4px rgb(38 46 58 / 0.5),
-    inset 0 -8px 10px -4px rgb(38 46 58 / 0.35);
+    inset 9px 0 10px -4px rgb(34 84 120 / 0.3),
+    inset -9px 0 10px -4px rgb(34 84 120 / 0.3),
+    inset 0 -8px 10px -4px rgb(34 84 120 / 0.2);
 }
 
 /* 手前の板と取っ手 */
@@ -55,8 +59,8 @@ main {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #a9a294 0 12%, #6d675b 45%);
-  box-shadow: 0 4px 5px rgb(38 46 58 / 0.5);
+  background: radial-gradient(circle at 35% 30%, #cdeaff 0 12%, #3d94e0 48%);
+  box-shadow: 0 4px 5px rgb(34 84 120 / 0.3);
 }
 
 /* よそから来たときに、引き出しが手前に出てくる。.opening は index.html が付ける */
@@ -75,27 +79,28 @@ main {
 
 .clutter img {
   position: absolute;
-  filter: drop-shadow(0 2px 2px rgb(38 46 58 / 0.45));
+  filter: drop-shadow(0 2px 2px rgb(34 84 120 / 0.3));
 }
 
-.pencil { top: 15%; left: 34%; width: 150px; rotate: 64deg; }
-.marble { top: 5%; left: 46%; width: 30px; }
-.acorn { top: 33%; left: 4%; width: 28px; rotate: 24deg; }
-.clip { top: 45%; right: 4%; width: 17px; rotate: -32deg; }
-.eraser { top: 42.5%; left: 45%; width: 56px; rotate: -24deg; }
-.star { top: 64%; left: 3%; width: 34px; rotate: 12deg; }
-.crayon { top: 76%; left: 38%; width: 96px; rotate: -58deg; }
-.button { bottom: 3%; left: 47%; width: 26px; }
+/* 札に隠れないように、アイコンの間と横に置く */
+.pencil { top: 8.5%; left: 36%; width: 104px; rotate: 64deg; }
+.marble { top: 5%; left: 4%; width: 30px; }
+.acorn { top: 21%; left: 46%; width: 30px; rotate: 24deg; }
+.eraser { top: 38.5%; left: 42%; width: 56px; rotate: -24deg; }
+.star { top: 55%; left: 3%; width: 36px; rotate: 12deg; }
+.clip { top: 55%; right: 4%; width: 18px; rotate: -32deg; }
+.crayon { top: 74%; left: 38%; width: 84px; rotate: -58deg; }
+.button { top: 89%; left: 46%; width: 28px; }
 
-@media (min-width: 600px) {
-  .pencil { top: 22%; left: 15%; }
-  .marble { top: 4%; left: 50.5%; }
-  .acorn { top: 27%; left: 73%; }
+@media (min-width: 720px) {
+  .pencil { top: 14%; left: 17.5%; }
+  .marble { top: 8%; left: 48%; }
+  .acorn { top: 9%; left: 73%; }
+  .eraser { top: 43%; left: 46%; }
+  .star { top: 42%; left: 2%; }
   .clip { top: 42%; right: 2%; }
-  .eraser { top: 56%; left: 46%; }
-  .star { top: 46%; left: 1.5%; }
-  .crayon { top: 73%; left: 70%; }
-  .button { bottom: 6%; left: 24%; }
+  .crayon { top: 77%; left: 69%; }
+  .button { top: 75%; left: 23.5%; }
 }
 
 /* ---- ゲーム ---- */
@@ -103,26 +108,31 @@ main {
 ul {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(140px, 50% - 4px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(156px, 50% - 4px), 1fr));
   gap: 14px 8px;
   margin: 0;
   padding: 26px 8px 22px;
   list-style: none;
 }
 
-@media (min-width: 600px) {
+@media (min-width: 720px) {
   ul {
     grid-template-columns: repeat(4, 1fr);
     gap: 22px 8px;
   }
 }
 
+li {
+  position: relative;
+  align-self: start;
+}
+
 /* 詰め込んだように、向きと高さを少しずつずらす */
-li { rotate: -4deg; }
-li:nth-child(5n + 2) { rotate: 3deg; translate: 0 10px; }
-li:nth-child(5n + 3) { rotate: 5deg; translate: 3px -2px; }
-li:nth-child(5n + 4) { rotate: -2deg; translate: -3px 7px; }
-li:nth-child(5n) { rotate: 2deg; translate: 2px 2px; }
+li { rotate: -2deg; }
+li:nth-child(5n + 2) { rotate: 1.5deg; translate: 0 8px; }
+li:nth-child(5n + 3) { rotate: 2.5deg; translate: 0 -2px; }
+li:nth-child(5n + 4) { rotate: -1.5deg; translate: 0 6px; }
+li:nth-child(5n) { rotate: 1deg; translate: 0 2px; }
 
 li a {
   display: grid;
@@ -138,32 +148,28 @@ li img {
   border: 4px solid #fff;
   border-radius: 24px;
   background: #fff;
-  box-shadow: 0 4px 7px rgb(38 46 58 / 0.5);
+  box-shadow: 0 4px 7px rgb(34 84 120 / 0.3);
 }
 
-/* 紙の札 */
+/* 紙の札。右の端に、お気に入りのボタンが付く */
 .label {
   position: relative;
   display: grid;
-  max-width: 100%;
+  align-content: center;
+  width: 100%;
+  min-height: 48px;
   margin-top: -4px;
-  padding: 4px 8px 5px;
-  border-radius: 3px;
+  padding: 4px 46px 5px 6px;
+  border-radius: 10px;
   background: #fff;
-  box-shadow: 0 2px 4px rgb(38 46 58 / 0.4);
+  box-shadow: 0 2px 5px rgb(34 84 120 / 0.28);
 }
 
-@media (max-width: 370px) {
-  .label {
-    padding-inline: 4px;
-  }
-}
-
-li:nth-child(3n + 2) .label { background: #f4f1e4; }
-li:nth-child(3n) .label { background: #e6eff0; }
+li:nth-child(3n + 2) .label { background: #fffbdc; }
+li:nth-child(3n) .label { background: #e9fbef; }
 
 .name {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   /* 長い名前は、gameList.ts が印を付けた言葉の切れ目で分ける */
   word-break: keep-all;
@@ -177,21 +183,21 @@ time {
   white-space: nowrap;
 }
 
-/* ---- お気に入りのシール ---- */
+/* ---- お気に入りのボタン ---- */
 
-/* 見えるハートより広く押せるようにし、アイコンの横の空いた所に置く */
+/* 札の中の、どのゲームでも同じ右の端に置く。丸いボタンより広く押せるようにする */
 .favorite {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: 80px;
+  right: 0;
+  bottom: 0;
   display: grid;
   place-items: center;
   width: 44px;
-  height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
-  color: rgb(255 255 255 / 0.3);
+  color: #fff;
   background: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -199,36 +205,83 @@ time {
 }
 
 .favorite svg {
-  width: 26px;
-  height: 26px;
-  overflow: visible;
-  transition: scale 120ms ease-out;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border: 1.5px solid #9ecbee;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 0 #9ecbee;
+  transition:
+    scale 120ms ease-out,
+    translate 120ms ease-out;
 }
 
-/* 付けていないときは、はがした跡のような輪郭だけ */
+/* 付けていないときは、輪郭だけのハート */
 .favorite path {
-  stroke: #55606a;
-  stroke-width: 2;
+  stroke: #3d84c6;
+  stroke-width: 2.4;
 }
 
 .favorite[aria-pressed='true'] {
-  color: #e5484d;
+  color: #f0487f;
 }
 
 .favorite[aria-pressed='true'] svg {
-  filter: drop-shadow(0 2px 2px rgb(38 46 58 / 0.5));
-  rotate: 8deg;
+  border-color: #f9a8c3;
+  background: #ffeaf1;
+  box-shadow: 0 2px 0 #f9a8c3;
   animation: hop 420ms ease-out;
 }
 
 .favorite[aria-pressed='true'] path {
-  stroke: #fff;
-  stroke-width: 6;
-  paint-order: stroke;
+  stroke: #f0487f;
 }
 
 .favorite:active svg {
-  scale: 0.8;
+  translate: 0 2px;
+  scale: 0.92;
+}
+
+@media (max-width: 379px) {
+  ul {
+    column-gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .label {
+    padding-inline: 3px 42px;
+  }
+
+  .name {
+    font-size: 0.75rem;
+  }
+
+  .favorite {
+    right: -2px;
+  }
+}
+
+@media (max-width: 345px) {
+  main {
+    padding-inline: 6px;
+  }
+
+  .desk {
+    margin-inline: -6px;
+  }
+
+  .drawer {
+    border-inline-width: 8px;
+  }
+
+  .name {
+    font-size: 0.6875rem;
+  }
+
+  .label {
+    padding-inline: 1px 42px;
+  }
 }
 
 /* 並べ替えで動いている間 */
