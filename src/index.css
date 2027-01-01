@@ -8,6 +8,8 @@ main {
   min-height: 100dvh;
   padding: 0 12px 32px;
   overflow: hidden;
+  /* 机の下の物を、床より手前に出す */
+  isolation: isolate;
 }
 
 /* ---- 机の天板。引き出しは、この下から出てくる ---- */
@@ -134,17 +136,43 @@ main {
   }
 }
 
-/* 机の脚。開けた引き出しは、この前に出てくる */
+/* ---- 机の下に置いてある物。開けた引き出しは、この前に出てくる ---- */
+
+/* 床 */
+body {
+  background-image: linear-gradient(
+    transparent calc(100svh - 104px),
+    #c99a63 0 calc(100svh - 98px),
+    #f3e2c4 0
+  );
+  background-repeat: no-repeat;
+}
+
+/* 高さは画面に合わせるので、引き出しが動いても、置いた物は動かない */
 main::after {
   content: '';
   position: absolute;
   z-index: -1;
-  top: 90px;
-  right: 22px;
-  bottom: 0;
-  left: 22px;
-  border: solid var(--wood-dark);
-  border-width: 0 20px;
+  top: 0;
+  right: 12px;
+  left: 12px;
+  height: 100svh;
+  --size: min(30svh, 56vw, 250px);
+  background:
+    url('./site/under/ball.svg') right 46% bottom 22px / auto calc(var(--size) * 0.4),
+    url('./site/under/satchel.svg') left 3% bottom 42px / auto var(--size),
+    url('./site/under/books.svg') right 3% bottom 48px / auto calc(var(--size) * 0.56),
+    url('./site/under/bag.svg') right 14% top 190px / auto min(34svh, 270px);
+  background-repeat: no-repeat;
+}
+
+/* 目を引く色を使っているので、ゲームを選ぶ間は隠す。引き出しが出きる頃に消え、閉め始めると戻る */
+.open main::after {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 200ms 250ms,
+    visibility 0s 450ms;
 }
 
 /* ---- 底に転がっている物 ---- */
@@ -386,6 +414,7 @@ li a.chosen img {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .open main::after,
   .drawer,
   .front::before,
   .front span {
