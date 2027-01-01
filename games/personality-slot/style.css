@@ -48,31 +48,27 @@ p {
 }
 
 #reels {
+  --window: 104px;
+
   display: grid;
-  /* 4文字と2文字の間を、少し空ける */
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 1px repeat(2, minmax(0, 1fr));
+  /* 4文字と2文字の間は、ハイフンの場所 */
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 13px repeat(2, minmax(0, 1fr));
   gap: 5px;
 }
 
-.reel:nth-child(5) {
-  grid-column: 6;
+/* 窓の高さの真ん中に置く */
+.hyphen {
+  align-self: start;
+  width: 100%;
+  height: 5px;
+  margin-top: calc(var(--window) / 2 - 2.5px);
+  border-radius: 3px;
+  background: #17463f;
 }
 
 .reel {
-  display: grid;
-  padding: 0;
-  border: 0;
   color: #17463f;
-  font: inherit;
-  background: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.reel:disabled {
-  cursor: default;
+  text-align: center;
 }
 
 /* 1文字ぶんの高さを --cell にし、真ん中の文字の上下に、隣の文字が少し見えるようにする */
@@ -80,8 +76,7 @@ p {
   --cell: 66px;
 
   position: relative;
-  display: block;
-  height: 104px;
+  height: var(--window);
   overflow: hidden;
   border: 3px solid #2f8f80;
   border-radius: 12px;
@@ -130,8 +125,8 @@ p {
   border-color: #c98a06;
 }
 
-/* 止めた文字の意味。止める前から場所を空けておく */
-.short {
+/* 止まった文字の意味。止まる前から場所を空けておく */
+.trait {
   min-height: 1.6em;
   margin-top: 4px;
   font-size: 0.875rem;
@@ -140,27 +135,22 @@ p {
 }
 
 /* 結果が出たら、リールを低くして、結果に場所をゆずる。意味は結果に出す */
-.done .window {
-  height: 76px;
+.done #reels {
+  --window: 76px;
 }
 
-.done .short {
+.done .trait {
   display: none;
 }
 
-/* ---- 回すボタンと止めるボタン。続けて押せるように、同じ場所に出す ---- */
+/* ---- 回すボタン ---- */
 
 #controls {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 14px;
-  min-height: 110px;
   margin-top: 30px;
   text-align: center;
 }
 
-#action {
+#start {
   width: min(100%, 260px);
   min-height: 64px;
   padding: 6px 20px;
@@ -174,27 +164,17 @@ p {
   box-shadow: 0 5px 0 #1f4f92;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
-#action.spinning {
-  color: #4d3000;
-  background: #ffd65c;
-  box-shadow: 0 5px 0 #b06d00;
-}
-
-#action:active {
+#start:active,
+#start[aria-disabled='true'] {
   translate: 0 4px;
   box-shadow: 0 1px 0 #1f4f92;
 }
 
-#action.spinning:active {
-  box-shadow: 0 1px 0 #b06d00;
-}
-
-#hint {
-  color: var(--text-muted);
+#start[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* ---- 結果。ノートの切れ端を、テープで留めたように見せる ---- */
@@ -240,13 +220,53 @@ p {
   text-align: center;
 }
 
-#type-name {
-  margin: 0 0 8px;
-  font-size: 1.625rem;
-  line-height: 1.35;
+/* 文字の並びと役職名 */
+#role {
+  margin: 2px 0 4px;
+  font-size: 1.75rem;
+  line-height: 1.3;
   text-align: center;
-  text-wrap: balance;
-  word-break: auto-phrase;
+  white-space: nowrap;
+}
+
+#role span {
+  margin-right: 0.2em;
+  color: var(--accent);
+}
+
+#type-name {
+  margin-bottom: 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* 珍しさ。★の数は types.ts で決まる */
+#rarity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+#result .stars,
+#found-type .stars,
+#help .stars {
+  color: #d99000;
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+.stars i {
+  color: #d5dde8;
+  font-style: normal;
 }
 
 #words {
@@ -356,6 +376,7 @@ p {
 }
 
 #found .chosen {
+  position: relative;
   outline: 3px solid var(--accent);
 }
 
@@ -363,7 +384,7 @@ p {
   display: grid;
   align-content: center;
   justify-items: center;
-  min-height: 78px;
+  min-height: 102px;
   margin-top: 10px;
   text-align: center;
   line-height: 1.4;
@@ -396,6 +417,13 @@ p {
   font-weight: 400;
 }
 
+/* 幅の狭いスマホでは、文字が窓からはみ出さないようにする */
+@media (max-width: 340px) {
+  .strip .letter {
+    font-size: 2.25rem;
+  }
+}
+
 /* 横向きのスマホでは、リールを低くして、回すボタンまで1画面に収める */
 @media (orientation: landscape) and (max-height: 500px) {
   #machine {
@@ -403,8 +431,8 @@ p {
     padding-block: 8px 10px;
   }
 
-  .window {
-    height: 84px;
+  #reels {
+    --window: 84px;
   }
 
   #controls {

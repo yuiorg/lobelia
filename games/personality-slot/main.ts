@@ -4,31 +4,28 @@ import { setUpHelp } from '../../src/help.ts'
 import { fillIcons, showSound } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
-import { addFound, nearest, parseDay, parseFound, stopAt, typeOf, withStop } from './game.ts'
+import { addFound, parseDay, parseFound, spin, typeOf } from './game.ts'
 import type { Day, Found } from './game.ts'
 import { STOP_SOUNDS, playSound } from './sound.ts'
 import type { Sound } from './sound.ts'
-import { REELS, TYPES } from './types.ts'
+import { MAX_RARITY, REELS, TYPES } from './types.ts'
 import type { Type } from './types.ts'
 
 fillIcons()
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
-/** 回っていないときは「回す」、回っている間は「止める」になるボタン。 */
-const action = element<HTMLButtonElement>('action')
+const startButton = element<HTMLButtonElement>('start')
 const soundButton = element<HTMLButtonElement>('sound')
 const result = element('result')
 
-/** 1秒に通り過ぎる文字の数。目で追って、ねらえなくもない速さにする。並んだ文字がそろって動かないように、少しずつ変える。 */
-const SPEEDS = [5, 5.7, 4.8, 5.4, 5.9, 5.2]
-/** 動きを減らす設定の端末で、1秒に切り替わる文字の数。 */
-const CALM_SPEED = 2
-/** 「回す」を続けて2回押したときに、はじめの文字が止まらないようにする時間（ミリ秒）。 */
-const GUARD_MS = 300
-/** 止めてから、文字が真ん中に収まるまでの時間（ミリ秒）。 */
-const SETTLE_MS = 220
-/** 最後のリールを止めてから、結果を出すまでの時間（ミリ秒）。 */
-const RESULT_MS = 700
+/** 1秒に通り過ぎる文字の、だいたいの数。 */
+const SPEED = 13
+/** 動きを減らす設定の端末で、文字が切り替わる間隔（ミリ秒）。 */
+const CALM_MS = 400
+/** 回し始めてから、左から i 本目（0から）のリールが止まるまでの時間（ミリ秒）。 */
+const stopMs = (i: number) => 900 + i * 300
+/** 最後のリールが止まってから、結果を出すまでの時間（ミリ秒）。 */
+const RESULT_MS = 500
 /** 日付が変わったかを確かめる間隔（ミリ秒）。 */
 const CHECK_MS = 10_000
 
@@ -62,77 +59,62 @@ let found: Found = parseFound(load(FOUND_KEY))
 
 // ---- リール ----
 
-/**
- * position は、真ん中に見えている文字の番号。回っている間は増え続ける。
- * settling があれば、止めたときの位置から、決まった文字の位置まで動かす。
- */
-type Reel = { button: HTMLButtonElement; strip: HTMLElement; short: HTMLElement; position: number; settling?: { from: number; at: number } }
+/** from の文字から to の文字まで、番号を増やしながら回す。番号を2で割った余りが、真ん中に見える文字になる。 */
+type Reel = { box: HTMLElement; strip: HTMLElement; trait: HTMLElement; from: number; to: number }
 
 const letterHtml = (letter: string, second: boolean) => `<b class="letter${second ? ' second' : ''}">${letter}</b>`
 
-const reels: Reel[] = REELS.map(([first, second]) => {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'reel'
+const reels: Reel[] = REELS.map(([first, second], i) => {
+  const box = document.createElement('div')
+  box.className = 'reel'
   // 継ぎ目が見えないように、前と後ろの文字も並べておく。style.css で、下から上へ並べる
   const around = [second, first, second, first, second]
-  button.innerHTML = `<span class="window"><span class="strip">${around.map((stop) => letterHtml(stop.letter, stop === second)).join('')}</span></span>
-    <span class="short"></span>`
-  element('reels').append(button)
-  return { button, strip: button.querySelector<HTMLElement>('.strip')!, short: button.querySelector<HTMLElement>('.short')!, position: 0 }
+  box.innerHTML = `<div class="window"><div class="strip">${around.map((stop) => letterHtml(stop.letter, stop === second)).join('')}</div></div>
+    <div class="trait"></div>`
+  element('reels').append(box)
+  // 結果の「ENFP-AC」と同じ形に見えるように、4文字目のあとに線を入れる
+  if (i === 3) element('reels').insertAdjacentHTML('beforeend', '<span class="hyphen"></span>')
+  return { box, strip: box.querySelector<HTMLElement>('.strip')!, trait: box.querySelector<HTMLElement>('.trait')!, from: 0, to: 0 }
 })
 
-/** リール i で止めた文字。まだなら undefined。 */
-const stoppedAt = (i: number) => REELS[i].find(({ letter }) => letter === day.stops[i])
+/** リール i の、今日の文字。まだなら undefined。 */
+const letterOf = (i: number) => REELS[i].find(({ letter }) => letter === day.stops[i])
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 let spinning = false
-let lastFrame = 0
 let startedAt = 0
+/** 左から何本のリールが止まったか。 */
+let stopped = 0
 
-function place({ strip, position }: Reel) {
-  const shown = calm.matches ? nearest(position) : position
-  strip.style.setProperty('--at', String(shown % 2))
+/** 同じ速さで回り、残り4分の1で遅くなって、ちょうど1で止まる。 */
+function ease(t: number): number {
+  const slowFrom = 0.75
+  const speed = 2 / (1 + slowFrom)
+  return t < slowFrom ? speed * t : 1 - (speed * (1 - t) ** 2) / (2 * (1 - slowFrom))
 }
 
-/** 回っているリールを now の位置まで進める。押した瞬間に見えている文字で止まるように、止める直前にも呼ぶ。 */
-function advance(now: number) {
-  const seconds = (now - lastFrame) / 1000
-  lastFrame = now
-  reels.forEach((reel, i) => {
-    if (reel.settling) {
-      const t = Math.min((now - reel.settling.at) / SETTLE_MS, 1)
-      // 少し行き過ぎてから戻る
-      const eased = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
-      const target = nearest(reel.settling.from)
-      reel.position = t === 1 ? target : reel.settling.from + (target - reel.settling.from) * eased
-    } else if (day.stops[i] === null) {
-      reel.position += seconds * (calm.matches ? CALM_SPEED : SPEEDS[i])
-    }
-    place(reel)
-  })
+function place({ strip }: Reel, position: number) {
+  strip.style.setProperty('--at', String(position % 2))
 }
 
 function frame(now: number) {
   if (!spinning) return
-  // 押したときの時刻のほうが、この画面の時刻より新しいことがある
-  advance(Math.max(now, lastFrame))
+  const elapsed = Math.max(0, now - startedAt)
+  reels.forEach((reel, i) => {
+    const t = Math.min(elapsed / stopMs(i), 1)
+    if (t === 1) place(reel, reel.to)
+    else place(reel, calm.matches ? Math.floor(elapsed / CALM_MS) : reel.from + (reel.to - reel.from) * ease(t))
+  })
   requestAnimationFrame(frame)
 }
 
-/** 止まっているリールを、止めた文字に合わせ、押せるリールだけを押せるようにする。 */
+/** 止まったリールにだけ、文字の意味を出す。回っている間は、先に結果が見えないようにする。 */
 function showReels() {
   reels.forEach((reel, i) => {
-    const stopped = stoppedAt(i)
-    if (stopped && !reel.settling) {
-      reel.position = stopped === REELS[i][0] ? 0 : 1
-      place(reel)
-    }
-    reel.button.disabled = !spinning || stopped !== undefined
-    reel.button.classList.toggle('stopped', stopped !== undefined)
-    reel.short.textContent = stopped?.short ?? ''
-    const [first, second] = REELS[i]
-    reel.button.setAttribute('aria-label', stopped ? `${stopped.letter}、${stopped.trait}` : `${i + 1}文字目、${first.letter}か${second.letter}を止める`)
+    const letter = spinning && i >= stopped ? undefined : letterOf(i)
+    if (letter && !spinning) place(reel, letter === REELS[i][0] ? 0 : 1)
+    reel.box.classList.toggle('stopped', letter !== undefined)
+    reel.trait.textContent = letter?.trait ?? ''
   })
 }
 
@@ -142,80 +124,58 @@ function start() {
   syncDay()
   const saved = parseDay(load(DAY_KEY), day.date)
   if (saved.stops.some((stop) => stop !== null)) day = saved
-  if (typeOf(day)) return show()
-  spinning = true
+  if (typeOf(day)) {
+    found = parseFound(load(FOUND_KEY))
+    return show()
+  }
+
+  // 回っている間に閉じても結果が変わらないように、先に決めて残す
+  const shown = reels.map((_, i) => (letterOf(i) === REELS[i][1] ? 1 : 0))
+  day = spin(day)
+  save(DAY_KEY, JSON.stringify(day))
+  const nextFound = addFound(parseFound(load(FOUND_KEY) ?? JSON.stringify(found)), typeOf(day)!.key, day.date)
+  save(FOUND_KEY, JSON.stringify(nextFound))
+
   reels.forEach((reel, i) => {
-    reel.settling = undefined
-    // 止まるときに行き過ぎて戻っても0より前に戻らないように、2周目から始める
-    if (day.stops[i] === null) reel.position = 2 + Math.random() * 2
+    const target = letterOf(i) === REELS[i][0] ? 0 : 1
+    reel.from = shown[i]
+    const passed = Math.round((SPEED * stopMs(i)) / 1000)
+    reel.to = reel.from + passed + ((reel.from + passed) % 2 === target ? 0 : 1)
+    setTimeout(() => {
+      stopped = i + 1
+      showReels()
+      sound(STOP_SOUNDS[i])
+    }, stopMs(i))
   })
-  lastFrame = startedAt = performance.now()
+  setTimeout(() => finish(nextFound), stopMs(reels.length - 1) + RESULT_MS)
+  spinning = true
+  stopped = 0
+  startedAt = performance.now()
   show()
   element('message').textContent = '回り始めました'
   sound('start')
   requestAnimationFrame(frame)
 }
 
-/** i 本目を止める。 */
-function stop(i: number) {
-  const now = performance.now()
-  if (!spinning || i < 0 || day.stops[i] !== null || now - startedAt < GUARD_MS) return
-  advance(Math.max(now, lastFrame))
-  // 回している間に0時を過ぎたら、新しい日の分として残す
-  const today = dateKey(new Date())
-  const saved = parseDay(load(DAY_KEY), today)
-  const index = nearest(reels[i].position)
-  const before = day.stops
-  day = withStop({ date: today, stops: day.stops.map((mine, reel) => saved.stops[reel] ?? mine) }, i, stopAt(i, index))
-  save(DAY_KEY, JSON.stringify(day))
-  // 別のタブで先に止めてあったリールは、そちらの文字にすぐ合わせる
-  if (day.stops[i] === stopAt(i, index)) reels[i].settling = { from: reels[i].position, at: lastFrame }
-
-  const type = typeOf(day)
-  if (type) {
-    found = addFound(parseFound(load(FOUND_KEY) ?? JSON.stringify(found)), type.key, today)
-    save(FOUND_KEY, JSON.stringify(found))
-  }
-  showReels()
-  element('message').textContent = `${stoppedAt(i)!.letter}、${stoppedAt(i)!.trait}`
-  sound(STOP_SOUNDS[before.filter((stopped) => stopped !== null).length])
-  if (type) setTimeout(finish, RESULT_MS)
-}
-
-function finish() {
+function finish(nextFound: Found) {
   spinning = false
-  for (const reel of reels) reel.settling = undefined
+  found = nextFound
   result.classList.add('opening')
   show()
-  // 押していたボタンがなくなるので、キーボードで続けて読めるように、結果へ焦点を移す
+  // ボタンが消えるので、キーボードで続けて読めるように、結果へ焦点を移す
   result.focus({ preventScroll: true })
   sound('result')
 }
-
-/** まだ回っているリールのうち、いちばん左。 */
-const nextReel = () => day.stops.indexOf(null)
-
-/** 離したときではなく、触れたときに見えている文字で止める。click はキーボードと読み上げの操作のため。 */
-function onPress(button: HTMLButtonElement, press: () => void) {
-  button.addEventListener('pointerdown', (event) => event.button === 0 && press())
-  button.addEventListener('click', (event) => event.detail === 0 && press())
-  // キーを押し続けたときに、次の文字まで続けて止めない
-  button.addEventListener('keydown', (event) => event.repeat && event.preventDefault())
-}
-reels.forEach(({ button }, i) => onPress(button, () => {
-  stop(i)
-  // 止めたリールは押せなくなるので、キーボードで続けて止められるように、下のボタンへ焦点を移す
-  action.focus({ preventScroll: true })
-}))
-// 回し始めるのは、離したときにする。触れたときに始めると、同じ操作の click まで届く
-action.addEventListener('click', start)
-onPress(action, () => stop(nextReel()))
+startButton.addEventListener('click', start)
 
 // ---- 結果 ----
 
+const starsHtml = ({ rarity }: Type) =>
+  `<span class="stars" role="img" aria-label="レア度 ${rarity}">${'★'.repeat(rarity)}<i>${'★'.repeat(MAX_RARITY - rarity)}</i></span>`
+
 /** 文字と、その文字が表すこと。 */
 const traitsHtml = () =>
-  REELS.map((reel, i) => `<div><dt>${letterHtml(day.stops[i]!, stoppedAt(i) === reel[1])}</dt><dd>${stoppedAt(i)!.trait}</dd></div>`).join('')
+  REELS.map((reel, i) => `<div><dt>${letterHtml(day.stops[i]!, letterOf(i) === reel[1])}</dt><dd>${letterOf(i)!.trait}</dd></div>`).join('')
 
 /** 今の状態に合わせて、画面全体を出し直す。 */
 function show() {
@@ -223,18 +183,19 @@ function show() {
   showReels()
   element('machine').classList.toggle('done', type !== undefined)
   element('controls').hidden = type !== undefined
-  action.textContent = spinning ? '止める' : '回す'
-  action.classList.toggle('spinning', spinning)
-  element('hint').hidden = !spinning
+  // disabled にすると焦点が外れてしまうので、押しても何も起きないことだけを伝える
+  startButton.setAttribute('aria-disabled', String(spinning))
   result.hidden = !type
   if (!type) return
   element('date').textContent = `${dateName(day.date)}のあなたは`
+  element('role').innerHTML = `<span>${type.key}</span> ${type.role}`
   element('type-name').textContent = type.name
+  element('rarity').innerHTML = `<span>レア度</span>${starsHtml(type)}<span>出る確率 ${(type.share / 100).toFixed(2)}%</span>`
   element('words').textContent = type.words
   element('traits').innerHTML = traitsHtml()
   const isNew = found[type.key]?.count === 1
   element('progress').innerHTML = `${isNew ? '<b>はじめて出たタイプ</b>' : ''}<span>次に回せるのは明日</span>`
-  element('message').textContent = `${dateName(day.date)}のあなたは、${type.key}、${type.name}。${type.words}`
+  element('message').textContent = `${dateName(day.date)}のあなたは、${type.key}、${type.role}。${type.name}。レア度${type.rarity}。${type.words}`
 }
 
 /** 開いたときと日付が変わったときに、その日の画面にする。 */
@@ -251,7 +212,7 @@ function syncDay() {
 
 function showFoundType(type: Type | undefined) {
   element('found-type').innerHTML = type
-    ? `<strong>${type.key}</strong><b>${type.name}</b><span>${dateName(found[type.key].last)}${found[type.key].count > 1 ? `　${found[type.key].count}回` : ''}</span>`
+    ? `<strong>${type.key} ${type.role}</strong><b>${type.name}</b>${starsHtml(type)}<span>${dateName(found[type.key].last)}${found[type.key].count > 1 ? `　${found[type.key].count}回` : ''}</span>`
     : `<span>${Object.keys(found).length > 0 ? '色の付いた文字を押すと、タイプの名前が出る' : '回すと、出たタイプがここに集まる'}</span>`
 }
 
@@ -271,7 +232,8 @@ function foundCell(type: Type): HTMLElement {
 }
 
 function renderFound() {
-  found = parseFound(load(FOUND_KEY) ?? JSON.stringify(found))
+  // 回っている間は、先に結果が見えないように、回す前の記録を出す
+  if (!spinning) found = parseFound(load(FOUND_KEY) ?? JSON.stringify(found))
   element('found-count').textContent = `出たタイプ ${Object.keys(found).length} / ${TYPES.length}`
   element('found').replaceChildren(
     ...[...Map.groupBy(TYPES, ({ group }) => group)].map(([group, types]) => {

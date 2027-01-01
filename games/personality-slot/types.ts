@@ -1,35 +1,85 @@
 /**
  * リール6本と、それぞれの2文字。1本が性格の1つの面を表し、2×2×2×2×2×2 = 64 タイプになる。
- * short は止めたリールの下に、trait は結果に出す。文字の並びは遊ぶ人の端末に残るので、あとから変えない。
+ * trait は文字の意味で、止めたリールの下と結果に出す。文字の並びは遊ぶ人の端末に残るので、あとから変えない。
  */
 export const REELS = [
   [
-    { letter: 'E', short: '外へ', trait: '外に向かう' },
-    { letter: 'I', short: '内へ', trait: '内に向かう' },
+    { letter: 'E', trait: '外向' },
+    { letter: 'I', trait: '内向' },
   ],
   [
-    { letter: 'S', short: '現実', trait: '目の前を見る' },
-    { letter: 'N', short: '想像', trait: '先を想像する' },
+    { letter: 'S', trait: '感覚' },
+    { letter: 'N', trait: '直感' },
   ],
   [
-    { letter: 'T', short: '理屈', trait: '理屈で決める' },
-    { letter: 'F', short: '共感', trait: '気持ちで決める' },
+    { letter: 'T', trait: '思考' },
+    { letter: 'F', trait: '感情' },
   ],
   [
-    { letter: 'J', short: '計画', trait: '計画どおり' },
-    { letter: 'P', short: '気分', trait: 'その場しだい' },
+    { letter: 'J', trait: '判断' },
+    { letter: 'P', trait: '知覚' },
   ],
   [
-    { letter: 'A', short: '自信', trait: '自信をもつ' },
-    { letter: 'T', short: '慎重', trait: '慎重に見直す' },
+    { letter: 'A', trait: '自信' },
+    { letter: 'T', trait: '慎重' },
   ],
   [
-    { letter: 'C', short: '協力', trait: '人と協力する' },
-    { letter: 'S', short: '自立', trait: '自分でやる' },
+    { letter: 'C', trait: '協調' },
+    { letter: 'S', trait: '自立' },
   ],
 ] as const
 
 type Text = readonly [name: string, words: string]
+
+/** はじめの4文字で決まる役職名。ほかの性格診断の役職名とは重ならないようにする。 */
+const ROLES: Readonly<Record<string, string>> = {
+  ESTJ: '統率者',
+  ESTP: '挑戦者',
+  ESFJ: '世話役',
+  ESFP: '表現者',
+  ENTJ: '開拓者',
+  ENTP: '発案者',
+  ENFJ: '先導者',
+  ENFP: '情熱家',
+  ISTJ: '記録家',
+  ISTP: '技術者',
+  ISFJ: '支援者',
+  ISFP: '工芸家',
+  INTJ: '立案者',
+  INTP: '探究者',
+  INFJ: '理解者',
+  INFP: '空想家',
+}
+
+/**
+ * 64タイプの出やすさ。1万人のうち何人かで、残りの2文字が AC、AS、TC、TS の順に並べる。
+ * 64タイプ診断を受けた 1,515,555 人の集計（2025-12-05〜2026-08-26）から。日本人全体の割合ではない。
+ * https://mbti-navi.com/64personalities-rare-ranking/ （2027-01-01 に確認）
+ * 元の割合が四捨五入されているので、合計はちょうど1万にならない。
+ */
+const SHARES: Readonly<Record<string, readonly [number, number, number, number]>> = {
+  INTJ: [61, 669, 139, 171],
+  INTP: [9, 320, 49, 100],
+  ENTJ: [112, 372, 17, 4],
+  ENTP: [28, 249, 24, 25],
+  INFJ: [288, 120, 792, 81],
+  INFP: [93, 94, 837, 87],
+  ENFJ: [339, 126, 204, 3],
+  ENFP: [321, 138, 255, 21],
+  ISTJ: [55, 217, 133, 307],
+  ISFJ: [152, 29, 1309, 86],
+  ESTJ: [68, 75, 37, 6],
+  ESFJ: [127, 19, 158, 5],
+  ISTP: [2, 74, 48, 88],
+  ISFP: [1, 14, 585, 23],
+  ESTP: [10, 36, 18, 11],
+  ESFP: [22, 16, 113, 15],
+}
+
+/** レア度の★の数。出にくいほど多い。数は、1万人のうち何人より少ないか。 */
+const RARITIES = [[30, 5], [100, 4], [150, 3], [300, 2], [Infinity, 1]] as const
+export const MAX_RARITY = 5
+const rarityOf = (share: number) => RARITIES.find(([below]) => share < below)![1]
 
 /** はじめの4文字ごとに、残りの2文字が AC、AS、TC、TS の順に並べる。 */
 const TEXTS: Readonly<Record<string, readonly [Text, Text, Text, Text]>> = {
@@ -131,12 +181,15 @@ const TEXTS: Readonly<Record<string, readonly [Text, Text, Text, Text]>> = {
   ],
 }
 
-/** key は「ENFP-AC」の形。 */
-export type Type = { key: string; group: string; rest: string; name: string; words: string }
+/** key は「ENFP-AC」の形、share は1万人のうちの人数、rarity は★の数。 */
+export type Type = { key: string; group: string; rest: string; role: string; share: number; rarity: number; name: string; words: string }
 
 const RESTS = ['AC', 'AS', 'TC', 'TS'] as const
 
 /** 64タイプの一覧。はじめの4文字が同じタイプは続けて並ぶ。 */
 export const TYPES: readonly Type[] = Object.entries(TEXTS).flatMap(([group, texts]) =>
-  RESTS.map((rest, i) => ({ key: `${group}-${rest}`, group, rest, name: texts[i][0], words: texts[i][1] })),
+  RESTS.map((rest, i) => {
+    const share = SHARES[group][i]
+    return { key: `${group}-${rest}`, group, rest, role: ROLES[group], share, rarity: rarityOf(share), name: texts[i][0], words: texts[i][1] }
+  }),
 )

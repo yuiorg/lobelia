@@ -1,27 +1,29 @@
 import { REELS, TYPES } from './types.ts'
 import type { Type } from './types.ts'
 
-/** 1日ぶんのリール。止めた文字を、まだ回っているリールでは null を入れる。 */
+/** 1日ぶんの6文字。まだ回していない日は、どれも null。 */
 export type Day = { date: string; stops: readonly (string | null)[] }
 
 export const newDay = (date: string): Day => ({ date, stops: REELS.map(() => null) })
 
-/** 見えている位置から、止まる文字の番号を決める。いちばん真ん中に近い文字で止まる。 */
-export const nearest = (position: number) => Math.round(position)
-
-/** 番号は止まらずに増えていくので、文字の数で割った余りで文字を決める。 */
-export const stopAt = (reel: number, index: number): string => REELS[reel][index % REELS[reel].length].letter
-
-/** リールを1本止める。もう止まっていれば、前のまま残す。 */
-export const withStop = (day: Day, reel: number, letter: string): Day => ({
-  ...day,
-  stops: day.stops.map((stop, i) => stop ?? (i === reel ? letter : null)),
-})
-
 /** 「ENFP-AC」の形にする。 */
 const codeOf = (stops: Day['stops']) => `${stops.slice(0, 4).join('')}-${stops.slice(4).join('')}`
 
-/** 全部止まっていれば、そのタイプ。まだなら undefined。 */
+/** key の文字を、リールの順に1つずつ。 */
+const lettersOf = ({ key }: Type) => [...key.replace('-', '')]
+
+/**
+ * タイプを、集計の割合（share）に合わせた確率で決める。
+ * 1文字ずつ止めていたころに途中で閉じた日は、止めた文字を残し、それに合うタイプの中から決める。
+ */
+export function spin(day: Day, random: () => number = Math.random): Day {
+  const possible = TYPES.filter((type) => lettersOf(type).every((letter, i) => (day.stops[i] ?? letter) === letter))
+  let rest = random() * possible.reduce((sum, { share }) => sum + share, 0)
+  const type = possible.find(({ share }) => (rest -= share) < 0)!
+  return { ...day, stops: lettersOf(type) }
+}
+
+/** 全部決まっていれば、そのタイプ。まだなら undefined。 */
 export const typeOf = ({ stops }: Day): Type | undefined => TYPES.find(({ key }) => key === codeOf(stops))
 
 const isStop = (reel: number, stop: unknown) => stop === null || REELS[reel].some(({ letter }) => letter === stop)

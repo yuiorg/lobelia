@@ -112,5 +112,5 @@ export const GAMES: Readonly<Record<string, string>> = {
   amidakuji: 'あみだくじ',
   blackjack: 'ブラックジャック',
   'texas-poker': 'テキサスポーカー',
-  'personality-slot': 'スロット性格診断',
+  'personality-slot': '今日の性格',
 }
