@@ -250,9 +250,11 @@ function renderPanel() {
   showSign(bestText, `${icon('crown')}${clockTime(best)}`, best > 0 ? `最短 ${formatTime(best)}` : '')
   panel.hidden = !cleared && !asking
   if (panel.hidden) return
-  showSign(panelTitle, cleared ? icon('trophy') : `${icon('retry')}？`, cleared ? 'クリア！' : '新しく配りますか？')
+  showSign(panelTitle, cleared ? icon('trophy') : 'リトライ？', cleared ? 'クリア！' : 'リトライ？')
   panelTitle.classList.toggle('cleared', cleared)
   const { length } = game.moves
+  // 読み上げるだけの文が、見出しとボタンの間に行として残らないようにする
+  panelResult.classList.toggle('spoken', !cleared)
   if (cleared) showSign(panelResult, `${icon('clock')}${clockTime(elapsed)} ${icon('tap')}${length}`, `時間 ${formatTime(elapsed)}、${length}手`)
   else showSign(panelResult, '', '今のゲームには戻れなくなります。')
   panelBest.hidden = !cleared || elapsed !== best

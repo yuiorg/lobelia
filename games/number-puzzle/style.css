@@ -295,6 +295,7 @@ button {
 }
 
 #panel[hidden],
+#panel-score[hidden],
 #panel-best[hidden],
 #panel button[hidden] {
   display: none;

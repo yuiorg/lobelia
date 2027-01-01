@@ -174,7 +174,7 @@ test('閉じて開き直しても、同じ盤面と得点の続きから遊べ�
 
   const played = await tiles(page)
   await page.locator('#restart').click()
-  const asking = page.getByRole('dialog', { name: 'はじめからにしますか？' })
+  const asking = page.getByRole('dialog', { name: 'リトライ？' })
   await expect(asking).toBeVisible()
   await pressAll(page, Object.values(KEYS))
   await asking.getByRole('button', { name: '続ける' }).click()

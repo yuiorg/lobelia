@@ -177,10 +177,12 @@ function updatePanel() {
   const [picture, text] = {
     reached: [`${icon('trophy')}${goal}`, `${goal}を達成！`],
     over: [icon('dizzy'), 'もう動かせません'],
-    asking: [`${icon('retry')}？`, 'はじめからにしますか？'],
+    asking: ['リトライ？', 'リトライ？'],
   }[state]
   panelTitle.dataset.state = state
   showSign(panelTitle, picture, text)
+  // 聞いているときは、文のすぐ下にボタンを置く。今の得点は、盤面の上にも出ている
+  panelScore.hidden = state === 'asking'
   showSign(panelScore, `${icon('star')}${score}`, `得点 ${score}`)
   panelBest.hidden = state === 'asking' || score === 0 || score < bests[board.size]
   showRecords(panelRecords, loadRecords(recordBook()), { speak: (score) => `${score}点`, rank })
