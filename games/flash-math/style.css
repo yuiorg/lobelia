@@ -73,16 +73,6 @@ button:disabled {
   background: var(--surface);
 }
 
-#joker {
-  border-color: #8f3fa6;
-  color: #8f3fa6;
-}
-
-#joker:disabled {
-  border-color: var(--border);
-  opacity: 0.35;
-}
-
 .sub {
   color: var(--accent);
   background: var(--surface);
@@ -190,7 +180,6 @@ button:disabled {
 }
 
 #keypad[hidden],
-#rescue[hidden],
 #go[hidden],
 .actions button[hidden] {
   display: none;
@@ -216,24 +205,6 @@ button:disabled {
 
 #keypad button:disabled {
   opacity: 0.4;
-}
-
-/* 選ぶまでの間に画面が動かないように、キーと同じ高さにする */
-#rescue {
-  display: grid;
-  gap: 12px;
-  align-content: center;
-  min-height: 264px;
-  outline: 0;
-}
-
-#rescue button {
-  min-height: 76px;
-  font-size: 1.5rem;
-}
-
-#rescue-joker {
-  background: #8f3fa6;
 }
 
 .cover {
@@ -345,10 +316,6 @@ fieldset label:has(:focus-visible) {
   #keypad button {
     min-height: 50px;
   }
-
-  #rescue {
-    min-height: 224px;
-  }
 }
 
 /* 横向きのスマホでは、キーを数字の右に置く */
@@ -380,10 +347,6 @@ fieldset label:has(:focus-visible) {
 
   #keypad button {
     min-height: 44px;
-  }
-
-  #rescue {
-    min-height: 0;
   }
 
   /* 記録を右に置いて、高さを抑える */

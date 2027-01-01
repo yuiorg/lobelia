@@ -108,7 +108,7 @@ function react(events: readonly GameEvent[]) {
   updateBest()
   if (game.phase === 'over' || game.phase === 'completed') {
     endedFor = 0
-    rank = recordPlay(recordBook(), { score: game.score, joker: false }).rank
+    rank = recordPlay(recordBook(), game.score).rank
     setState('ended')
   }
 }

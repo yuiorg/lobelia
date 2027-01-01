@@ -19,7 +19,6 @@
       </header>
       <div class="status">
         <p id="score"></p>
-        <p id="note" hidden></p>
         <p id="message" role="status"></p>
       </div>
       <div id="stage">
@@ -28,8 +27,6 @@
       </div>
       <div class="actions">
         <button id="start" type="button"></button>
-        <button id="joker" type="button"></button>
-        <span id="jokers"></span>
       </div>
       <div id="records"></div>
     </main>
@@ -41,8 +38,6 @@
         <li><span data-icon="tap"></span>初めて見る子を押す。時間は気にしなくてよい</li>
         <li><span><i data-icon="person"></i>20</span>並ぶのは20人まで。休んでいた子が戻ってくることもある</li>
         <li><span data-icon="dizzy"></span>前にいた子を押すと、終わり</li>
-        <li><span><i data-icon="joker"></i>→<i data-icon="person"></i>3</span>ジョーカーで、3人に絞る。1回のゲームで3つまで</li>
-        <li><span><i data-icon="joker"></i>→<i data-icon="noCrown"></i></span>使った回は、最高記録に載らない</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

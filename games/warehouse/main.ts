@@ -226,7 +226,7 @@ function finish() {
   const count = game.moves.length
   const best = loadBest(current)
   const book = { key: `warehouse-records-${LEVELS[current].id}`, lowerIsBetter: true, oldBest: best || null }
-  const { records, rank } = recordPlay(book, { score: count, joker: false })
+  const { records, rank } = recordPlay(book, count)
   showRecords(panelRecords, records, { speak: (moves) => `${moves}手`, rank })
   const improved = best === 0 || count < best
   if (improved) {

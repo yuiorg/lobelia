@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../src/random.ts'
 import { difference, newFace } from './faces.ts'
 import {
-  GOAL, JOKERS, JOKER_LEFT, MAX_SHOWN, START, canUseJoker, choose, createGame, formatGame, newcomerOf, next, parseGame, scoreOf, useJoker, usedJoker,
+  GOAL, MAX_SHOWN, START, choose, createGame, formatGame, newcomerOf, next, parseGame, scoreOf,
 } from './game.ts'
 import type { Game } from './game.ts'
 
@@ -54,30 +54,14 @@ describe('新入りさがし', () => {
     expect(gaps.slice(START + 40).filter((gap) => gap === 1).length).toBeGreaterThan(10)
     expect(difference(newFace(seen.slice(0, 5), 1, seededRandom()), seen[0])).toBeGreaterThan(0)
   })
-
-  it('ジョーカーは、新入りを含む3人に絞る。1人の新入りに1回、全部で3回まで', () => {
-    const random = seededRandom()
-    let game = playTo(10, random)
-    expect(usedJoker(game)).toBe(false)
-    for (let i = 0; i < JOKERS; i++) {
-      game = useJoker(game, random)
-      expect(game.shown.length - game.ruledOut.length).toBe(JOKER_LEFT)
-      expect(game.ruledOut).not.toContain(newcomerOf(game))
-      expect(useJoker(game, random)).toBe(game)
-      // 外れとわかった子を押しても、まちがいにはならない
-      expect(choose(game, game.ruledOut[0])).toBe(game)
-      game = next(choose(game, newcomerOf(game)), random)
-      expect(game.ruledOut).toEqual([])
-    }
-    expect(usedJoker(game)).toBe(true)
-    expect(canUseJoker(game)).toBe(false)
-  })
 })
 
 describe('保存', () => {
   it('途中のゲームを、そのまま戻せる', () => {
-    const game = useJoker(playTo(30), seededRandom())
+    const game = playTo(30)
     expect(parseGame(formatGame(game))).toEqual(game)
+    // 前の版で保存した、今は使わない値が混ざっていてもよい
+    expect(parseGame(JSON.stringify({ ...game, ruledOut: [0], jokers: 2 }))).toEqual(game)
   })
 
   it('ない、終わっている、壊れているときは null', () => {
@@ -86,8 +70,6 @@ describe('保存', () => {
       choose(game, 0),
       { ...game, shown: [0, 1] },
       { ...game, shown: [...game.shown, 999] },
-      { ...game, ruledOut: [newcomerOf(game)] },
-      { ...game, jokers: 9 },
       { ...game, seen: game.seen.map((face) => ({ ...face, hat: 99 })) },
       { ...game, seen: null },
     ]

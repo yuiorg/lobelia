@@ -34,11 +34,6 @@ p {
   color: #a36d00;
 }
 
-#note {
-  color: #c2362b;
-  font-size: 1rem;
-}
-
 #message {
   color: var(--accent);
 }
@@ -112,10 +107,6 @@ p {
   #crowd button[aria-disabled='false']:hover {
     background: rgb(47 111 196 / 0.12);
   }
-}
-
-#crowd .out svg {
-  opacity: 0.16;
 }
 
 #crowd .new {
@@ -207,23 +198,6 @@ p {
   font-weight: 700;
   background: var(--accent);
   cursor: pointer;
-}
-
-.actions #joker {
-  color: #c2362b;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px currentColor;
-}
-
-.actions #joker:disabled {
-  color: var(--text-muted);
-  opacity: 0.45;
-  cursor: default;
-}
-
-#jokers {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 #records {

@@ -6,7 +6,6 @@ checkSounds({
   curtain: notesFor('curtain'),
   'found 1': notesFor('found', 1),
   'found 10': notesFor('found', FOUND_FREQUENCIES.length),
-  joker: notesFor('joker'),
   wrong: notesFor('wrong'),
   cleared: notesFor('cleared'),
 })

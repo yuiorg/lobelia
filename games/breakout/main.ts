@@ -143,7 +143,7 @@ function update(next: Game) {
   game = next
   if (!changed) return
   const finished = game.phase === 'over' || game.phase === 'completed'
-  updateRecords(finished ? recordPlay(recordBook(), { score: game.score, joker: false }).rank : undefined)
+  updateRecords(finished ? recordPlay(recordBook(), game.score).rank : undefined)
 }
 
 function pauseIfPlaying() {

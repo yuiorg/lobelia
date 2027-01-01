@@ -237,7 +237,7 @@ const recordBook = (): RecordBook => ({
 
 function recordBest() {
   loadBest()
-  rank = recordPlay(recordBook(), { score: elapsed, joker: false }).rank
+  rank = recordPlay(recordBook(), elapsed).rank
   const { drawCount } = game
   if (bests[drawCount] > 0 && bests[drawCount] <= elapsed) return
   bests[drawCount] = elapsed

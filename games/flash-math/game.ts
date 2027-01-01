@@ -11,18 +11,16 @@ const FIRST_COUNT = 3
 const MAX_COUNT = 15
 /** 1問正解するごとに、間隔をこの割合に縮める。 */
 const SPEED_UP = 0.94
-/** ジョーカーを使うと、間隔がこの倍になる。 */
-const JOKER_SLOWDOWN = 2
 
-/** cleared は正解した数。joker は、この回でジョーカーを使ったか。replaying は、今の問題をゆっくり見直しているか。 */
-export type Game = { level: Level; cleared: number; numbers: readonly number[]; joker: boolean; replaying: boolean }
+/** cleared は正解した数。 */
+export type Game = { level: Level; cleared: number; numbers: readonly number[] }
 
 /** 2問正解するごとに、数字が1つ増える。 */
 export const countOf = (cleared: number) => Math.min(FIRST_COUNT + Math.floor(cleared / 2), MAX_COUNT)
 
-export function intervalOf({ level, cleared, replaying }: Pick<Game, 'level' | 'cleared' | 'replaying'>): number {
+export function intervalOf({ level, cleared }: Pick<Game, 'level' | 'cleared'>): number {
   const { interval, fastest } = RULES[level]
-  return Math.round(Math.max(interval * SPEED_UP ** cleared, fastest) * (replaying ? JOKER_SLOWDOWN : 1))
+  return Math.round(Math.max(interval * SPEED_UP ** cleared, fastest))
 }
 
 /** 同じ数字が続くと、切り替わったことがわかりにくいので、続かないようにする。 */
@@ -37,21 +35,18 @@ function createNumbers(level: Level, count: number, random: () => number): numbe
   return numbers
 }
 
-const ask = (game: Omit<Game, 'numbers' | 'replaying'>, random: () => number): Game => ({
-  ...game,
-  numbers: createNumbers(game.level, countOf(game.cleared), random),
-  replaying: false,
+const ask = (level: Level, cleared: number, random: () => number): Game => ({
+  level,
+  cleared,
+  numbers: createNumbers(level, countOf(cleared), random),
 })
 
-export const createGame = (level: Level, random: () => number) => ask({ level, cleared: 0, joker: false }, random)
+export const createGame = (level: Level, random: () => number) => ask(level, 0, random)
 
 export const totalOf = ({ numbers }: Game) => numbers.reduce((sum, number) => sum + number, 0)
 
 /** 正解したので、次の問題へ進む。 */
-export const advance = (game: Game, random: () => number) => ask({ ...game, cleared: game.cleared + 1 }, random)
+export const advance = (game: Game, random: () => number) => ask(game.level, game.cleared + 1, random)
 
-/** 見ている途中で止めたとき。止めて考える時間を作れないように、問題を変える。ジョーカーで見直しているときは変えない。 */
-export const interrupt = (game: Game, random: () => number) => (game.replaying ? game : ask(game, random))
-
-/** 1回のゲームで1度だけ、同じ問題をゆっくり見直せる。 */
-export const playJoker = (game: Game): Game => (game.joker ? game : { ...game, joker: true, replaying: true })
+/** 見ている途中で止めたとき。止めて考える時間を作れないように、問題を変える。 */
+export const interrupt = (game: Game, random: () => number) => ask(game.level, game.cleared, random)

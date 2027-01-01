@@ -42,60 +42,28 @@ test('出た数字の合計を答えると正解になり、次の問題へ進�
   await expect(spoken(page, '#question')).toHaveText('数字は4個')
 })
 
-test('まちがえて、ジョーカーを使わずに終わると、最高記録に載る', async ({ page }) => {
+test('まちがえると終わり、最高記録と直近の記録に載る', async ({ page }) => {
   await start(page)
   await answer(page, await watch(page))
   await page.clock.runFor(1000)
   const total = await watch(page)
   await answer(page, total + 1)
   await expect(spoken(page, '#message')).toHaveText('ちがいます')
-  await expect(page.locator('#keypad')).toBeHidden()
-  await page.locator('#give-up').click()
+  await page.clock.runFor(1000)
   await expect(spoken(page, '#result-sum')).toContainText(`= ${total}、入れた答えは${total + 1}`)
   await expect(records(page, 'result')).toHaveText('最高記録: 1位 1問。直近の記録: 1問')
   await expect(page.locator('#result-records .now')).toHaveCount(2)
   // もう一度は、0問で終える
   await page.locator('#again').click()
   await answer(page, (await watch(page)) + 1)
-  await page.locator('#give-up').click()
+  // 知らせている間に別のタブへ移っても、記録は残る
+  await hidePage(page)
   await expect(records(page, 'result')).toHaveText('最高記録: 1位 1問。直近の記録: 0問、1問')
   await reload(page)
   await expect(records(page, 'chooser')).toHaveText('最高記録: 1位 1問。直近の記録: 0問、1問')
   // 記録は難しさごとに分かれる
   await page.locator('#chooser label', { hasText: 'ふつう' }).click()
   await expect(records(page, 'chooser')).toHaveText('最高記録: なし。直近の記録: なし')
-})
-
-test('ジョーカーは確かめてから使い、同じ問題をゆっくり見直せる。最高記録には載らない', async ({ page }) => {
-  await start(page)
-  await expect(page.locator('#joker')).toBeDisabled()
-  const total = await watch(page)
-  const dialog = page.getByRole('dialog', { name: 'ジョーカー' })
-  await page.locator('#joker').click()
-  await expect(dialog).toContainText('最高記録に載りません')
-  await dialog.getByRole('button', { name: 'やめる' }).click()
-  await expect(key(page, '1')).toBeEnabled()
-  await page.locator('#joker').click()
-  await dialog.getByRole('button', { name: 'ジョーカーを使う' }).click()
-  await expect(spoken(page, '#question')).toHaveText('ジョーカーで見直し、数字は3個')
-  expect(await watch(page)).toBe(total)
-  await answer(page, total)
-  await page.clock.runFor(1000)
-  // 使えるのは1回だけ。次にまちがえると終わる
-  const next = await watch(page)
-  await expect(page.locator('#joker')).toBeDisabled()
-  await answer(page, next + 1)
-  await expect(records(page, 'result')).toHaveText('最高記録: なし。直近の記録: 1問（ジョーカー）')
-})
-
-test('まちがえた後でも、ジョーカーで続けられる', async ({ page }) => {
-  await start(page)
-  const total = await watch(page)
-  await answer(page, total + 1)
-  await page.locator('#rescue-joker').click()
-  expect(await watch(page)).toBe(total)
-  await answer(page, total)
-  await expect(spoken(page, '#cleared')).toHaveText('正解 1問')
 })
 
 test('見ている途中で別のタブへ移ると止まり、別の問題で続けられる', async ({ page }) => {

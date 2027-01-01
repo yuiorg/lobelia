@@ -259,7 +259,7 @@ function finish(byPlayer: boolean) {
   const [mine, theirs] = [count(game.board, color), count(game.board, -color as Color)]
   showSign(panelScore, `${stone(color)}${mine} − ${theirs}${stone(-color as Color)}`, `${mine}対${theirs}`)
   showRecord(panelRecord, level)
-  const { records: played, rank } = recordPlay(recordBook(level), { score: mine - theirs, joker: false })
+  const { records: played, rank } = recordPlay(recordBook(level), mine - theirs)
   showRecords(panelRecords, played, { ...differenceView, rank })
   panelTimer = window.setTimeout(() => {
     panel.hidden = false

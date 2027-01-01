@@ -1,12 +1,11 @@
 import { setUpHelp } from '../../src/help.ts'
 import { icon, levelIcon } from '../../src/icons.ts'
-import { jokerNote, setUpJoker } from '../../src/joker.ts'
 import { loadRecords, recordPlay } from '../../src/records.ts'
 import { showRecords } from '../../src/recordsView.ts'
 import { fillIcons, showButton, showSign, showSound, sign } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
-import { LEVELS, advance, createGame, interrupt, intervalOf, playJoker, totalOf } from './game.ts'
+import { LEVELS, advance, createGame, interrupt, intervalOf, totalOf } from './game.ts'
 import type { Game, Level } from './game.ts'
 import { playSound } from './sound.ts'
 import type { Sound } from './sound.ts'
@@ -15,7 +14,6 @@ fillIcons()
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#${id}`)!
 const clearedText = element('cleared')
-const jokerButton = element<HTMLButtonElement>('joker')
 const newButton = element<HTMLButtonElement>('new')
 const soundButton = element<HTMLButtonElement>('sound')
 const play = element('play')
@@ -24,7 +22,6 @@ const numberText = element('number')
 const messageText = element('message')
 const goButton = element<HTMLButtonElement>('go')
 const keypad = element('keypad')
-const rescue = element('rescue')
 const result = element('result')
 const chooser = element('chooser')
 const closeButton = element<HTMLButtonElement>('close')
@@ -37,9 +34,9 @@ const READY_MS = 600
 const SHOWN = 0.8
 /** 正解を見せてから、次の問題へ進むまで。 */
 const RIGHT_MS = 1000
+/** まちがいを知らせてから、結果の画面を出すまで。 */
+const MISSED_MS = 1000
 const MAX_DIGITS = 5
-/** ジョーカーの効果。もう一度、ゆっくり見る。 */
-const JOKER_PICTURE = icon('eye') + icon('slow')
 
 // ---- 音 ----
 
@@ -71,7 +68,7 @@ const speak = (score: number) => `${score}問`
 
 /**
  * waiting: 止めていて、ボタンで始まる、watching: 合図か数字を見せている、answering: 答えを入れている、
- * right: 正解を見せている、missed: まちがえて、ジョーカーを使うか選んでいる、over: 終わった
+ * right: 正解を見せている、missed: まちがいを知らせている、over: 終わった
  */
 type Phase = 'waiting' | 'watching' | 'answering' | 'right' | 'missed' | 'over'
 
@@ -92,18 +89,10 @@ function setPhase(next: Phase) {
   clearTimeout(timer)
   phase = next
   play.dataset.phase = phase
-  const { cleared, numbers, replaying, joker } = game
+  const { cleared, numbers } = game
   showSign(clearedText, `${icon('check')}${cleared}`, `正解 ${cleared}問`)
-  showSign(
-    questionText,
-    `${replaying ? icon('joker') : ''}${icon('cards')}×${numbers.length}`,
-    `${replaying ? 'ジョーカーで見直し、' : ''}数字は${numbers.length}個`,
-  )
-  // 使えるのは、答えを考えている間。まちがえた後は、下に出すボタンで使う
-  jokerButton.disabled = joker || phase !== 'answering'
+  showSign(questionText, `${icon('cards')}×${numbers.length}`, `数字は${numbers.length}個`)
   goButton.hidden = phase !== 'waiting'
-  keypad.hidden = phase === 'missed'
-  rescue.hidden = phase !== 'missed'
   for (const button of keypad.querySelectorAll('button')) button.disabled = phase !== 'answering'
 }
 
@@ -142,6 +131,8 @@ function flash(index: number) {
 
 /** 見ている途中で止める。答えを考えている間は、時間の制限がないので何もしない。 */
 function pause() {
+  // 終わったことは決まっているので、知らせるのをやめて記録する
+  if (phase === 'missed') return finish()
   if (phase === 'watching') game = interrupt(game, Math.random)
   else if (phase === 'right') game = advance(game, Math.random)
   else return
@@ -179,28 +170,16 @@ function answer() {
     }, RIGHT_MS)
     return
   }
-  if (game.joker) {
-    finish()
-    return
-  }
   setPhase('missed')
   showSign(messageText, icon('close'), 'ちがいます')
   sound('miss')
-  // キーボードだけでも選べるようにする。続けて押したEnterで使ってしまわないように、終わるほうにも焦点は置かない
-  rescue.tabIndex = -1
-  rescue.focus({ preventScroll: true })
-}
-
-function rescueByJoker() {
-  game = playJoker(game)
-  sound('joker')
-  watch()
+  later(finish, MISSED_MS)
 }
 
 function finish() {
   setPhase('over')
-  const { level, cleared, joker, numbers } = game
-  const { records, rank } = recordPlay(bookOf(level), { score: cleared, joker })
+  const { level, cleared, numbers } = game
+  const { records, rank } = recordPlay(bookOf(level), cleared)
   showSign(
     element('result-title'),
     `${levelIcon(LEVELS.indexOf(level))}${icon('check')}${cleared}`,
@@ -278,7 +257,6 @@ function showChooser() {
   closeButton.hidden = phase === 'over'
   chooser.hidden = false
   play.inert = result.inert = true
-  jokerButton.disabled = true
   option(game.level).focus({ preventScroll: true })
 }
 
@@ -286,7 +264,6 @@ function closeChooser() {
   if (chooser.hidden || closeButton.hidden) return
   chooser.hidden = true
   play.inert = false
-  jokerButton.disabled = game.joker || phase !== 'answering'
   // 焦点をボタンに残すと、答えのつもりのEnterで、またこの画面が出てしまう
   ;(document.activeElement as HTMLElement | null)?.blur()
 }
@@ -297,9 +274,6 @@ element('start').addEventListener('click', () => begin(chosen()))
 element('again').addEventListener('click', () => begin(game.level))
 closeButton.addEventListener('click', closeChooser)
 goButton.addEventListener('click', watch)
-showButton(element('rescue-joker'), jokerNote(JOKER_PICTURE), 'ジョーカーでもう一度ゆっくり見る。この回は最高記録に載りません')
-element('rescue-joker').addEventListener('click', rescueByJoker)
-element('give-up').addEventListener('click', finish)
 chooser.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
   event.preventDefault()
@@ -308,6 +282,4 @@ chooser.addEventListener('keydown', (event) => {
 
 document.addEventListener('visibilitychange', () => document.hidden && pause())
 setUpHelp({ onOpen: pause })
-setUpJoker({ effect: 'もう一度ゆっくり見る', picture: JOKER_PICTURE, onUse: rescueByJoker })
-
 showChooser()

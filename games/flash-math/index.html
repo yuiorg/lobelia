@@ -19,7 +19,6 @@
       </header>
       <div class="status">
         <p id="cleared"></p>
-        <button id="joker" type="button" disabled></button>
         <button id="new" type="button" aria-label="やり直す" data-icon="retry"></button>
       </div>
       <div class="stage">
@@ -31,10 +30,6 @@
             <button id="go" type="button" aria-label="続ける" data-icon="play" hidden></button>
           </div>
           <div id="keypad" role="group" aria-label="数字のキー"></div>
-          <div id="rescue" role="group" aria-label="ジョーカーを使うか" hidden>
-            <button id="rescue-joker" type="button"></button>
-            <button id="give-up" type="button" class="sub" aria-label="使わずに終わる" data-icon="flag"></button>
-          </div>
         </div>
         <div id="result" class="cover" role="dialog" aria-labelledby="result-title" hidden>
           <h2 id="result-title"></h2>
@@ -67,8 +62,6 @@
         <li><span><b>11</b><i data-icon="check"></i></span>合計を入れる。時間の制限はない</li>
         <li><span data-icon="check speed"></span>正解するほど、数字が増えて速くなる</li>
         <li><span data-icon="close flag"></span>まちがえると終わり</li>
-        <li><span><i data-icon="joker"></i>×1</span>1回だけ、同じ問題をゆっくり見直せる。まちがえた後でも使える</li>
-        <li><span><i data-icon="joker"></i>→<i data-icon="noCrown"></i></span>使った回は、最高記録に載らない</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

@@ -197,7 +197,7 @@ function finish() {
   const key = bestKey(level, game.method)
   const best = bestOf(level, game.method)
   const isBest = game.score > best
-  const { records, rank } = recordPlay(recordBook(level, game.method), { score: game.score, joker: false })
+  const { records, rank } = recordPlay(recordBook(level, game.method), game.score)
   showRecords(element('result-records'), records, { speak: speakScore, rank })
   if (isBest) {
     bests.set(key, game.score)

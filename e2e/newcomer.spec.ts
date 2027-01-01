@@ -83,7 +83,7 @@ test('閉じても続きから遊べる。終わったあとは、新しく始�
   await expect(page.locator('#crowd button')).toHaveCount(3)
 })
 
-test('ジョーカーは3人に絞る。使った回は、直近の記録にだけ載る', async ({ page }) => {
+test('終わると、最高記録と直近の記録に載り、次に開いたときも残る', async ({ page }) => {
   const seen = new Set(await names(page))
   await expect(spoken(page, '#records')).toHaveText('最高記録: なし。直近の記録: なし')
   await start(page)
@@ -93,38 +93,8 @@ test('ジョーカーは3人に絞る。使った回は、直近の記録にだ�
   }
   await person(page, [...seen][0]).click()
   await expect(spoken(page, '#records')).toHaveText('最高記録: 1位 2人。直近の記録: 2人')
-  await expect(page.locator('#joker')).toBeHidden()
-
-  await start(page)
-  seen.clear()
-  for (const name of await names(page)) seen.add(name)
-  await start(page)
-  const joker = page.locator('#joker')
-  const dialog = page.getByRole('dialog', { name: 'ジョーカー' })
-  // やめれば、何も変わらない
-  await joker.click()
-  await dialog.getByRole('button', { name: 'やめる' }).click()
-  await expect(page.locator('#note')).toBeHidden()
-  await expect(page.locator('#crowd .out')).toHaveCount(0)
-  await joker.click()
-  await dialog.getByRole('button', { name: 'ジョーカーを使う' }).click()
-  await expect(page.locator('#crowd button:not(.out)')).toHaveCount(3)
-  await expect(page.locator('#note')).toBeVisible()
-  await expect(spoken(page, '#jokers')).toHaveText('ジョーカーは残り2つ')
-  await expect(joker).toBeDisabled()
-  // 閉じて開き直しても、使ったことは消えない
   await reload(page)
-  await expect(page.locator('#crowd button:not(.out)')).toHaveCount(3)
-  for (let i = 0; i < 3; i++) {
-    await findNewcomer(page, seen)
-    await page.clock.runFor(NEXT_MS)
-  }
-  await expect(joker).toBeEnabled()
-  await person(page, [...seen][0]).click()
-  const result = '最高記録: 1位 2人。直近の記録: 3人（ジョーカー）、2人'
-  await expect(spoken(page, '#records')).toHaveText(result)
-  await reload(page)
-  await expect(spoken(page, '#records')).toHaveText(result)
+  await expect(spoken(page, '#records')).toHaveText('最高記録: 1位 2人。直近の記録: 2人')
 })
 
 test.describe('スマホ', () => {

@@ -145,7 +145,7 @@ header nav #sound[aria-pressed='false'] {
   color: #c98a06;
 }
 
-/* 印があってもなくても、数字の位置をそろえる */
+/* 左に順位があってもなくても、数字を中央に置く */
 .record {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) 24px;
@@ -210,10 +210,9 @@ header nav #sound[aria-pressed='false'] {
   color: inherit;
 }
 
-/* ---- 遊び方と、ジョーカーを使うかを確かめるダイアログ。開く動きは dialog.ts にある ---- */
+/* ---- 遊び方。開く動きは help.ts にある ---- */
 
-#help,
-#joker-dialog {
+#help {
   width: min(100% - 32px, 440px);
   max-height: calc(100dvh - 32px);
   padding: 20px;
@@ -228,8 +227,7 @@ header nav #sound[aria-pressed='false'] {
   touch-action: pan-y pinch-zoom;
 }
 
-#help::backdrop,
-#joker-dialog::backdrop {
+#help::backdrop {
   background: rgb(34 48 74 / 0.5);
 }
 
@@ -245,14 +243,12 @@ header nav #sound[aria-pressed='false'] {
   text-align: left;
 }
 
-#help form,
-#joker-dialog form {
+#help form {
   margin: 18px 0 0;
   text-align: center;
 }
 
-#help form button,
-#joker-dialog form button {
+#help form button {
   min-width: 120px;
   min-height: 44px;
   padding: 6px 16px;
@@ -263,37 +259,6 @@ header nav #sound[aria-pressed='false'] {
   font-weight: 600;
   background: var(--accent);
   cursor: pointer;
-}
-
-#joker-dialog {
-  width: min(100% - 32px, 300px);
-  text-align: center;
-}
-
-#joker-dialog p {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-#joker-dialog .joker-note {
-  margin-top: 8px;
-  color: #c2362b;
-}
-
-#joker-dialog form {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-
-#joker-dialog form button {
-  min-width: 96px;
-}
-
-#joker-dialog form button[value='cancel'] {
-  color: var(--accent);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* 絵と短い言葉を並べた説明 */

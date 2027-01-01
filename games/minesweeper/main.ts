@@ -98,7 +98,7 @@ function loadBest(): number | null {
 function recordTime(milliseconds: number) {
   // 別のタブで縮めた記録を上書きしないように、読み直してから比べる
   best = loadBest()
-  rank = recordPlay(recordBook(), { score: milliseconds, joker: false }).rank
+  rank = recordPlay(recordBook(), milliseconds).rank
   if (!isFaster(milliseconds, best)) return
   isRecord = best !== null
   best = milliseconds

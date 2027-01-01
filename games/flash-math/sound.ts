@@ -2,7 +2,7 @@ import { playNotes } from '../../src/sound.ts'
 import type { Note } from '../../src/sound.ts'
 
 /** ready は始まる前の合図、flash は数字が1つ出たとき。 */
-export type Sound = 'ready' | 'flash' | 'key' | 'right' | 'miss' | 'joker' | 'finish' | 'best'
+export type Sound = 'ready' | 'flash' | 'key' | 'right' | 'miss' | 'finish' | 'best'
 
 export const NOTES: Record<Sound, readonly Note[]> = {
   ready: [{ frequency: 440, seconds: 0.09 }],
@@ -13,11 +13,6 @@ export const NOTES: Record<Sound, readonly Note[]> = {
     { frequency: 988, at: 0.06, seconds: 0.14 },
   ],
   miss: [{ frequency: 190, to: 150, seconds: 0.25, type: 'square' }],
-  joker: [
-    { frequency: 523, seconds: 0.07 },
-    { frequency: 698, at: 0.06, seconds: 0.07 },
-    { frequency: 880, at: 0.12, seconds: 0.16 },
-  ],
   finish: [
     { frequency: 784, seconds: 0.16 },
     { frequency: 523, at: 0.16, seconds: 0.4 },

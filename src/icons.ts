@@ -39,7 +39,6 @@ const DECK = line('M-9 1v7a2 2 0 0 0 2 2H7a2 2 0 0 0 2-2V1')
 const CYCLE = line('M-8-1.5A8 8 0 0 1 6-5.5M6.5-10.5v5h-5M8 1.5A8 8 0 0 1-6 5.5M-6.5 10.5v-5h5')
 const LEVEL_BARS = [rect(-10, 3, 5, 7, 1), rect(-2.5, -3, 5, 13, 1), rect(5, -10, 5, 20, 1)]
 const level = (count: number) => LEVEL_BARS.map((bar, i) => (i < count ? area(bar) : faint(area(bar))))
-const CROWN = 'M-10 8L-11-6-5 0 0-9 5 0 11-6 10 8z'
 const FLAME = 'M1-12C3-5 9-3 8 4C7 13-7 13-8 4C-8 0-6-2-5-5C-3-4-3-2-2-1C0-4 1-8 1-12z'
 
 /**
@@ -56,18 +55,9 @@ const ICONS = {
   /** 得点 */
   star: [soft(burst(5, 11, 5))],
   /** 最高の記録 */
-  crown: [soft(CROWN)],
-  /** 最高の記録には載らない */
-  noCrown: [faint(soft(CROWN)), line('M-11 11L11-11', 3)],
+  crown: [soft('M-10 8L-11-6-5 0 0-9 5 0 11-6 10 8z')],
   /** 直近の記録 */
   history: [line('M-6.88-5A8.5 8.5 0 1 0 1.33-8.4', 2.4), area('M2.5-13L-4.5-8.5 2.5-4z'), line('M0-3.5V1L3.5 3')],
-  /** 困ったときの助け。使った回は、最高の記録に載せない */
-  joker: [
-    soft('M-7 3C-7.5-2-9-3-11.5-1.5C-11-9-5-11 0-5C5-11 11-9 11.5-1.5C9-3 7.5-2 7 3z'),
-    area(circle(-11.5, 1.5, 2)),
-    area(circle(11.5, 1.5, 2)),
-    line('M-6.5 5.5a6.5 6.5 0 0 0 13 0'),
-  ],
   /** かかった時間 */
   clock: [line(`${circle(0, 0, 9.5)}M0-5.5V0l4 2.5`)],
   /** 難しさ。塗った棒が多いほど難しい */

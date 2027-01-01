@@ -18,9 +18,9 @@ export function showRecords(element: HTMLElement, { best, recent }: Records, { s
   const row = (now: boolean, mark: string, score: number | undefined) =>
     `<span class="record${now ? ' now' : ''}"><small>${mark}</small>${score === undefined ? '-' : format(score)}</span>`
   const bestRows = slots.map((i) => row(i === rank, String(i + 1), best[i]))
-  const recentRows = slots.map((i) => row(rank !== undefined && i === 0, recent[i]?.joker ? icon('joker') : '', recent[i]?.score))
+  const recentRows = slots.map((i) => row(rank !== undefined && i === 0, '', recent[i]))
   const bestText = best.map((score, i) => `${i + 1}位 ${speak(score)}`).join('、')
-  const recentText = recent.map(({ score, joker }) => `${speak(score)}${joker ? '（ジョーカー）' : ''}`).join('、')
+  const recentText = recent.map(speak).join('、')
   element.classList.add('records')
   showSign(
     element,

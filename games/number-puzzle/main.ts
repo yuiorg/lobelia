@@ -154,7 +154,7 @@ function recordBook(): RecordBook {
 
 /** 1回のゲームの終わりに記録する。動かせなくなったときと、途中でやり直したとき。 */
 function recordGame() {
-  rank = recordPlay(recordBook(), { score, joker: false }).rank
+  rank = recordPlay(recordBook(), score).rank
 }
 
 /** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */

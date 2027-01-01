@@ -362,7 +362,7 @@ function keepRecord() {
   const { level, phase, fight } = game
   const record = recordOf(level)
   const wins = phase === 'won' ? FIGHTS : fight
-  rank = recordPlay(recordBook(level), { score: toScore(wins, game.hp), joker: false }).rank
+  rank = recordPlay(recordBook(level), toScore(wins, game.hp)).rank
   const next = formatRecord({ clears: record.clears + (phase === 'won' ? 1 : 0), best: Math.max(record.best, wins) })
   records.set(level, next)
   save(recordKey(level), next)

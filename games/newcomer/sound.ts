@@ -1,15 +1,10 @@
 import { playNotes } from '../../src/sound.ts'
 import type { Note } from '../../src/sound.ts'
 
-export type Sound = 'curtain' | 'found' | 'joker' | 'wrong' | 'cleared'
+export type Sound = 'curtain' | 'found' | 'wrong' | 'cleared'
 
 const NOTES: Record<Exclude<Sound, 'found'>, readonly Note[]> = {
   curtain: [{ frequency: 200, to: 320, seconds: 0.12 }],
-  joker: [
-    { frequency: 880, seconds: 0.08 },
-    { frequency: 1109, at: 0.07, seconds: 0.08 },
-    { frequency: 1319, at: 0.14, seconds: 0.2 },
-  ],
   wrong: [
     { frequency: 392, seconds: 0.2 },
     { frequency: 330, at: 0.18, seconds: 0.2 },

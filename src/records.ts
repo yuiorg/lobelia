@@ -1,10 +1,7 @@
 import { load, save } from './storage.ts'
 
-/** 1回遊んだ結果。joker は、ジョーカーを使ったか。 */
-export type Play = { score: number; joker: boolean }
-
 /** best はよい順、recent は新しい順。どちらも RECORD_COUNT 個まで。 */
-export type Records = { best: readonly number[]; recent: readonly Play[] }
+export type Records = { best: readonly number[]; recent: readonly number[] }
 
 /** 記録の置き場所。難しさなどで分ける記録は、それぞれ別の key にする。 */
 export type RecordBook = {
@@ -35,8 +32,9 @@ export function parseRecords(saved: string | null, lowerIsBetter = false): Recor
         .sort((a: number, b: number) => (lowerIsBetter ? a - b : b - a))
         .slice(0, RECORD_COUNT),
       recent: recent
-        .filter((play: Play | null) => isScore(play?.score) && typeof play?.joker === 'boolean')
-        .map(({ score, joker }: Play) => ({ score, joker }))
+        // はじめのころは { score: 12 } の形で残していた
+        .map((score: unknown) => (typeof score === 'object' ? (score as { score?: unknown } | null)?.score : score))
+        .filter(isScore)
         .slice(0, RECORD_COUNT),
     }
   } catch {
@@ -45,16 +43,16 @@ export function parseRecords(saved: string | null, lowerIsBetter = false): Recor
 }
 
 /**
- * 1回ぶんの結果を足す。ジョーカーを使った回は、直近の記録にだけ載せる。
+ * 1回ぶんの記録を足す。
  * rank は最高記録の何番目に入ったか（0 が1位）。入らなければ -1。同じ記録なら、前からあるほうを上にする。
  */
-export function addPlay({ best, recent }: Records, play: Play, lowerIsBetter = false): { records: Records; rank: number } {
-  const place = best.filter((score) => (lowerIsBetter ? score <= play.score : score >= play.score)).length
-  const rank = play.joker || !isBest(play.score, lowerIsBetter) || place >= RECORD_COUNT ? -1 : place
+export function addPlay({ best, recent }: Records, score: number, lowerIsBetter = false): { records: Records; rank: number } {
+  const place = best.filter((other) => (lowerIsBetter ? other <= score : other >= score)).length
+  const rank = !isBest(score, lowerIsBetter) || place >= RECORD_COUNT ? -1 : place
   return {
     records: {
-      best: rank < 0 ? best : [...best.slice(0, rank), play.score, ...best.slice(rank)].slice(0, RECORD_COUNT),
-      recent: [play, ...recent].slice(0, RECORD_COUNT),
+      best: rank < 0 ? best : [...best.slice(0, rank), score, ...best.slice(rank)].slice(0, RECORD_COUNT),
+      recent: [score, ...recent].slice(0, RECORD_COUNT),
     },
     rank,
   }
@@ -76,10 +74,10 @@ function withOldBest({ best, recent }: Records, { lowerIsBetter = false, oldBest
 export const loadRecords = (book: RecordBook): Records => withOldBest(read(book), book)
 
 /** 終わったときに1回だけ呼ぶ。別のタブで増えた記録を消さないように、読み直してから足す。 */
-export function recordPlay(book: RecordBook, play: Play): { records: Records; rank: number } {
+export function recordPlay(book: RecordBook, score: number): { records: Records; rank: number } {
   // oldBest が今回の記録そのものなら、二重に並べない
-  const before = !play.joker && book.oldBest === play.score ? read(book) : loadRecords(book)
-  const added = addPlay(before, play, book.lowerIsBetter)
+  const before = book.oldBest === score ? read(book) : loadRecords(book)
+  const added = addPlay(before, score, book.lowerIsBetter)
   const text = JSON.stringify(added.records)
   unsaved.set(book.key, text)
   save(book.key, text)
