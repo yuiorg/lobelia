@@ -33,9 +33,9 @@ main {
   border-width: 0 12px;
   background: var(--inside);
   box-shadow:
-    inset 9px 0 10px -4px rgb(70 36 8 / 0.5),
-    inset -9px 0 10px -4px rgb(70 36 8 / 0.5),
-    inset 0 -8px 10px -4px rgb(70 36 8 / 0.35);
+    inset 9px 0 10px -4px rgb(38 46 58 / 0.5),
+    inset -9px 0 10px -4px rgb(38 46 58 / 0.5),
+    inset 0 -8px 10px -4px rgb(38 46 58 / 0.35);
 }
 
 /* 手前の板と取っ手 */
@@ -55,8 +55,8 @@ main {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #c98a58 0 12%, #7a4216 45%);
-  box-shadow: 0 4px 5px rgb(70 36 8 / 0.5);
+  background: radial-gradient(circle at 35% 30%, #a9a294 0 12%, #6d675b 45%);
+  box-shadow: 0 4px 5px rgb(38 46 58 / 0.5);
 }
 
 /* よそから来たときに、引き出しが手前に出てくる。.opening は index.html が付ける */
@@ -75,14 +75,14 @@ main {
 
 .clutter img {
   position: absolute;
-  filter: drop-shadow(0 2px 2px rgb(70 36 8 / 0.45));
+  filter: drop-shadow(0 2px 2px rgb(38 46 58 / 0.45));
 }
 
 .pencil { top: 15%; left: 34%; width: 150px; rotate: 64deg; }
 .marble { top: 5%; left: 46%; width: 30px; }
 .acorn { top: 33%; left: 4%; width: 28px; rotate: 24deg; }
 .clip { top: 45%; right: 4%; width: 17px; rotate: -32deg; }
-.eraser { top: 51.5%; left: 46%; width: 56px; rotate: -24deg; }
+.eraser { top: 42.5%; left: 45%; width: 56px; rotate: -24deg; }
 .star { top: 64%; left: 3%; width: 34px; rotate: 12deg; }
 .crayon { top: 76%; left: 38%; width: 96px; rotate: -58deg; }
 .button { bottom: 3%; left: 47%; width: 26px; }
@@ -94,7 +94,7 @@ main {
   .clip { top: 42%; right: 2%; }
   .eraser { top: 56%; left: 46%; }
   .star { top: 46%; left: 1.5%; }
-  .crayon { top: 73%; left: 67%; }
+  .crayon { top: 73%; left: 70%; }
   .button { bottom: 6%; left: 24%; }
 }
 
@@ -138,7 +138,7 @@ li img {
   border: 4px solid #fff;
   border-radius: 24px;
   background: #fff;
-  box-shadow: 0 4px 7px rgb(70 36 8 / 0.5);
+  box-shadow: 0 4px 7px rgb(38 46 58 / 0.5);
 }
 
 /* 紙の札 */
@@ -150,7 +150,7 @@ li img {
   padding: 4px 8px 5px;
   border-radius: 3px;
   background: #fff;
-  box-shadow: 0 2px 4px rgb(70 36 8 / 0.4);
+  box-shadow: 0 2px 4px rgb(38 46 58 / 0.4);
 }
 
 @media (max-width: 370px) {
@@ -159,8 +159,8 @@ li img {
   }
 }
 
-li:nth-child(3n + 2) .label { background: #fff0b3; }
-li:nth-child(3n) .label { background: #d9f0e3; }
+li:nth-child(3n + 2) .label { background: #f4f1e4; }
+li:nth-child(3n) .label { background: #e6eff0; }
 
 .name {
   font-size: 0.875rem;
@@ -207,7 +207,7 @@ time {
 
 /* 付けていないときは、はがした跡のような輪郭だけ */
 .favorite path {
-  stroke: #5e3210;
+  stroke: #55606a;
   stroke-width: 2;
 }
 
@@ -216,7 +216,7 @@ time {
 }
 
 .favorite[aria-pressed='true'] svg {
-  filter: drop-shadow(0 2px 2px rgb(70 36 8 / 0.5));
+  filter: drop-shadow(0 2px 2px rgb(38 46 58 / 0.5));
   rotate: 8deg;
   animation: hop 420ms ease-out;
 }
