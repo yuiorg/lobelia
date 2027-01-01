@@ -436,36 +436,11 @@ h2 {
   font-size: 1.75rem;
 }
 
-#result-level {
-  color: var(--text-muted);
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-#result-title {
-  font-size: 1.5rem;
-  line-height: 1.1;
-}
-
-#result-title b {
-  margin-right: 4px;
-  font-size: 3rem;
-}
-
-h3 {
+#result-weak h3 {
   margin: 0 0 4px;
   color: var(--text-muted);
   font-size: 0.9375rem;
   font-weight: 600;
-}
-
-#result-best {
-  color: var(--text-muted);
-}
-
-#result-best.new {
-  color: #17804f;
-  font-weight: 700;
 }
 
 .actions {
@@ -631,6 +606,42 @@ fieldset small {
   }
 }
 
+/* 時間が来たら、言葉の上に大きく出す */
+#finish {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  place-items: center;
+  border-radius: 10px;
+  color: #b8323f;
+  font-size: 2.75rem;
+  font-weight: 800;
+  background: var(--surface);
+}
+
+.stage[data-ending] #finish {
+  display: grid;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-ending='look'] #finish {
+    animation: finish 450ms ease-out both;
+  }
+}
+
+@keyframes finish {
+  from {
+    opacity: 0;
+    scale: 2;
+  }
+
+  60% {
+    opacity: 1;
+    scale: 0.92;
+  }
+}
+
 /* 横向きのスマホでは、キーボードまで1画面に収める */
 @media (orientation: landscape) and (max-height: 500px) {
   main {
@@ -715,10 +726,6 @@ fieldset small {
   .cover {
     gap: 4px;
     padding: 4px;
-  }
-
-  #result-title {
-    font-size: 1.5rem;
   }
 
   #methods label {

@@ -22,9 +22,18 @@
         <p id="score"></p>
         <p id="message" role="status"></p>
       </div>
-      <div id="stage">
-        <div id="crowd" role="group" aria-label="並んでいるみんな"></div>
-        <div id="curtain" aria-hidden="true"><i></i><i></i></div>
+      <div class="stage">
+        <div id="stage">
+          <div id="crowd" role="group" aria-label="並んでいるみんな"></div>
+          <div id="curtain" aria-hidden="true"><i></i><i></i></div>
+        </div>
+        <div id="panel" class="ending" role="dialog" aria-label="結果" hidden>
+          <h2 id="panel-title" class="good"></h2>
+          <div class="ending-result"></div>
+          <div class="actions">
+            <button id="again" type="button">もう一度</button>
+          </div>
+        </div>
       </div>
       <div class="actions">
         <button id="start" type="button"></button>

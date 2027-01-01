@@ -60,11 +60,6 @@ export type Message = {
   title: string
   /** title を補う、小さな文。 */
   note?: string
-  score?: number
-  /** 全面クリアのときの、残りの数で入った得点。 */
-  bonus?: { lives: number; points: number }
-  /** 更新した最高得点。 */
-  newBest?: number
   /** 次にする操作。 */
   prompt?: string
 }
@@ -286,14 +281,13 @@ function drawCount(context: CanvasRenderingContext2D, icon: Icon, count: number,
 
 const SIGN_COLORS: Partial<Record<Icon, string>> = { ship: '#2f6fc4', check: '#17804f', trophy: '#c98a06', skull: '#b8323f', dizzy: '#b8323f' }
 
-function drawMessage(context: CanvasRenderingContext2D, { sign, title, note, score, bonus, newBest, prompt }: Message) {
+function drawMessage(context: CanvasRenderingContext2D, { sign, title, note, prompt }: Message) {
   const x = FIELD.width / 2
-  const rows = Number(score !== undefined) + Number(bonus !== undefined) + Number(newBest !== undefined)
   let y = 270
   // 後ろの敵や弾と重なっても読めるように、板を敷く
   context.fillStyle = 'rgb(13 22 48 / 0.82)'
   context.beginPath()
-  context.roundRect(x - 150, y - 64, 300, 176 + (note ? 34 : 0) + rows * 38 + (prompt ? 48 : 0), 16)
+  context.roundRect(x - 150, y - 64, 300, 176 + (note ? 34 : 0) + (prompt ? 48 : 0), 16)
   context.fill()
   if (sign === 'dizzy') drawIcon(context, sign, x, y, SIGN_COLORS.dizzy!, 3.8)
   else drawBadge(context, sign, x, y, SIGN_COLORS[sign] ?? '#5b6b86', 42)
@@ -301,15 +295,5 @@ function drawMessage(context: CanvasRenderingContext2D, { sign, title, note, sco
   drawText(context, title, x, y, '700 32px', TEXT, 'center')
   if (note) drawText(context, note, x, (y += 34), '600 20px', TEXT_MUTED, 'center')
   y += 34
-  const row = (icon: Icon, text: string, color: string) => {
-    context.font = `700 24px ${FONT}`
-    const width = context.measureText(text).width + 34
-    drawIcon(context, icon, x - width / 2 + 12, y, color, 1.1)
-    drawText(context, text, x - width / 2 + 34, y + 8, '700 24px', color, 'left')
-    y += 38
-  }
-  if (score !== undefined) row('star', String(score), TEXT)
-  if (bonus) row('ship', `×${bonus.lives}  +${bonus.points}`, TEXT_MUTED)
-  if (newBest !== undefined) row('crown', String(newBest), GOLD)
   if (prompt) drawText(context, prompt, x, y + 16, '700 24px', GOOD, 'center')
 }

@@ -1,12 +1,13 @@
 import type { Page } from '@playwright/test'
 import { placeable } from '../games/reversi/rules.ts'
 import { parseMatch } from '../games/reversi/saved.ts'
-import { PHONE, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, endingOf, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
 
 /** 相手が置くまでの時間と、パスのときの時間、結果が出るまでの時間。 */
 const REPLY_MS = 800
 const PASS_MS = 2600
-const PANEL_MS = 1000
+const PANEL_MS = 2200 + COUNT_MS + 100
 
 const cell = (page: Page, index: number) => page.locator('#board button').nth(index)
 const discs = (page: Page) =>
@@ -78,7 +79,7 @@ test('最後まで対局でき、結果と成績が出て、もう一度遊べ�
   expect((await resultRows(page)).slice(0, 3)).toEqual([`あなた ${mine}個`, `相手 ${theirs}個`, '戻した回数 0回'])
   const marks = Number(mine) > Number(theirs) ? '○1 ×0' : mine === theirs ? '○0 ×0 △1' : '○0 ×1'
   const record = Number(mine) > Number(theirs) ? '1勝0敗' : mine === theirs ? '0勝0敗1分け' : '0勝1敗'
-  expect((await resultRows(page))[3]).toBe(`通算 やさしい ${record}`)
+  expect((await resultRows(page))[3]).toBe(`通算 ${record}`)
   const difference = Math.abs(Number(mine) - Number(theirs))
   const played = difference === 0 ? '引き分け' : `${difference}個差で${Number(mine) > Number(theirs) ? '勝ち' : '負け'}`
   const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played} 戻した回数0` : 'なし'}。直近3回: 前回 ${played} 戻した回数0`
@@ -165,6 +166,7 @@ test('戻した回数を記録に残し、同じ石の差なら少ないほう�
   expect(await finish(3)).toBe(`最高記録: 1位 ${won(3)}。直近3回: 前回 ${won(3)}`)
   expect(await finish(4)).toBe(`最高記録: 1位 ${won(3)}。直近3回: 前回 ${won(4)}、2回前 ${won(3)}`)
   expect(await finish(1)).toBe(`最高記録: 1位 ${won(1)}。直近3回: 前回 ${won(1)}、2回前 ${won(4)}、3回前 ${won(3)}`)
+  expect(await endingOf(page)).toEqual({ score: '13個差で勝ち', record: true, ranking: [`1位 今回 ${won(1)}`, '2位 なし', '3位 なし'] })
 })
 
 test('閉じても、続きから遊べる', async ({ page }) => {

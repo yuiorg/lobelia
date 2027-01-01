@@ -1,4 +1,6 @@
-import { recordPlay } from '../../src/records.ts'
+import { setUpEnding } from '../../src/ending.ts'
+import type { Outcome } from '../../src/ending.ts'
+import { loadRecords, recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { randomAt, randomSeed } from '../../src/random.ts'
 import { setUpRecords, undosPicture } from '../../src/recordsView.ts'
@@ -16,7 +18,6 @@ import { TURN_MS, playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -34,7 +35,6 @@ const newButton = element<HTMLButtonElement>('new')
 const pass = element('pass')
 const panel = element('panel')
 const panelTitle = element('panel-title')
-const againButton = element<HTMLButtonElement>('again')
 const chooser = element('chooser')
 
 /** 前の石が裏返り終わってから、相手が置くまでの時間（ミリ秒）。パスのときは、知らせを読めるように長くする。 */
@@ -42,8 +42,8 @@ const REPLY_MS = 800
 const PASS_MS = 2600
 /** 石が裏返り終わってから、盤面の上にパスの知らせを出す。 */
 const PASS_SHOW_MS = 500
-/** 最後の石が裏返ったのを見せてから、結果を知らせる。 */
-const PANEL_MS = 1000
+/** 最後の石が裏返り、多いほうの石が跳ねるのを見せてから、結果を出すまでの時間（ミリ秒）。 */
+const LOOK_MS = 2200
 /** 相手の1手に使う乱数の数より大きくする。 */
 const REPLY_DRAWS = 100
 
@@ -67,6 +67,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
   window.addEventListener(type, () => soundOn && unlockSound(), true)
 }
 
+const ending = setUpEnding(panel, { sound: () => soundOn })
+
 const MATCH_KEY = 'reversi-match'
 const recordKey = (level: Level) => `reversi-record-${level}`
 
@@ -84,6 +86,7 @@ const cells = CELLS.map((cell) => {
   button.addEventListener('click', () => {
     if (match.game.turn === match.color) put(cell)
   })
+  button.style.setProperty('--order', String((cell % SIZE) + Math.floor(cell / SIZE)))
   button.addEventListener('focus', () => focusable(cell))
   return button
 })
@@ -184,7 +187,6 @@ function resultOf(color: Color, board: Game['board']): Result {
 }
 
 let replyTimer = 0
-let panelTimer = 0
 let passTimer = 0
 
 /** 石を置き、裏返る動きと音を付ける。 */
@@ -217,8 +219,7 @@ function sound(event: SoundEvent, byPlayer: boolean) {
 function show(game: Game) {
   match = { ...match, game }
   clearTimeout(replyTimer)
-  clearTimeout(panelTimer)
-  panel.hidden = true
+  ending.close()
   save(MATCH_KEY, formatMatch(match))
   render()
   announcePass()
@@ -252,26 +253,43 @@ const stone = (color: Color) => `<span data-disc="${color === BLACK ? 'black' : 
 
 function finish(byPlayer: boolean) {
   const { level, color, game, undos } = match
-  const { title, field, sound: event } = resultOf(color, game.board)
+  const { field, sound: event } = resultOf(color, game.board)
   const record = recordOf(level)
   record[field]++
   records.set(level, formatRecord(record))
   save(recordKey(level), formatRecord(record))
   render()
   sound(event, byPlayer)
+  const { rank } = recordPlay(recordBook(level), differenceOf(match), { undos })
+  const winner = Math.sign(differenceOf(match)) * color
+  boardElement.dataset.winner = winner === BLACK ? 'black' : winner === WHITE ? 'white' : ''
+  ending.start(LOOK_MS, outcomeOf(rank))
+}
+
+const differenceOf = ({ color, game: { board } }: Match) => count(board, color) - count(board, -color as Color)
+
+/** 終わった対局の結果。 */
+function outcomeOf(rank: number): Outcome {
+  const { level, color, game, undos } = match
+  const { title, field } = resultOf(color, game.board)
   panelTitle.textContent = title
-  const [mine, theirs] = [count(game.board, color), count(game.board, -color as Color)]
-  showResultRows([
-    ['あなた', `${stone(color)}${mine}個`],
-    ['相手', `${stone(-color as Color)}${theirs}個`],
-    ['戻した回数', `${undos}回`],
-    [`通算 ${LEVEL_NAMES[level]}`, describeRecord(record)],
-  ])
-  recordPlay(recordBook(level), mine - theirs, { undos })
-  panelTimer = window.setTimeout(() => {
-    panel.hidden = false
-    if (chooser.hidden) againButton.focus({ preventScroll: true })
-  }, PANEL_MS)
+  panelTitle.classList.toggle('good', field === 'wins')
+  return {
+    label: '石の差',
+    score: differenceOf(match),
+    details: [
+      ['あなた', `${stone(color)}${count(game.board, color)}個`],
+      ['相手', `${stone(-color as Color)}${count(game.board, -color as Color)}個`],
+      ['戻した回数', `${undos}回`],
+      ['通算', describeRecord(recordOf(level))],
+    ],
+    heading: `最高記録 ${LEVEL_NAMES[level]}`,
+    records: loadRecords(recordBook(level)),
+    rank,
+    celebrate: field === 'wins',
+    ...differenceView,
+    format: (difference) => (difference > 0 ? `+${difference}` : difference < 0 ? `−${-difference}` : '0'),
+  }
 }
 
 /** 動きを付けずに、別の局面にする。 */
@@ -321,9 +339,9 @@ newButton.addEventListener('click', showChooser)
 element('change').addEventListener('click', showChooser)
 element('start').addEventListener('click', start)
 element('close').addEventListener('click', closeChooser)
-againButton.addEventListener('click', restart)
+element('again').addEventListener('click', restart)
 element('look').addEventListener('click', () => {
-  panel.hidden = true
+  ending.close()
   newButton.focus({ preventScroll: true })
 })
 setUpHelp()

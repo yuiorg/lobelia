@@ -5,11 +5,12 @@ import { parseLevel } from '../games/warehouse/rules.ts'
 import type { State } from '../games/warehouse/rules.ts'
 import { solve } from '../games/warehouse/solver.ts'
 import type { Direction } from '../src/swipe.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, centerOf, createFinger, endingOf, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
 
 const KEYS: Record<Direction, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
 /** クリアの知らせが出るまでの時間。 */
-const PANEL_MS = 350
+const PANEL_MS = 1200 + COUNT_MS + 100
 /** 続けて動くときの、1歩ごとの間と、押し続けて動き出すまでの時間。 */
 const STEP_MS = 110
 const HOLD_MS = 350
@@ -54,8 +55,9 @@ test('矢印キーで荷物を押し、クリアすると次の面へ進める',
   await expect(page.locator('#panel')).toBeHidden()
   await page.clock.runFor(PANEL_MS)
   await expect(page.locator('#panel-title')).toHaveText('クリア！')
-  expect(await resultRows(page)).toEqual(['あなたの手数 3手', 'いちばん短い手数 3手'])
-  await expect(page.locator('#panel-best')).toHaveText('最短の手数です！')
+  // 初めてのクリアは必ず1位なので、新記録とは言わない
+  expect(await endingOf(page)).toEqual({ score: '3手', record: false, ranking: ['1位 今回 3手', '2位 なし', '3位 なし'] })
+  expect(await resultRows(page)).toEqual(['いちばん短い手数 3手'])
   expect(await readRecords(page)).toEqual(['最高記録: 1位 3手。直近3回: 前回 3手'])
   await page.locator('#next').focus()
   // クリアしたあとは動かない
@@ -150,8 +152,7 @@ test('面を選べて、クリアした面には印が付く', async ({ page }) 
   await page.keyboard.press('ArrowDown')
   await solveLevel(page, 1)
   await expect(page.locator('#panel')).toBeVisible()
-  expect(await resultRows(page)).toEqual(['あなたの手数 5手', 'いちばん短い手数 3手'])
-  await expect(page.locator('#panel-best')).toBeHidden()
+  expect((await endingOf(page)).score).toBe('5手')
   await page.locator('#choose').click()
   const buttons = page.locator('#levels button')
   await expect(buttons).toHaveCount(LEVELS.length)
@@ -159,6 +160,7 @@ test('面を選べて、クリアした面には印が付く', async ({ page }) 
   // 選んでいる間は、後ろの人を動かさない
   await buttons.nth(0).click()
   await solveLevel(page, 1)
+  expect(await endingOf(page)).toEqual({ score: '3手', record: true, ranking: ['1位 今回 3手', '2位 5手', '3位 なし'] })
   await page.locator('#choose').click()
   await expect(buttons.nth(0)).toHaveAttribute('aria-label', '1面、最短の手数でクリア済み')
   await expect(buttons.nth(1)).toHaveAttribute('aria-label', '2面')

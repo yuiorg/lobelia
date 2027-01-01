@@ -1,9 +1,9 @@
 import { countDown } from '../../src/countdown.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
+import { setUpEnding } from '../../src/ending.ts'
 import { recordPlay } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
-import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showButton, showSign, showSound, sign } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
@@ -35,7 +35,7 @@ const SHOWN = 0.8
 /** 正解を見せてから、次の問題へ進むまで。 */
 const RIGHT_MS = 1000
 /** まちがいを知らせてから、結果の画面を出すまで。 */
-const MISSED_MS = 1000
+const MISSED_MS = 1500
 const MAX_DIGITS = 5
 
 // ---- 音 ----
@@ -58,18 +58,21 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 }
 const sound = (name: Sound) => soundOn && playSound(name)
 
+const ending = setUpEnding(result, { sound: () => soundOn })
+
 // ---- 記録 ----
 
 const LEVEL_KEY = 'flash-math-level'
+const countView = { speak: (score: number) => `${score}問`, format: (score: number) => `${score}問` }
 const bookOf = (level: Level) => ({ key: `flash-math-records-${level}` })
 
 // ---- ゲーム ----
 
 /**
  * waiting: 止めていて、ボタンで始まる、watching: 合図か数字を見せている、answering: 答えを入れている、
- * right: 正解を見せている、missed: まちがいを知らせている、over: 終わった
+ * right: 正解を見せている、over: まちがえて終わった
  */
-type Phase = 'waiting' | 'watching' | 'answering' | 'right' | 'missed' | 'over'
+type Phase = 'waiting' | 'watching' | 'answering' | 'right' | 'over'
 
 let game: Game = createGame(LEVELS.find((level) => level === load(LEVEL_KEY)) ?? 'easy', Math.random)
 let phase: Phase = 'over'
@@ -123,8 +126,6 @@ function flash(index: number) {
 
 /** 見ている途中で止める。答えを考えている間は、時間の制限がないので何もしない。 */
 function pause() {
-  // 終わったことは決まっているので、知らせるのをやめて記録する
-  if (phase === 'missed') return finish()
   if (phase === 'watching') game = interrupt(game, Math.random)
   else if (phase === 'right') game = advance(game, Math.random)
   else return
@@ -162,34 +163,33 @@ function answer() {
     }, RIGHT_MS)
     return
   }
-  setPhase('missed')
+  setPhase('over')
   showSign(messageText, icon('close'), 'ちがいます')
   sound('miss')
-  later(finish, MISSED_MS)
+  finish()
 }
 
 function finish() {
-  setPhase('over')
   const { level, cleared, numbers } = game
-  const { rank } = recordPlay(bookOf(level), cleared)
-  element('result-level').textContent = LEVEL_NAMES[level]
-  element('result-title').innerHTML = `<b>${cleared}</b>問 正解`
   // 数字が多いときは、「+」の前で折り返す
   element('result-numbers').innerHTML = numbers.map((number, i) => `<span>${i === 0 ? '' : '+ '}${number}</span>`).join(' ')
-  showResultRows([
-    ['正しい答え', String(totalOf(game))],
-    ['あなたの答え', typed],
-  ])
-  result.hidden = false
-  play.inert = true
-  sound(rank === 0 ? 'best' : 'finish')
-  element('again').focus({ preventScroll: true })
+  element('result-answers').innerHTML = [['正しい答え', String(totalOf(game))], ['あなたの答え', typed]]
+    .map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`)
+    .join('')
+  ending.start(MISSED_MS, {
+    label: '正解した数',
+    score: cleared,
+    heading: `最高記録 ${LEVEL_NAMES[level]}`,
+    ...recordPlay(bookOf(level), cleared),
+    ...countView,
+  })
 }
 
 function begin(level: Level) {
   save(LEVEL_KEY, level)
   game = createGame(level, Math.random)
-  chooser.hidden = result.hidden = true
+  chooser.hidden = true
+  ending.close()
   play.inert = result.inert = false
   watch(3)
 }
@@ -272,7 +272,7 @@ document.addEventListener('visibilitychange', () => document.hidden && pause())
 setUpHelp({ onOpen: pause })
 setUpRecords(
   () => LEVELS.map((level) => ({ book: bookOf(level), name: LEVEL_NAMES[level] })),
-  { speak: (score) => `${score}問` },
+  countView,
   { onOpen: pause },
 )
 showChooser()

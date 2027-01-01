@@ -1,6 +1,8 @@
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { recordPlay } from '../../src/records.ts'
+import { setUpEnding } from '../../src/ending.ts'
+import type { Outcome } from '../../src/ending.ts'
+import { loadRecords, rankOfLast, recordPlay } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
 import { fillIcons, showButton, showSign, showSound } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
@@ -22,6 +24,8 @@ const crowd = element('crowd')
 const startButton = element<HTMLButtonElement>('start')
 const soundButton = element<HTMLButtonElement>('sound')
 
+/** 終わってから、新入りを見せて、結果を出すまでの時間（ミリ秒）。 */
+const LOOK_MS = 2000
 /** 当てた子が喜ぶのを見せる時間（ミリ秒）。 */
 const FOUND_MS = 500
 /** 幕が閉じる時間と、開く時間。style.css の #curtain と合わせる。 */
@@ -47,6 +51,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 
 const sound = (name: Sound, score?: number) => soundOn && playSound(name, score)
 
+const ending = setUpEnding(element('panel'), { sound: () => soundOn })
+
 // ---- ゲーム ----
 
 // 3人から始めていたころの続きは、数え方が違うので読まない
@@ -56,6 +62,7 @@ let game: Game = parseGame(load(GAME_KEY)) ?? createGame(Math.random)
 let changing = false
 
 const BOOK = { key: 'newcomer-records' }
+const countView = { speak: (score: number) => `${score}人`, format: (score: number) => `${score}人` }
 
 function update(changed: Game) {
   game = changed
@@ -86,22 +93,43 @@ function select(index: number) {
   const chosen = choose(game, index)
   if (chosen === game) return
   const finished = chosen.phase === 'over' || chosen.phase === 'cleared'
-  if (finished) recordPlay(BOOK, scoreOf(chosen))
+  const rank = finished ? recordPlay(BOOK, scoreOf(chosen)).rank : -1
   update(chosen)
   if (game.phase === 'found') {
     sound('found', scoreOf(game))
     setTimeout(goOn, FOUND_MS)
   } else {
     sound(game.phase === 'cleared' ? 'cleared' : 'wrong')
-    startButton.focus({ preventScroll: true })
+    ending.start(LOOK_MS, outcomeOf(rank))
   }
 }
 
-/** 始めるボタンは、終わったあとは「もう一度」になる。 */
 function start() {
   if (game.phase === 'ready') goOn()
-  else if (isFinished()) {
-    changeBehindCurtain(() => createGame(Math.random))
+}
+
+function restart() {
+  ending.close()
+  changeBehindCurtain(() => createGame(Math.random))
+}
+
+/** 終わった結果。rank を省くと、残っている記録から探す。 */
+function outcomeOf(rank?: number): Outcome {
+  const { phase, seen, wrong } = game
+  const cleared = phase === 'cleared'
+  const records = loadRecords(BOOK)
+  element('panel-title').hidden = !cleared
+  element('panel-title').textContent = cleared ? '全員見つけた！' : ''
+  const face = (index: number) => `<span role="img" aria-label="${nameOf(seen[index])}">${drawFace(seen[index])}</span>`
+  return {
+    label: '見つけた数',
+    score: scoreOf(game),
+    details: cleared || wrong === null ? [] : [['新入り', face(newcomerOf(game))], ['選んだ子', face(wrong)]],
+    heading: '最高記録',
+    records,
+    rank: rank ?? rankOfLast(records),
+    celebrate: cleared,
+    ...countView,
   }
 }
 
@@ -155,15 +183,14 @@ function render() {
   }[phase]
   showSign(messageText, picture, text)
   messageText.dataset.phase = phase
-  const waiting = phase === 'ready' || isFinished()
-  startButton.hidden = !waiting
-  if (phase === 'ready') showButton(startButton, icon('play'), '始める')
-  else showButton(startButton, icon('retry'), 'もう一度')
+  startButton.hidden = phase !== 'ready'
 }
 
+showButton(startButton, icon('play'), '始める')
 startButton.addEventListener('click', start)
+element('again').addEventListener('click', restart)
 setUpHelp()
-setUpRecords(() => [{ book: BOOK }], { speak: (score) => `${score}人` })
+setUpRecords(() => [{ book: BOOK }], countView)
 render()
 // 当てた直後に閉じていたら、その次から続ける
 if (game.phase === 'found') goOn()

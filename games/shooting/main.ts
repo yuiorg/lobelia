@@ -1,4 +1,5 @@
 import { parseBest } from '../../src/best.ts'
+import { setUpEnding } from '../../src/ending.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
@@ -9,9 +10,9 @@ import type { Difficulty } from './difficulty.ts'
 import { draw } from './draw.ts'
 import { addEffects, advanceEffects, createEffects } from './effects.ts'
 import { FIELD, STEP } from './field.ts'
-import { createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
+import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
 import type { GameEvent } from './game.ts'
-import { messageFor, resultDelay } from './message.ts'
+import { messageFor, titleDelay } from './message.ts'
 import type { State } from './message.ts'
 import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
@@ -33,14 +34,18 @@ const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const SOUND_KEY = 'shooting-sound'
 const DIFFICULTY_KEY = 'shooting-difficulty'
 
+/** 「ゲームオーバー」や「全面クリア！」を見せてから、結果を出すまでの時間（ミリ秒）。 */
+const TITLE_MS = 1600
+/** 動かしている勢いで、結果まで飛ばさないようにする時間（ミリ秒）。 */
+const DEAF_MS = 700
+const ending = setUpEnding(document.querySelector<HTMLElement>('#panel')!, { sound: () => soundOn, deafMs: DEAF_MS })
+
 let state: State = 'ready'
 
 const saved = load(DIFFICULTY_KEY)
 let difficulty: Difficulty = saved && Object.hasOwn(DIFFICULTIES, saved) ? (saved as Difficulty) : 'normal'
 let game = createGame(difficulty)
 let best = parseBest(load(bestKey(difficulty)))
-/** 今のゲームで最高得点を更新したか。 */
-let isNewBest = false
 /** 今のゲームを始めたときの最高得点。 */
 let bestBefore = best
 let effects = createEffects()
@@ -88,7 +93,7 @@ function reset() {
   effects = createEffects()
   // 保存できないブラウザでも、開いている間の最高得点は残す
   best = Math.max(best, parseBest(load(bestKey(difficulty))))
-  isNewBest = false
+  ending.close()
   bestBefore = best
   setState('ready')
 }
@@ -102,9 +107,24 @@ function react(events: readonly GameEvent[]) {
   updateBest()
   if (game.phase === 'over' || game.phase === 'completed') {
     endedFor = 0
-    recordPlay(recordBook(difficulty), game.score)
     setState('ended')
+    showEnding()
   }
+}
+
+function showEnding() {
+  const cleared = game.phase === 'completed'
+  const title = document.querySelector('#panel-title')!
+  title.textContent = cleared ? '全面クリア！' : 'ゲームオーバー'
+  title.classList.toggle('good', cleared)
+  ending.start(titleDelay(game) * 1000 + TITLE_MS, {
+    label: '今回の得点',
+    score: game.score,
+    details: cleared ? [[`残りの機体 ${game.lives}機`, `+${BONUS_PER_LIFE * game.lives}`]] : [],
+    heading: `最高得点 ${LEVELS.find(([of]) => of === difficulty)![1]}`,
+    ...recordPlay(recordBook(difficulty), game.score),
+    speak: (score) => `${score}点`,
+  })
 }
 
 const LEVELS: [Difficulty, string][] = [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'むずかしい']]
@@ -118,23 +138,23 @@ const recordBook = (of: Difficulty): RecordBook => ({
 function updateBest() {
   if (game.score <= best) return
   best = game.score
-  isNewBest = true
   // 途中で閉じても残るように、更新するたびに保存する。別のタブで出した、より高い得点は消さない
   const key = bestKey(difficulty)
   if (best > parseBest(load(key))) save(key, String(best))
 }
 
-/** 終わった直後の操作で、結果の画面を飛ばさないようにする秒数。 */
-const RESULT_SECONDS = 1
-
-/** スペースキー、クリック、タップ。始める、再開する、もう一度遊ぶ。 */
+/** スペースキー、クリック、タップ。始める、再開する。終わったあとは、結果の画面のボタンで次へ進む。 */
 function press() {
   if (state === 'paused') return setState('playing')
-  if (state === 'playing' || (state === 'ended' && endedFor < resultDelay(game) + RESULT_SECONDS)) return
-  if (state === 'ended') reset()
+  if (state !== 'ready') return
   setState('playing')
   if (soundOn) playSound('start')
 }
+
+document.querySelector('#again')!.addEventListener('click', () => {
+  reset()
+  press()
+})
 
 function bomb() {
   if (state === 'playing') react(useBomb(game))
@@ -288,7 +308,7 @@ function resize() {
   canvas.height = Math.round(canvas.clientHeight * scale)
 }
 
-const message = () => messageFor({ state, game, endedFor, best, isNewBest, usesTouch })
+const message = () => messageFor({ state, game, endedFor, usesTouch })
 
 /** 画面は絵で伝えるので、画面を読み上げる人のために、同じことを文でも持たせる。 */
 function describe(): string {

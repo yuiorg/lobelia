@@ -55,6 +55,7 @@ button[aria-disabled='true'] {
 /* ---- 紙 ---- */
 
 #paper {
+  position: relative;
   --line: #a99c85;
 
   flex: 1;
@@ -229,7 +230,7 @@ button[aria-disabled='true'] {
   justify-items: center;
   align-content: start;
   gap: 8px;
-  min-height: 150px;
+  min-height: 190px;
   margin-top: 10px;
 }
 
@@ -241,7 +242,8 @@ button[aria-disabled='true'] {
   text-align: center;
 }
 
-#go {
+#go,
+#again {
   min-width: 220px;
   min-height: 48px;
   padding: 6px 12px;
@@ -253,14 +255,80 @@ button[aria-disabled='true'] {
   background: var(--accent);
 }
 
-/* 横向きのスマホでは、紙を低くして、下のボタンまで見えるようにする */
+/* 結果が出たら、はずれたことは見ればわかるので、場所を結果に使う */
+#paper:is([data-ending='count'], [data-ending='done']) + .below #message {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+/* 得点と順位を左右に並べて、低くする */
+.ending.beside,
+.beside .ending-result {
+  width: min(100%, 400px);
+}
+
+.beside .ending-result {
+  grid-template-columns: 2fr 3fr;
+  align-content: center;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 124px;
+}
+
+.beside .ending-result > * {
+  grid-column: 1;
+}
+
+.beside .ending-result > .ending-best {
+  grid-area: 1 / 2 / span 3;
+}
+
+.beside .ending-score b {
+  font-size: 2.5rem;
+}
+
+/* 横向きのスマホでは、紙を低くして、ボタンと結果を右に置く */
 @media (orientation: landscape) and (max-height: 500px) {
+  main {
+    display: grid;
+    grid-template: auto auto 1fr / minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: 16px;
+    width: min(100% - 24px, 720px);
+  }
+
+  header {
+    grid-column: span 2;
+  }
+
+  #paper {
+    grid-area: 2 / 1 / span 2;
+  }
+
+  #streak {
+    grid-area: 2 / 2;
+  }
+
+  .below {
+    grid-area: 3 / 2;
+    min-height: 0;
+    margin: 0;
+  }
+
+  .beside .ending-result {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .beside .ending-result > .ending-best {
+    grid-area: auto;
+  }
+
   #streak {
     margin-bottom: 2px;
   }
 
   #lanes {
-    min-height: 180px;
+    min-height: 160px;
   }
 }
 

@@ -1,6 +1,7 @@
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { recordPlay } from '../../src/records.ts'
+import { setUpEnding } from '../../src/ending.ts'
+import { loadRecords, rankOfLast, recordPlay } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 import acorn from '../../src/site/acorn.svg'
@@ -19,7 +20,6 @@ const element = <T extends HTMLElement>(id: string) => document.querySelector<T>
 const playersElement = element('players')
 const board = element('board')
 const notice = element('notice')
-const panel = element('panel')
 const messageText = element('message')
 const diceElement = element('dice')
 const soundButton = element<HTMLButtonElement>('sound')
@@ -33,6 +33,8 @@ const CHOOSE_MS = 800
 /** 止まったマスの知らせを読む時間と、そのあと駒が動く時間。 */
 const NOTICE_MS = 1100
 const SLIDE_MS = 500
+/** ゴールした駒が跳ねるのを見せてから、結果を出すまでの時間。 */
+const LOOK_MS = 1800
 
 /** 駒は、引き出しに転がっている物。 */
 const TOYS = [
@@ -74,6 +76,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 }
 
 const sound = (name: Sound) => soundOn && playSound(name)
+
+const ending = setUpEnding(element('panel'), { sound: () => soundOn })
 
 // ---- 時間 ----
 
@@ -218,10 +222,16 @@ diceElement.addEventListener('click', (event) => {
 
 const GAME_KEY = 'sugoroku-game'
 const BOOK = { key: 'sugoroku-records', lowerIsBetter: true }
+const scoreView = {
+  speak: (score: number) => (score > 0 ? `${score}回でゴール` : `負け、あと${-score}マス`),
+  format: (score: number) => (score > 0 ? `${score}回` : `あと${-score}マス`),
+}
 let game: Game = parseGame(load(GAME_KEY)) ?? createGame(Math.random)
 /** 今動いている人と、休みの印。駒の動きに合わせて変える。 */
 let acting = game.turn
 let resting = game.resting
+/** 今回が最高記録の何番目に入ったか。開き直したときは null。 */
+let rank: number | null = null
 /** サイコロや駒が動いている間は、選べない。 */
 let moving = false
 
@@ -305,7 +315,7 @@ function go(steps: number) {
   const done = move(game, steps)
   const { player, landed, square, swapped, skipped } = done
   update(done.game)
-  if (winnerOf(game) >= 0) recordPlay(BOOK, scoreOf(game), { onlyRecent: winnerOf(game) !== YOU })
+  if (winnerOf(game) >= 0) rank = recordPlay(BOOK, scoreOf(game), { onlyRecent: winnerOf(game) !== YOU }).rank
 
   const hop = () => {
     if (shown[player] === landed) return happen()
@@ -362,16 +372,28 @@ function showResult() {
   const title = won ? 'あなたの勝ち！' : `${TOYS[winner].name}の勝ち`
   element('panel-toy').innerHTML = `${won ? icon('crown') : ''}${toy(winner)}`
   element('panel-title').textContent = title
-  element('panel-score').innerHTML = won ? `サイコロ <b>${score}</b>回でゴール` : `あと<b>${-score}</b>マスだった`
-  panel.dataset.won = String(won)
-  panel.hidden = false
+  element('panel-title').classList.toggle('good', won)
   say(title, title)
   diceElement.innerHTML = ''
-  element('again').focus({ preventScroll: true })
+  const records = loadRecords(BOOK)
+  const outcome = {
+    label: won ? 'サイコロを振った回数' : 'ゴールまで',
+    score,
+    heading: '少ない回数',
+    records,
+    rank: rank ?? (won ? rankOfLast(records) : -1),
+    celebrate: won,
+    ...scoreView,
+  }
+  if (rank === null) return ending.show(outcome)
+  pieces[winner].classList.add('winner')
+  ending.start(LOOK_MS, outcome)
 }
 
 element('again').addEventListener('click', () => {
-  panel.hidden = true
+  ending.close()
+  rank = null
+  for (const piece of pieces) piece.classList.remove('winner')
   update(createGame(Math.random))
   drawBoard()
   proceed()
@@ -380,10 +402,7 @@ element('again').addEventListener('click', () => {
 setUpHelp(dialogEvents)
 setUpRecords(
   () => [{ book: BOOK }],
-  {
-    speak: (score) => (score > 0 ? `${score}回でゴール` : `負け、あと${-score}マス`),
-    format: (score) => (score > 0 ? `${score}回` : `あと${-score}マス`),
-  },
+  scoreView,
   dialogEvents,
 )
 drawBoard()

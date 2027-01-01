@@ -25,14 +25,23 @@
           <label><input type="radio" name="level" value="intermediate" />中級</label>
           <label><input type="radio" name="level" value="expert" />上級</label>
         </fieldset>
-        <button id="restart" type="button" aria-label="新しい盤面" data-icon="retry"></button>
+        <button id="restart" class="ending-hides" type="button" aria-label="新しい盤面" data-icon="retry"></button>
       </div>
       <p class="hint for-mouse"><span class="flag" role="img" aria-label="旗"></span>右クリック</p>
       <p class="hint for-touch"><span class="flag" role="img" aria-label="旗"></span>長押し</p>
-      <div id="board" role="group" aria-label="マインスイーパーの盤面"></div>
+      <div class="stage">
+        <div id="board" role="group" aria-label="マインスイーパーの盤面"></div>
+        <div id="panel" class="ending" role="dialog" aria-labelledby="panel-title" hidden>
+          <h2 id="panel-title" class="good">クリア！</h2>
+          <div class="ending-result"></div>
+          <div class="actions">
+            <button id="again" type="button">もう一度</button>
+          </div>
+        </div>
+      </div>
       <div class="status">
         <p id="message" role="status"></p>
-        <p id="time"></p>
+        <p id="time" class="ending-hides"></p>
       </div>
     </main>
     <dialog id="help" aria-labelledby="help-title">

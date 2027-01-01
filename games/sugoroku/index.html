@@ -23,11 +23,13 @@
         <div id="board"></div>
         <!-- 読み上げでは #message が同じことを伝える -->
         <div id="notice" aria-hidden="true" hidden></div>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" hidden>
+        <div id="panel" class="ending" role="dialog" aria-labelledby="panel-title" hidden>
           <div id="panel-toy"></div>
           <h2 id="panel-title"></h2>
-          <p id="panel-score"></p>
-          <button id="again" type="button">もう一度</button>
+          <div class="ending-result"></div>
+          <div class="actions">
+            <button id="again" type="button">もう一度</button>
+          </div>
         </div>
       </div>
       <div class="controls">

@@ -57,6 +57,10 @@ p {
 
 /* ---- 舞台 ---- */
 
+.stage {
+  position: relative;
+}
+
 #stage {
   position: relative;
   overflow: hidden;
@@ -142,6 +146,40 @@ p {
   }
 }
 
+/* 終わったら、新入りがもう何回か跳ねて、まちがえた子は首を振る */
+.stage[data-ending='look'] #crowd .new svg {
+  animation: hop 250ms ease-out 6 alternate;
+}
+
+.stage[data-ending='look'] #crowd .wrong svg {
+  animation: shake 400ms ease-in-out 2;
+}
+
+@keyframes shake {
+  25% {
+    translate: -6%;
+  }
+
+  75% {
+    translate: 6%;
+  }
+}
+
+/* 結果に出す、新入りと選んだ子 */
+.ending #result-rows svg {
+  display: block;
+  width: 60px;
+  height: 66px;
+  overflow: visible;
+}
+
+@media (max-height: 500px) {
+  .ending #result-rows svg {
+    width: 40px;
+    height: 44px;
+  }
+}
+
 /* ---- 幕 ---- */
 
 #curtain i {
@@ -174,8 +212,8 @@ p {
     transition: none;
   }
 
-  #crowd .new svg {
-    animation: none;
+  .stage #crowd :is(.new, .wrong) svg {
+    animation: none !important;
   }
 }
 

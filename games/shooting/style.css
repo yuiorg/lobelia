@@ -110,6 +110,16 @@ button:disabled {
   cursor: default;
 }
 
+/* 結果の画面は、ゲームの画面に重ねる */
+.stage {
+  position: relative;
+}
+
+.ending .actions button {
+  padding: 8px 28px;
+  border-radius: 8px;
+}
+
 canvas {
   display: block;
   width: 100%;
@@ -166,7 +176,7 @@ canvas {
     width: auto;
   }
 
-  canvas {
+  .stage {
     grid-area: 1 / 2 / 4 / 3;
   }
 }
@@ -193,4 +203,19 @@ canvas {
 
 .items .item.bomb {
   background: #2f6fc4;
+}
+
+/* 横向きのスマホでは画面が縦長なので、結果も縦に並べる。上のボタンは隠さない */
+@media (orientation: landscape) and (max-height: 500px) {
+  #panel {
+    --width: 100%;
+  }
+
+  #panel .ending-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #panel .ending-best {
+    grid-area: auto;
+  }
 }

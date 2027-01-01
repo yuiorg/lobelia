@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { PHONE, expect, openGame, readRecords, reload, spoken, test } from './support.ts'
+import { PHONE, endingOf, expect, openGame, readRecords, reload, spoken, test } from './support.ts'
 
 /** 幕が閉じて開くまで。 */
 const CURTAIN_MS = 600
@@ -48,7 +48,14 @@ test('前からいた子を押すと終わり、どの子が新入りだった�
   await expect(page.locator('#crowd .new')).toHaveAccessibleName(/（新入り）$/)
   await page.locator('#crowd .new').click({ force: true })
   await expect(spoken(page, '#score')).toHaveText('見つけた数 0')
-  await start(page)
+  // 途中で押しても、結果へ飛ぶだけで、次のゲームは始まらない
+  await expect(page.locator('#panel')).toBeVisible()
+  expect(await endingOf(page)).toEqual({ score: '0人', record: false, ranking: ['1位 なし', '2位 なし', '3位 なし'] })
+  await expect(page.locator('#result-rows svg')).toHaveCount(2)
+  await page.clock.runFor(10_000)
+  await page.locator('#again').click()
+  await page.clock.runFor(CURTAIN_MS)
+  await expect(page.locator('#panel')).toBeHidden()
   await expect(page.locator('#crowd button')).toHaveCount(1)
   await expect(spoken(page, '#message')).toHaveText('この子を覚えたら、始めてください')
 })

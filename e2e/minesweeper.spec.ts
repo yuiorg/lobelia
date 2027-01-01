@@ -1,13 +1,16 @@
 import type { Page } from '@playwright/test'
 import { LEVELS, createBoard, neighbors, openCell } from '../games/minesweeper/board.ts'
 import { placeSolvableMines } from '../games/minesweeper/solver.ts'
-import { PHONE, createFinger, expect, openGame, readRecords, reload, seededRandom, spoken, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, createFinger, endingOf, expect, openGame, readRecords, reload, seededRandom, spoken, test } from './support.ts'
 
 /** 最初に開くマス。盤面の中央。 */
 const FIRST = 40
 /** ページの中と同じ乱数で作った、同じ盤面。地雷の場所を知るために使う。 */
 const board = placeSolvableMines(createBoard(LEVELS.beginner), FIRST, seededRandom())
 const { size, cells } = board
+/** クリアしてから、時間を数え始めるまで。 */
+const LOOK_MS = 1800 + 100
 const MINE = cells.findIndex((cell) => cell.mine)
 
 const cell = (page: Page, index: number) => page.locator('#board button').nth(index)
@@ -25,11 +28,17 @@ test('地雷のないマスをすべて開くとクリアになり、最短時�
   await expect(spoken(page, '#time')).toHaveText('時間: 5秒（最短 9.1秒）')
 
   for (const [index, { mine }] of cells.entries()) if (!mine) await cell(page, index).click()
-  await expect(message(page)).toHaveText('最短記録でクリア！')
+  await expect(message(page)).toHaveText('クリアしました！')
   await expect(spoken(page, '#time')).toHaveText('時間: 5.0秒（最短 5.0秒）')
   await expect(page.locator('#board .flag')).toHaveCount(size.mines)
   const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual(['最高記録: 1位 5.0秒、2位 9.1秒。直近3回: 前回 5.0秒', none, none])
+
+  await page.clock.runFor(LOOK_MS + COUNT_MS)
+  expect(await endingOf(page)).toEqual({ score: '5.0秒', record: true, ranking: ['1位 今回 5.0秒', '2位 9.1秒', '3位 なし'] })
+  await page.locator('#again').click()
+  await expect(page.locator('#panel')).toBeHidden()
+  await expect(page.locator('#board .open')).toHaveCount(0)
 
   await reload(page)
   await expect(spoken(page, '#time')).toHaveText('時間: 0秒（最短 5.0秒）')

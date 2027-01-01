@@ -2,7 +2,11 @@ import type { Page } from '@playwright/test'
 import { FIELD } from '../games/shooting/field.ts'
 import { BULLET_RADIUS } from '../games/shooting/pattern.ts'
 import { PLAYER, START } from '../games/shooting/player.ts'
-import { PHONE, centerOf, createFinger, drawn, drawnTexts, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, centerOf, createFinger, drawn, drawnTexts, endingOf, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
+
+/** 「ゲームオーバー」が出てから、得点を数え終わるまで。 */
+const ENDING_MS = 1600 + COUNT_MS + 1000
 
 /** 自機の位置。当たり判定の丸から読む。 */
 async function player(page: Page) {
@@ -84,14 +88,20 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await expect(page.locator('[value=easy]')).toBeDisabled()
   await lose(page)
   expect(await described(page)).toContain('残り 0')
-  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['ゲームオーバー', 'クリックでもう一度']))
+  expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['ゲームオーバー']))
   const score = scoreOf(await described(page))
   const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点。直近3回: 前回 ${score}点`, none])
   await expect(page.locator('[value=easy]')).toBeEnabled()
 
-  await page.clock.runFor(1100)
-  await page.keyboard.press('Space')
+  // 動かしている勢いで押しても、結果までは飛ばない
+  await page.clock.runFor(ENDING_MS)
+  expect(await endingOf(page)).toEqual({ score: `${score}点`, record: true, ranking: [`1位 今回 ${score}点`, '2位 なし', '3位 なし'] })
+  // 「もう一度」を押すまでは、始まらない
+  await page.locator('#game').click({ force: true, position: { x: 5, y: 5 } })
+  await page.clock.runFor(1000)
+  await page.locator('#again').click()
+  await expect(page.locator('#panel')).toBeHidden()
   await page.clock.runFor(50)
   expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 1']))
   expect(await described(page)).not.toContain('ゲームオーバー')

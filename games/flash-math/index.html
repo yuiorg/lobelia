@@ -20,7 +20,7 @@
       </header>
       <div class="status">
         <p id="cleared"></p>
-        <button id="new" type="button" aria-label="やり直す" data-icon="retry"></button>
+        <button id="new" class="ending-hides" type="button" aria-label="やり直す" data-icon="retry"></button>
       </div>
       <div class="stage">
         <div id="play">
@@ -32,15 +32,12 @@
           </div>
           <div id="keypad" role="group" aria-label="数字のキー"></div>
         </div>
-        <div id="result" class="cover" role="dialog" aria-labelledby="result-title" hidden>
-          <div>
-            <p id="result-level"></p>
-            <h2 id="result-title"></h2>
-          </div>
-          <section id="result-question" aria-labelledby="result-question-title">
+        <div id="result" class="ending" role="dialog" aria-label="結果" hidden>
+          <div class="ending-result"></div>
+          <section id="result-question" class="ending-later" aria-labelledby="result-question-title">
             <h3 id="result-question-title">まちがえた問題</h3>
             <p id="result-numbers"></p>
-            <dl id="result-rows"></dl>
+            <dl id="result-answers"></dl>
           </section>
           <div class="actions">
             <button id="again" type="button">もう一度</button>

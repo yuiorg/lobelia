@@ -38,6 +38,7 @@ h2 {
 /* ---- 台 ---- */
 
 #table {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -362,29 +363,6 @@ h2 {
 
 /* ---- 終わった画面 ---- */
 
-#panel {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 12px;
-  width: min(100% - 24px, 340px);
-  height: fit-content;
-  margin: auto;
-  padding: 22px 16px;
-  border-radius: 18px;
-  text-align: center;
-  background: #fff;
-  box-shadow: 0 8px 28px rgb(34 48 74 / 0.45);
-  animation: pop 250ms ease-out;
-}
-
-#panel[hidden] {
-  display: none;
-}
-
 #panel-toy {
   display: grid;
   justify-items: center;
@@ -397,21 +375,9 @@ h2 {
   height: 64px;
 }
 
-#panel h2 {
-  font-size: 1.5rem;
-  line-height: 1.3;
-}
-
 #again {
   min-height: 48px;
   padding: 8px 32px;
-}
-
-@keyframes pop {
-  from {
-    scale: 0.7;
-    opacity: 0;
-  }
 }
 
 /* ---- 役の一覧 ---- */
@@ -496,8 +462,7 @@ h2 {
 
 /* 動きを減らす設定の人には、動かさずに見せる */
 @media (prefers-reduced-motion: reduce) {
-  .slot .card,
-  #panel {
+  .slot .card {
     animation: none;
   }
 }
@@ -601,11 +566,6 @@ h2 {
   #controls {
     height: 48px;
     margin-top: 5px;
-  }
-
-  #panel {
-    gap: 5px;
-    padding: 10px 16px;
   }
 
   #panel-toy .toy {

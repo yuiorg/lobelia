@@ -181,6 +181,27 @@ button:disabled {
   translate: 0 3px;
 }
 
+/* クリアしたら、荷物が順に跳ね、人も跳ねる */
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-ending='look'] .box svg {
+    animation: cheer 380ms ease-out 150ms 2;
+  }
+
+  .stage[data-ending='look'] .box:nth-of-type(even) svg {
+    animation-delay: 260ms;
+  }
+
+  .stage[data-ending='look'] .player svg {
+    animation: cheer 320ms ease-out 200ms 3;
+  }
+}
+
+@keyframes cheer {
+  40% {
+    translate: 0 -30%;
+  }
+}
+
 /* 動きを減らす設定の人には、動かさずに結果だけを見せる */
 @media (prefers-reduced-motion: reduce) {
   .box,
@@ -190,11 +211,11 @@ button:disabled {
   }
 }
 
-#panel,
 #chooser {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  /* 結果の画面より手前 */
+  z-index: 301;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -202,10 +223,6 @@ button:disabled {
   padding: 8px;
   border-radius: 12px;
   text-align: center;
-  background: rgb(255 255 255 / 0.88);
-}
-
-#chooser {
   background: var(--surface);
 }
 
@@ -214,27 +231,13 @@ button:disabled {
   visibility: hidden;
 }
 
-#panel[hidden],
-#chooser[hidden],
-#panel-best:empty {
+#chooser[hidden] {
   display: none;
 }
 
 h2 {
   margin: 0;
   font-size: 1.5rem;
-}
-
-#panel h2 {
-  color: #1f6b42;
-  font-size: 2.5rem;
-  line-height: 1.2;
-}
-
-#panel-best {
-  color: #a36d00;
-  font-size: 1.125rem;
-  font-weight: 700;
 }
 
 .status .icon {
@@ -315,7 +318,6 @@ h2 {
     flex-wrap: wrap;
   }
 
-  #panel,
   #chooser {
     gap: 4px;
   }

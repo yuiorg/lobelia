@@ -173,6 +173,7 @@
 }
 
 .now {
+  white-space: nowrap;
   color: #8a5c00;
   font-size: 0.875rem;
 }
@@ -192,6 +193,15 @@
   gap: 12px;
   min-height: 0;
   margin: 6px 0 0;
+}
+
+/* 盤面に重ねずに、下に並べて出すとき */
+.ending.beside {
+  position: static;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
 /* 数え終わるまでは、場所だけ空けておく */
@@ -237,11 +247,49 @@ main:has(.ending:not([hidden])) .ending-hides {
   }
 }
 
+/* 背の低いスマホでは、ボタンまで入るように詰める */
+@media (orientation: portrait) and (max-height: 620px) {
+  .ending {
+    gap: 6px;
+    padding-block: 8px;
+  }
+
+  .ending-result {
+    gap: 4px;
+  }
+
+  .ending-score b {
+    font-size: 2.5rem;
+  }
+
+  .ending .ending-record,
+  .ending h2 {
+    font-size: 1.25rem;
+  }
+
+  .ranking .sign {
+    padding-block: 1px;
+  }
+
+  .ending .actions {
+    margin-top: 2px;
+  }
+}
+
 /* 横向きのスマホでは、得点を左、順位を右に置く */
 @media (orientation: landscape) and (max-height: 500px) {
   .ending {
     gap: 4px;
     padding: 8px;
+  }
+
+  /* 盤面の幅が狭くても、左右に並べられる幅にする */
+  .ending:not(.beside) {
+    --width: max(100%, 340px);
+
+    right: auto;
+    left: calc(50% - var(--width) / 2);
+    width: var(--width);
   }
 
   .ending-result {

@@ -1,9 +1,10 @@
 import { cardHtml } from '../../src/cardView.ts'
 import { chipHtml, chipStack } from '../../src/chips.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { recordPlay } from '../../src/records.ts'
+import { setUpEnding } from '../../src/ending.ts'
+import type { Outcome as Ending } from '../../src/ending.ts'
+import { loadRecords, rankOfLast, recordPlay } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
-import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
@@ -18,7 +19,6 @@ const element = <T extends HTMLElement>(id: string) => document.querySelector<T>
 const yourHand = element('you')
 const dealerHand = element('dealer')
 const notice = element('notice')
-const panel = element('panel')
 const messageText = element('message')
 const actions = element('actions')
 const soundButton = element<HTMLButtonElement>('sound')
@@ -46,6 +46,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 }
 
 const sound = (name: Sound) => soundOn && playSound(name)
+
+const ending = setUpEnding(element('panel'), { sound: () => soundOn })
 
 // ---- 時間 ----
 
@@ -91,14 +93,14 @@ let shown = { you: 0, dealer: 0, open: false }
 let told = false
 /** 選んでいる賭ける額。 */
 let wish: number | 'all' = BETS[0]
-/** 今回の記録が、最高記録の1位になったか。 */
-let best = false
+/** 今回が最高記録の何番目に入ったか。開き直したときは null。 */
+let rank: number | null = null
 
 /** 先に保存するので、カードを出している途中で閉じても、続きから遊べる。 */
 function update(changed: Game) {
   game = changed
   save(GAME_KEY, formatGame(game))
-  if (isOver(game)) best = recordPlay(BOOK, game.chips).rank === 0
+  if (isOver(game)) rank = recordPlay(BOOK, game.chips).rank
 }
 
 const say = (text: string) => (messageText.textContent = text)
@@ -269,23 +271,33 @@ function tell(quietly = false) {
 function showResult() {
   const count = (...outcomes: Outcome[]) => `${game.outcomes.filter((outcome) => outcomes.includes(outcome)).length}回`
   element('panel-title').textContent = game.chips > 0 ? `${ROUNDS}回 終わり！` : 'チップがなくなった'
-  element('panel-best').hidden = !best
-  showResultRows([
-    ['残ったチップ', String(game.chips)],
-    ['勝ち', count('win', 'blackjack')],
-    ['引き分け', count('draw')],
-    ['負け', count('lose')],
-  ])
-  panel.hidden = false
+  // 10回終わったことは、上の回数を見ればわかる
+  element('panel-title').classList.toggle('spoken', game.chips > 0)
   actions.replaceChildren()
   say('')
   if (game.chips > 0) sound('finished')
-  element('again').focus({ preventScroll: true })
+  const records = loadRecords(BOOK)
+  const outcome: Ending = {
+    label: '残ったチップ',
+    score: game.chips,
+    details: [
+      ['勝ち', count('win', 'blackjack')],
+      ['引き分け', count('draw')],
+      ['負け', count('lose')],
+    ],
+    heading: '最高記録',
+    records,
+    rank: rank ?? (game.chips > 0 ? rankOfLast(records) : -1),
+    speak: (score) => `チップ${score}`,
+  }
+  if (rank === null) return ending.show(outcome)
+  // 最後の勝ち負けは、ボタンを押す前に見ているので、すぐに数え始める
+  ending.start(0, outcome)
 }
 
 element('again').addEventListener('click', () => {
-  panel.hidden = true
-  best = false
+  ending.close()
+  rank = null
   wish = BETS[0]
   update(createGame())
   askBet()

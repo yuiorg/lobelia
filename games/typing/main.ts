@@ -1,5 +1,6 @@
 import { parseBest } from '../../src/best.ts'
 import { countDown } from '../../src/countdown.ts'
+import { setUpEnding } from '../../src/ending.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
@@ -48,8 +49,9 @@ const LEVEL_NAMES: Record<Level, string> = { easy: 'やさしい', normal: 'ふ�
 const TICK_MS = 100
 /** 残りがこれより少なくなったら、色を変えて知らせる。 */
 const HURRY_MS = 10_000
-/** 打っている勢いで結果の画面のボタンを押さないように、少し待ってから出す。 */
-const RESULT_MS = 1200
+/** 「そこまで！」を見せてから、結果を出すまでの時間（ミリ秒）。打っている勢いで飛ばさないように、DEAF_MS までは押しても何もしない。 */
+const LOOK_MS = 1800
+const DEAF_MS = 1200
 const FLASH_MS = 120
 /** この距離（画面上のpx）だけ指がすべったら、フリックとみなす。 */
 const FLICK_DISTANCE = 16
@@ -93,6 +95,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 
 const sound = (name: Sound) => soundOn && playSound(name)
 
+const ending = setUpEnding(result, { sound: () => soundOn, deafMs: DEAF_MS })
+
 // ---- 記録 ----
 
 const LEVEL_KEY = 'typing-level'
@@ -134,10 +138,10 @@ let playing = false
 /** 時間を数え始めた、または最後に数えた時刻。止まっている間は null。 */
 let countedAt: number | null = null
 let ticker = 0
-let resultTimer = 0
 let cancelCountdown = () => {}
 
-const covered = () => !chooser.hidden || !result.hidden
+/** 終わったあとは、余韻の間も打てない。 */
+const covered = () => !chooser.hidden || !result.hidden || isOver(game)
 
 function count() {
   if (countedAt === null) return
@@ -220,49 +224,43 @@ function finish() {
   playing = false
   showNextKey()
   const key = bestKey(level, game.method)
-  const best = bestOf(level, game.method)
-  const isBest = game.score > best
-  recordPlay(recordBook(level, game.method), game.score)
+  const isBest = game.score > bestOf(level, game.method)
+  const played = recordPlay(recordBook(level, game.method), game.score)
   if (isBest) {
     bests.set(key, game.score)
     save(key, String(game.score))
   }
   messageText.textContent = 'そこまで！'
   sound('finish')
-  resultTimer = window.setTimeout(() => showResult(best, isBest), RESULT_MS)
-}
-
-function showResult(best: number, isBest: boolean) {
   const { perSecond, accuracy, weak } = summarize(game)
-  element('result-level').textContent = nameOf(level, game.method)
-  element('result-title').innerHTML = `<b>${game.score}</b>点`
-  const bestText = element('result-best')
-  bestText.innerHTML = `${icon('crown')}${isBest ? '最高得点！' : `最高得点 ${best}点`}`
-  bestText.classList.toggle('new', isBest)
-  element('result-words').textContent = `${game.cleared}個`
-  element('result-speed').textContent = `1秒に${perSecond}打`
-  element('result-accuracy').textContent = `${accuracy}%`
   const missed = weak.map(keyLabel)
   const weakBox = element('result-weak')
   weakBox.hidden = missed.length === 0
   weakBox.querySelector('p')!.innerHTML = missed.map((key) => `<kbd>${key}</kbd>`).join(' ')
-  result.hidden = false
+  ending.start(LOOK_MS, {
+    label: '今回の得点',
+    score: game.score,
+    details: [
+      ['打った言葉', `${game.cleared}個`],
+      ['速さ', `1秒に${perSecond}打`],
+      ['正確さ', `${accuracy}%`],
+    ],
+    heading: `最高得点 ${nameOf(level, game.method)}`,
+    speak: (score) => `${score}点`,
+    ...played,
+  })
   showControls()
-  play.inert = true
-  if (isBest) sound('best')
-  if (chooser.hidden) element('again').focus({ preventScroll: true })
-  else result.inert = true
 }
 
 function begin(next: Level, method: Method) {
   stop()
   releaseFlick()
-  clearTimeout(resultTimer)
+  ending.close()
   level = next
   save(LEVEL_KEY, level)
   game = createGame(WORDS[level], Math.random, method)
   playing = true
-  chooser.hidden = result.hidden = true
+  chooser.hidden = true
   showControls()
   play.inert = result.inert = false
   gainText.textContent = ''

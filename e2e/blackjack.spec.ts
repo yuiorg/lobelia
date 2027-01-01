@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 import { createGame, formatGame, parseGame } from '../games/blackjack/game.ts'
 import type { Game } from '../games/blackjack/game.ts'
-import { PHONE, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, endingOf, expect, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
 
 const current = async (page: Page) => parseGame(await page.evaluate(() => localStorage.getItem('blackjack-game')))!
 
@@ -87,8 +88,10 @@ test('10回終わると結果が出て、残ったチップが記録に載り、
   await press(page, '止める')
   await page.clock.runFor(3000)
   await press(page, '結果を見る')
-  await expect(page.getByRole('dialog', { name: '10回 終わり！' })).toContainText('最高記録！')
-  expect(await resultRows(page)).toEqual(['残ったチップ 1500', '勝ち 6回', '引き分け 1回', '負け 3回'])
+  await page.clock.runFor(COUNT_MS)
+  await expect(page.getByRole('dialog', { name: '10回 終わり！' })).toBeVisible()
+  expect(await endingOf(page)).toMatchObject({ score: 'チップ1500', record: true })
+  expect(await resultRows(page)).toEqual(['勝ち 6回', '引き分け 1回', '負け 3回'])
   const records = ['最高記録: 1位 チップ1500。直近3回: 前回 チップ1500']
   expect(await readRecords(page)).toEqual(records)
   // 開き直しても、記録は増えない
@@ -185,6 +188,8 @@ test.describe('スマホ', () => {
     expect((await current(page)).phase).toBe('play')
     await openWith(page, [1, 1, 1, 1, 2, 2, 2], [3, 3], [])
     const stage = (await page.locator('.stage').boundingBox())!
+    // カードが配られる動きの途中は、置く場所から外れている
+    await page.locator('#you').evaluate((you) => Promise.all(you.getAnimations({ subtree: true }).map(({ finished }) => finished)))
     for (const card of await page.locator('#you .card').all()) {
       const box = (await card.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(stage.x)

@@ -7,7 +7,7 @@ import { STAGES } from './stages.ts'
 
 const messageOf = (game: Game, endedFor = 0) => {
   const state = game.phase === 'completed' || game.phase === 'over' ? 'ended' : 'playing'
-  return messageFor({ state, game, endedFor, best: 0, isNewBest: false, usesTouch: true })
+  return messageFor({ state, game, endedFor, usesTouch: true })
 }
 
 /** ボスを出して倒し、それぞれの場面で出た知らせを、出た順に集める。 */
@@ -31,6 +31,6 @@ it('ボスが来たときと倒したときに、何が起きたかを言葉で�
 
 it('次にする操作を、使っている道具に合わせて言葉で出す', () => {
   const at = (state: 'ready' | 'paused', usesTouch: boolean) =>
-    messageFor({ state, game: createGame('normal'), endedFor: 0, best: 0, isNewBest: false, usesTouch })?.prompt
+    messageFor({ state, game: createGame('normal'), endedFor: 0, usesTouch })?.prompt
   expect([at('ready', true), at('ready', false), at('paused', true)]).toEqual(['タップでスタート', 'クリックでスタート', 'タップで再開'])
 })

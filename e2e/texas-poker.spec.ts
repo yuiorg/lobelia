@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 import { createGame, formatGame, parseGame } from '../games/texas-poker/game.ts'
 import type { Game } from '../games/texas-poker/game.ts'
-import { PHONE, expect, openGame, readRecords, reload, resultRows, seededRandom, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, endingOf, expect, openGame, readRecords, reload, resultRows, seededRandom, test } from './support.ts'
 
 const current = async (page: Page) => parseGame(await page.evaluate(() => localStorage.getItem('texas-poker-game')))!
 
@@ -106,7 +107,9 @@ test('8回目が終わると結果が出て、1回だけ記録に載り、もう
   const { stack } = (await current(page)).players[0]
   await page.locator('#finish').click()
   const chips = `${stack.toLocaleString('ja-JP')}枚`
-  expect(await resultRows(page)).toEqual([`持っているチップ ${chips}`, '勝った勝負 3回 / 8回', 'いちばん強い役 ワンペア'])
+  await page.clock.runFor(COUNT_MS)
+  expect(await endingOf(page)).toEqual({ score: chips, record: true, ranking: [`1位 今回 ${chips}`, '2位 なし', '3位 なし'] })
+  expect(await resultRows(page)).toEqual(['勝った勝負 3回 / 8回', 'いちばん強い役 ワンペア'])
   await reload(page)
   expect(await readRecords(page)).toEqual([`最高記録: 1位 ${chips}。直近3回: 前回 ${chips}`])
   await page.locator('#finish').click()

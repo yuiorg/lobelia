@@ -78,6 +78,8 @@ type Options = {
   sound: () => boolean
   /** 余韻を見せる場所。data-ending が look の間、ゲームごとの動きを付ける。なければ panel の親。 */
   stage?: HTMLElement
+  /** 続けて打ったり押したりするゲームで、その勢いで結果まで飛ばさないように、終わってから押しても何もしない時間（ミリ秒）。 */
+  deafMs?: number
 }
 
 const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -132,7 +134,7 @@ function swallowClick() {
  * panel は、中に .ending-result と、ボタンを入れた .actions を置いた .ending の要素。最初のボタンに焦点を移す。
  * 途中で押すと結果まで飛び、ボタンを押すまで結果に留まる。
  */
-export function setUpEnding(panel: HTMLElement, { sound, stage = panel.parentElement! }: Options) {
+export function setUpEnding(panel: HTMLElement, { sound, stage = panel.parentElement!, deafMs = 0 }: Options) {
   const result = panel.querySelector<HTMLElement>('.ending-result')!
   let timer = 0
   let stopListening = () => {}
@@ -183,6 +185,8 @@ export function setUpEnding(panel: HTMLElement, { sound, stage = panel.parentEle
     panel.querySelector<HTMLElement>('.actions button:not([hidden])')?.focus({ preventScroll: true })
     const { rank, isRecord = rank === 0 } = outcome
     if (quietly) return
+    // 小さいスマホで下にはみ出していたら、ボタンまで見せる
+    panel.querySelector('.actions')?.scrollIntoView({ block: 'nearest' })
     if (isRecord && !isStill()) showConfetti(stage)
     if (sound() && rank >= 0) playNotes(isRecord ? ENDING_NOTES.record : ENDING_NOTES.ranked)
   }
@@ -200,7 +204,8 @@ export function setUpEnding(panel: HTMLElement, { sound, stage = panel.parentEle
     start(lookMs: number, outcome: Outcome) {
       close()
       setPart('look')
-      stopListening = skipOnPress(() => finish(outcome))
+      const startedAt = performance.now()
+      stopListening = skipOnPress(() => performance.now() - startedAt >= deafMs && finish(outcome))
       if (outcome.celebrate && !isStill()) showConfetti(stage)
       const next = () => (isStill() || outcome.score === 0 ? finish(outcome) : count(outcome))
       if (lookMs > 0) timer = window.setTimeout(next, lookMs)

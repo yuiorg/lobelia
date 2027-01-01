@@ -34,22 +34,16 @@
             <p id="kana"><span class="done"></span><b class="next"></b><span class="rest"></span></p>
             <p id="romaji"><span class="done"></span><b class="next"></b><span class="rest"></span></p>
             <p id="gain" aria-hidden="true"></p>
+            <p id="finish" aria-hidden="true">そこまで！</p>
             <button id="go" type="button" aria-label="続ける" data-icon="play" hidden></button>
           </div>
           <p id="message" role="status"></p>
           <div id="keyboard" role="group" aria-label="ローマ字のキーボード"></div>
           <div id="flick" role="group" aria-label="かなのキーボード" hidden></div>
         </div>
-        <div id="result" class="cover" role="dialog" aria-labelledby="result-title" hidden>
-          <p id="result-level"></p>
-          <h2 id="result-title"></h2>
-          <p id="result-best"></p>
-          <dl id="result-rows">
-            <div><dt>打った言葉</dt><dd id="result-words"></dd></div>
-            <div><dt>速さ</dt><dd id="result-speed"></dd></div>
-            <div><dt>正確さ</dt><dd id="result-accuracy"></dd></div>
-          </dl>
-          <div id="result-weak">
+        <div id="result" class="ending" role="dialog" aria-label="結果" hidden>
+          <div class="ending-result"></div>
+          <div id="result-weak" class="ending-later">
             <h3>まちがえやすかったキー</h3>
             <p></p>
           </div>

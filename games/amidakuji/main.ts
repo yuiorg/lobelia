@@ -1,7 +1,7 @@
 import { setUpHelp } from '../../src/help.ts'
-import { recordPlay } from '../../src/records.ts'
+import { setUpEnding } from '../../src/ending.ts'
+import { loadRecords, rankOfLast, recordPlay } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
-import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSound } from '../../src/signs.ts'
 import acorn from '../../src/site/acorn.svg'
 import button from '../../src/site/button.svg'
@@ -37,6 +37,8 @@ const ROW_MS = 130
 const NEXT_MS = 1400
 /** 「よく見て！」と出してから、線を見せるまでの時間（ミリ秒）。 */
 const CUE_MS = 900
+/** はずれてから、全部の線を見せて、結果を出すまでの時間（ミリ秒）。すぐにやり直せるように、短くする。 */
+const OVER_MS = 1200
 
 // ---- 音 ----
 
@@ -58,10 +60,14 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 
 const sound = (name: Sound) => soundOn && playSound(name)
 
+// 線を見くらべられるように、結果は紙に重ねずに、下に出す
+const ending = setUpEnding(element('panel'), { sound: () => soundOn, stage: paper })
+
 // ---- ゲーム ----
 
 const GAME_KEY = 'amidakuji-game'
 const BOOK = { key: 'amidakuji-records' }
+const countView = { speak: (score: number) => `${score}回`, format: (score: number) => `${score}回` }
 // 名前を書けたころの保存が残っていたら、もう使わないので空にする
 for (const key of ['amidakuji-setup', 'amidakuji-round']) if (load(key)) save(key, '')
 
@@ -74,15 +80,15 @@ const saveGame = () => save(GAME_KEY, JSON.stringify(game))
 let look: 'waiting' | 'cue' | 'looking' | 'done' = 'waiting'
 /** たどり終えて、隠れていた線も見せているか。 */
 let arrived = game.phase === 'over'
-/** はずれた回が、最高記録の1位になったか。 */
-let isBest = false
+/** はずれた回が、最高記録の何番目に入ったか。開き直したときは null。 */
+let rank: number | null = null
 
 /** 着いた結果を決める。はずれなら終わりにして記録し、当たりなら、次のくじを返す。 */
 function settle() {
   const { kuji, picked, streak } = game
   if (isHit(kuji, picked!)) return createGame(streak + 1)
   game = { ...game, phase: 'over' }
-  isBest = recordPlay(BOOK, streak).rank === 0
+  rank = recordPlay(BOOK, streak).rank
   return null
 }
 
@@ -141,7 +147,7 @@ function drawTrail(points: readonly Point[]) {
 
 function messageNow(): string {
   const { kuji, streak, picked, phase } = game
-  if (phase === 'over') return isBest ? 'はずれ… でも最高記録！' : 'はずれ…'
+  if (phase === 'over') return 'はずれ…'
   if (arrived && picked !== null && isHit(kuji, picked)) return 'あたり！'
   if (phase === 'moving') return ''
   if (look === 'done') return '上から1つ選ぶ'
@@ -174,10 +180,12 @@ function render() {
   if (picked === null) element('trail').innerHTML = ''
   else drawTrail(arrived ? pathFrom(kuji, picked) : pathFrom(kuji, picked).slice(0, 1))
   element('message').textContent = messageNow()
-  showResultRows(phase === 'over' ? [['連続あたり', `${streak}回`]] : [])
-  const waiting = phase === 'choosing' && look === 'waiting'
-  goButton.hidden = !waiting && phase !== 'over'
-  goButton.textContent = waiting ? 'はじめる' : 'もう一度'
+  goButton.hidden = phase !== 'choosing' || look !== 'waiting'
+}
+
+function outcome() {
+  const records = loadRecords(BOOK)
+  return { label: '連続あたり', score: game.streak, heading: '最高記録', records, rank: rank ?? rankOfLast(records), ...countView }
 }
 
 // ---- 一瞬だけ見せる ----
@@ -229,7 +237,7 @@ function arrive() {
   save(GAME_KEY, JSON.stringify(next ?? game))
   render()
   sound(next ? 'hit' : 'miss')
-  if (!next) return goButton.focus({ preventScroll: true })
+  if (!next) return ending.start(OVER_MS, outcome())
   setTimeout(() => {
     game = next
     arrived = false
@@ -237,17 +245,22 @@ function arrive() {
   }, NEXT_MS)
 }
 
-goButton.addEventListener('click', () => {
-  if (game.phase === 'over') {
-    game = createGame()
-    arrived = isBest = false
-    saveGame()
-  }
+function begin() {
   showLines()
   // 押したボタンが消えるので、キーボードで続けられるように、縦線の上へ焦点を移す
   startButtons[0].focus({ preventScroll: true })
+}
+goButton.addEventListener('click', begin)
+element('again').addEventListener('click', () => {
+  ending.close()
+  game = createGame()
+  arrived = false
+  rank = null
+  saveGame()
+  begin()
 })
 
 setUpHelp()
-setUpRecords(() => [{ book: BOOK }], { speak: (score) => `${score}回` })
+setUpRecords(() => [{ book: BOOK }], countView)
 render()
+if (game.phase === 'over') ending.show(outcome())

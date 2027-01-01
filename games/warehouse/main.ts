@@ -1,4 +1,5 @@
 import { parseBest } from '../../src/best.ts'
+import { setUpEnding } from '../../src/ending.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
@@ -15,7 +16,6 @@ import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
-import { showResultRows } from '../../src/result.ts'
 import { fillIcons, showSign, showSound } from '../../src/signs.ts'
 
 fillIcons()
@@ -29,9 +29,7 @@ const soundButton = element<HTMLButtonElement>('sound')
 const undoButton = element<HTMLButtonElement>('undo')
 const restartButton = element<HTMLButtonElement>('restart')
 const chooseButton = element<HTMLButtonElement>('choose')
-const panel = element('panel')
 const panelTitle = element('panel-title')
-const panelBest = element('panel-best')
 const nextButton = element<HTMLButtonElement>('next')
 const againButton = element<HTMLButtonElement>('again')
 const chooser = element('chooser')
@@ -42,8 +40,8 @@ const closeButton = element<HTMLButtonElement>('close')
 const STEP_MS = 110
 /** 指を離さずにいると続けて動き出すまでの時間（ミリ秒）。素早いスワイプでは1歩で止まる長さにする。 */
 const HOLD_MS = 350
-/** 最後の荷物が入ったのを見せてから、クリアを知らせる。 */
-const PANEL_MS = 350
+/** 荷物と人が跳ねて喜ぶのを見せてから、結果を出すまでの時間（ミリ秒）。次の面へ続けて進めるように、短くする。 */
+const LOOK_MS = 1200
 
 const ARROWS: Partial<Record<string, Direction>> = {
   ArrowUp: 'up',
@@ -84,6 +82,8 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
   window.addEventListener(type, () => soundOn && unlockSound(), true)
 }
 
+const ending = setUpEnding(element('panel'), { sound: () => soundOn })
+
 /** 今の面の、LEVELS の中での順番。 */
 let current = 0
 let game: Game
@@ -96,6 +96,8 @@ let boxElements: HTMLElement[] = []
 const LEVEL_KEY = 'warehouse-level'
 const movesKey = (index: number) => `warehouse-moves-${LEVELS[index].id}`
 const bestKey = (index: number) => `warehouse-best-${LEVELS[index].id}`
+
+const movesView = { speak: (moves: number) => `${moves}手`, format: (moves: number) => `${moves}手` }
 
 /** 面ごとの、いちばん少ない手数。まだクリアしていなければ 0。保存が禁止されているブラウザでも、開いている間は残す。 */
 const bests = LEVELS.map(() => 0)
@@ -196,7 +198,6 @@ function stopRepeating() {
 
 /** 前に動いた時刻。キーを押し続けたときに、速く進みすぎないようにする。 */
 let movedAt = 0
-let panelTimer = 0
 
 /** 動けたら true。 */
 function move(direction: Direction): boolean {
@@ -231,26 +232,26 @@ function finish() {
   const { fewest } = LEVELS[current]
   const count = game.moves.length
   const best = loadBest(current)
-  recordPlay(recordBook(current), count)
-  const improved = best === 0 || count < best
-  if (improved) {
+  const { records, rank } = recordPlay(recordBook(current), count)
+  if (best === 0 || count < best) {
     bests[current] = count
     save(bestKey(current), String(count))
   }
   const allCleared = LEVELS.every((_, i) => loadBest(i) > 0)
   // 最後に残っていた面をクリアしたときだけ、全部のクリアを知らせる
   panelTitle.textContent = allCleared && best === 0 ? `全${LEVELS.length}面クリア！` : 'クリア！'
-  panelBest.textContent = count === fewest ? '最短の手数です！' : improved && best > 0 ? '自己ベスト更新！' : ''
-  showResultRows([
-    ['あなたの手数', `${count}手`],
-    ['いちばん短い手数', `${fewest}手`],
-  ])
-  const isLast = current + 1 === LEVELS.length
-  nextButton.textContent = isLast ? '面を選ぶ' : '次の面へ'
-  panelTimer = window.setTimeout(() => {
-    panel.hidden = false
-    nextButton.focus({ preventScroll: true })
-  }, PANEL_MS)
+  nextButton.textContent = current + 1 === LEVELS.length ? '面を選ぶ' : '次の面へ'
+  ending.start(LOOK_MS, {
+    label: 'あなたの手数',
+    score: count,
+    details: [['いちばん短い手数', `${fewest}手`]],
+    heading: `少ない手数 ${current + 1}面`,
+    records,
+    rank,
+    // どの面も、初めてのクリアは必ず1位になるので、前の記録を縮めたときだけ祝う
+    isRecord: rank === 0 && records.best.length > 1,
+    ...movesView,
+  })
 }
 
 function open(index: number) {
@@ -261,8 +262,7 @@ function open(index: number) {
 
 function start(next: Game) {
   stopRepeating()
-  clearTimeout(panelTimer)
-  panel.hidden = true
+  ending.close()
   chooser.hidden = true
   game = next
   discarded = null
@@ -428,7 +428,7 @@ setUpHelp()
 // 面が多いので、今の面の記録だけを見せる
 setUpRecords(
   () => [{ book: recordBook(current), picture: `${icon('flag')}${current + 1}`, name: `${current + 1}面` }],
-  { speak: (moves) => `${moves}手` },
+  movesView,
 )
 for (const piece of document.querySelectorAll<HTMLElement>('[data-piece]')) piece.innerHTML = piece.dataset.piece === 'box' ? BOX : PLAYER
 

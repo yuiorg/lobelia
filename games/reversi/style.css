@@ -254,6 +254,21 @@ button:disabled {
   content: '';
 }
 
+/* 終わったら、多いほうの石が、左上から順に跳ねる */
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-ending='look'] [data-winner='black'] [data-disc='black'] .disc,
+  .stage[data-ending='look'] [data-winner='white'] [data-disc='white'] .disc {
+    animation: cheer 420ms ease-out calc(800ms + var(--order) * 50ms);
+  }
+}
+
+@keyframes cheer {
+  40% {
+    translate: 0 -24%;
+    scale: 1.12;
+  }
+}
+
 /* 動きを減らす設定の人には、動かさずに結果だけを見せる */
 @media (prefers-reduced-motion: reduce) {
   .turned .disc {
@@ -305,11 +320,11 @@ button:disabled {
   }
 }
 
-#panel,
 #chooser {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  /* 結果の画面より手前 */
+  z-index: 301;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -317,10 +332,6 @@ button:disabled {
   padding: 8px;
   border-radius: 12px;
   text-align: center;
-  background: rgb(255 255 255 / 0.88);
-}
-
-#chooser {
   background: var(--surface);
 }
 
@@ -329,19 +340,12 @@ button:disabled {
   visibility: hidden;
 }
 
-#panel[hidden],
 #chooser[hidden] {
   display: none;
 }
 
 h2 {
   margin: 0;
-}
-
-#panel h2 {
-  color: #a36d00;
-  font-size: 2rem;
-  line-height: 1.2;
 }
 
 #result-rows .stone {
@@ -452,13 +456,8 @@ fieldset small {
     flex-wrap: wrap;
   }
 
-  #panel,
   #chooser {
     gap: 4px;
-  }
-
-  #panel h2 {
-    font-size: 1.75rem;
   }
 
   fieldset label {

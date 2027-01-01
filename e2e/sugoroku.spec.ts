@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 import { GOAL, createGame, formatGame, optionsOf, parseGame, winnerOf } from '../games/sugoroku/game.ts'
 import type { Game, Square } from '../games/sugoroku/game.ts'
-import { PHONE, expect, openGame, readRecords, reload, seededRandom, spoken, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, endingOf, expect, openGame, readRecords, reload, seededRandom, spoken, test } from './support.ts'
 
 /** サイコロが止まるまでの時間。 */
 const ROLL_MS = 600
@@ -18,6 +19,9 @@ async function openWith(page: Page, squares: Record<number, Square>, changes: Pa
 
 const choice = (page: Page, steps: number) => page.locator(`button.choice[data-steps="${steps}"]`)
 const player = (page: Page, name: string) => page.locator('#players p', { hasText: name })
+
+/** ゴールしてから、回数を数え終わるまで。 */
+const ENDING_MS = 1800 + COUNT_MS + 100
 
 test.beforeEach(({ page }) => openGame(page, 'sugoroku'))
 
@@ -75,8 +79,9 @@ test('ゾロ目なら、足した数でも進める', async ({ page }) => {
 test('先にゴールすると勝ちになり、振った回数が最高記録に載って、もう一度遊べる', async ({ page }) => {
   await openWith(page, {}, { positions: [30, 3, 4], dice: [6, 1], rolls: 8 })
   await choice(page, 6).click()
-  await page.clock.runFor(2000)
-  await expect(page.getByRole('dialog', { name: 'あなたの勝ち！' })).toContainText('8回でゴール')
+  await page.clock.runFor(2000 + ENDING_MS)
+  await expect(page.getByRole('dialog', { name: 'あなたの勝ち！' })).toBeVisible()
+  expect(await endingOf(page)).toEqual({ score: '8回でゴール', record: true, ranking: ['1位 今回 8回でゴール', '2位 なし', '3位 なし'] })
   expect(await readRecords(page)).toEqual(['最高記録: 1位 8回でゴール。直近3回: 前回 8回でゴール'])
   // 開き直しても結果が出たままで、記録は増えない
   await reload(page)

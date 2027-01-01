@@ -1,5 +1,6 @@
 import { playNotes, unlockSound } from '../../src/sound.ts'
 import { isFaster, parseBest } from './best.ts'
+import { setUpEnding } from '../../src/ending.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
@@ -64,6 +65,10 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
   window.addEventListener(type, () => soundOn && unlockSound(), true)
 }
 
+const ending = setUpEnding(document.querySelector<HTMLElement>('#panel')!, { sound: () => soundOn })
+/** クリアした盤面を見せてから、結果を出すまでの時間（ミリ秒）。 */
+const LOOK_MS = 1800
+
 /** 動きを減らす設定の人には、演出を出さない。 */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -77,8 +82,6 @@ let startedAt: number | null = null
 let finalTime: number | null = null
 /** 今の難しさの、今までの最短時間（ミリ秒）。まだクリアしていなければ null */
 let best: number | null = null
-/** 今クリアした盤面で、前の最短時間を縮めたか */
-let isRecord = false
 
 const bestKey = (of: Level) => `minesweeper-best-${of}`
 
@@ -96,9 +99,8 @@ function loadBest(of: Level): number | null {
 function recordTime(milliseconds: number) {
   // 別のタブで縮めた記録を上書きしないように、読み直してから比べる
   best = loadBest(level)
-  recordPlay(recordBook(level), milliseconds)
-  if (!isFaster(milliseconds, best)) return
-  isRecord = best !== null
+  const played = recordPlay(recordBook(level), milliseconds)
+  if (!isFaster(milliseconds, best)) return played
   best = milliseconds
   bestInMemory[level] = milliseconds
   try {
@@ -106,9 +108,12 @@ function recordTime(milliseconds: number) {
   } catch {
     // 保存できなくても、開いている間は表示する
   }
+  return played
 }
 
 const LEVEL_NAMES: [Level, string][] = [['beginner', '初級'], ['intermediate', '中級'], ['expert', '上級']]
+
+const timeView = { speak: (time: number) => formatTime(time, 1), format: (time: number) => clockTime(time, 1) }
 
 /** 前からある最短時間には、ミリ秒より細かい端数がある */
 function recordBook(of: Level): RecordBook {
@@ -122,7 +127,7 @@ function start() {
   startedAt = null
   finalTime = null
   best = loadBest(level)
-  isRecord = false
+  ending.close()
   // 前の盤面の演出が残っていれば止める
   for (const animation of boardElement.getAnimations({ subtree: true })) animation.cancel()
   render()
@@ -164,9 +169,19 @@ function open(index: number) {
   }
   board = board.cells[index].open ? openAround(board, index) : openCell(board, index)
   if (isExploded(board) || isCleared(board)) finalTime = Math.max(1, Math.round(performance.now() - startedAt))
-  if (finalTime !== null && isCleared(board)) recordTime(finalTime)
+  const played = finalTime !== null && isCleared(board) ? recordTime(finalTime) : null
   render()
   respond(before, index)
+  if (!played) return
+  ending.start(LOOK_MS, {
+    label: 'かかった時間',
+    score: finalTime!,
+    heading: `最短時間 ${LEVEL_NAMES.find(([of]) => of === level)![1]}`,
+    ...played,
+    ...timeView,
+    celebrate: true,
+  })
+  celebrate(index)
 }
 
 function flag(index: number) {
@@ -185,6 +200,7 @@ function respond(before: Board, index: number) {
   if (soundOn) playNotes(SOUNDS[event], event !== 'flag' && event !== 'unflag')
   if (reducedMotion.matches) return
 
+  if (event === 'exploded') boardElement.animate(SHAKE_FRAMES, { duration: 450, easing: 'ease-out' })
   board.cells.forEach((cell, i) => {
     const old = before.cells[i]
     const flagAppears = cell.flagged ? !old.flagged : event === 'cleared' && cell.mine
@@ -203,6 +219,22 @@ function respond(before: Board, index: number) {
     })
   })
 }
+
+/** クリアしたら、最後に開いたマスから外へ、マスが順に跳ねる。 */
+function celebrate(index: number) {
+  if (reducedMotion.matches) return
+  buttons.forEach((button, i) => {
+    const distance = Math.hypot((i % size.columns) - (index % size.columns), Math.floor(i / size.columns) - Math.floor(index / size.columns))
+    button.animate([{ translate: '0 0' }, { translate: '0 -28%', offset: 0.4 }, { translate: '0 0' }], {
+      delay: 500 + Math.min(distance * 60, 800),
+      duration: 360,
+      easing: 'ease-out',
+    })
+  })
+}
+
+/** 地雷が爆発して、盤面が揺れる。 */
+const SHAKE_FRAMES = ['0 0', '-10px 4px', '9px -4px', '-6px 3px', '4px -2px', '0 0'].map((translate) => ({ translate }))
 
 const REVEAL_FRAMES = [
   { backgroundColor: 'var(--closed)', color: 'transparent', transform: 'scale(1)' },
@@ -242,7 +274,7 @@ function render() {
   })
   boardElement.classList.toggle('finished', exploded || cleared)
   message.dataset.result = cleared ? 'cleared' : exploded ? 'exploded' : ''
-  if (cleared) showSign(message, icon('trophy') + (isRecord ? icon('crown') : ''), isRecord ? '最短記録でクリア！' : 'クリアしました！')
+  if (cleared) showSign(message, icon('trophy'), 'クリアしました！')
   else if (exploded) showSign(message, icon('boom') + icon('dizzy'), '地雷を開いてしまいました。')
   else showSign(message, `${icon('mine')}${remainingMines(board)}`, `残りの地雷: ${remainingMines(board)}`)
   renderTime()
@@ -261,7 +293,7 @@ const stopClock = {
 setUpHelp(stopClock)
 setUpRecords(
   () => LEVEL_NAMES.map(([of, name]) => ({ book: recordBook(of), name })),
-  { speak: (time) => formatTime(time, 1), format: (time) => clockTime(time, 1) },
+  timeView,
   stopClock,
 )
 
@@ -345,6 +377,7 @@ for (const type of ['pointerup', 'pointercancel'] as const) {
 }
 
 restart.addEventListener('click', start)
+document.querySelector('#again')!.addEventListener('click', start)
 
 levels.addEventListener('change', (event) => {
   changeLevel((event.target as HTMLInputElement).value as Level)

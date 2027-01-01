@@ -2,7 +2,7 @@ import { playNotes } from '../../src/sound.ts'
 import type { Note } from '../../src/sound.ts'
 
 /** perfect は、1回もまちがえずにお題を打ち切ったとき。 */
-export type Sound = 'hit' | 'miss' | 'clear' | 'perfect' | 'finish' | 'best'
+export type Sound = 'hit' | 'miss' | 'clear' | 'perfect' | 'finish'
 
 export const NOTES: Record<Sound, readonly Note[]> = {
   // 続けて何度も鳴るので、短く小さくする
@@ -16,12 +16,6 @@ export const NOTES: Record<Sound, readonly Note[]> = {
   finish: [
     { frequency: 784, seconds: 0.16 },
     { frequency: 523, at: 0.16, seconds: 0.4 },
-  ],
-  best: [
-    { frequency: 523, seconds: 0.14 },
-    { frequency: 659, at: 0.12, seconds: 0.14 },
-    { frequency: 784, at: 0.24, seconds: 0.14 },
-    { frequency: 1047, at: 0.36, seconds: 0.6 },
   ],
 }
 

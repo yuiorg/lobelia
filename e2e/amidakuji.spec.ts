@@ -1,11 +1,14 @@
 import type { Page } from '@playwright/test'
-import { PHONE, centerOf, expect, openGame, readRecords, reload, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, centerOf, endingOf, expect, openGame, readRecords, reload, test } from './support.ts'
 
 /** いちばん長い道でも、着くまでの時間。次のくじが出る前に止まる長さ。 */
 const TRACE_MS = 6000
 const NEXT_MS = 1500
 const CUE_MS = 900
 const LOOK_MS = 700
+/** はずれてから、得点を数え終わるまで。 */
+const ENDING_MS = 1200 + COUNT_MS + 100
 
 const message = (page: Page) => page.locator('#message')
 const streak = (page: Page) => page.locator('#streak b')
@@ -33,7 +36,7 @@ async function playToEnd(page: Page): Promise<number> {
   for (let hits = 0; hits < 30; hits++) {
     await expect(streak(page)).toHaveText(String(hits))
     await pick(page, hits % 5)
-    if (await again(page).isVisible()) return hits
+    if ((await message(page).textContent()) === 'はずれ…') return hits
     await expect(message(page)).toHaveText('あたり！')
     await expect(streak(page)).toHaveText(String(hits + 1))
     await page.clock.runFor(NEXT_MS)
@@ -52,13 +55,14 @@ test('当たると次へ進み、はずれると終わって、続けて当て�
   for (let i = 0; i < 3; i++) {
     const hits = await playToEnd(page)
     played.unshift(hits)
-    await expect(page.locator('#result-rows')).toHaveText(`連続あたり${hits}回`)
+    await page.clock.runFor(ENDING_MS)
+    expect((await endingOf(page)).score).toBe(`${hits}回`)
     await expect(again(page)).toBeFocused()
     await again(page).click()
     await look(page)
     await expect(streak(page)).toHaveText('0')
     await expect(page.locator('.goal.hit')).toHaveCount(4)
-    await expect(page.locator('#result-rows')).toBeHidden()
+    await expect(page.locator('#panel')).toBeHidden()
   }
   expect(Math.max(...played), '1回も当たらない乱数では、確かめたことにならない').toBeGreaterThan(0)
   const [records] = await readRecords(page)
@@ -135,8 +139,9 @@ test('選んだあとに閉じても、選び直せず、はずれなら1回だ�
 
   await reopen(page, false, 5)
   for (let i = 0; i < 2; i++) {
+    await page.clock.runFor(ENDING_MS)
     await expect(again(page)).toBeVisible()
-    await expect(page.locator('#result-rows')).toHaveText('連続あたり5回')
+    expect(await endingOf(page)).toMatchObject({ score: '5回', ranking: ['1位 今回 5回', '2位 なし', '3位 なし'] })
     expect(await readRecords(page)).toEqual(['最高記録: 1位 5回。直近3回: 前回 5回'])
     await reload(page)
   }

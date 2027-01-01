@@ -124,7 +124,7 @@ button:disabled {
 }
 
 /* 答えは5桁まで入るようにする */
-:is([data-phase='answering'], [data-phase='right'], [data-phase='missed']) #number {
+:is([data-phase='answering'], [data-phase='right'], [data-phase='over']) #number {
   color: var(--accent);
   font-size: clamp(3.5rem, 20vw, 6rem);
 }
@@ -133,7 +133,7 @@ button:disabled {
   color: var(--right);
 }
 
-[data-phase='missed'] #number {
+[data-phase='over'] #number {
   color: var(--miss);
 }
 
@@ -141,7 +141,7 @@ button:disabled {
   border-color: var(--right);
 }
 
-[data-phase='missed'] #screen {
+[data-phase='over'] #screen {
   border-color: var(--miss);
 }
 
@@ -153,7 +153,7 @@ button:disabled {
   line-height: 1.4;
 }
 
-[data-phase='missed'] #message {
+[data-phase='over'] #message {
   color: var(--miss);
 }
 
@@ -233,33 +233,17 @@ h2 {
   line-height: 1.2;
 }
 
-#result-level {
-  color: var(--text-muted);
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-
-#result-title {
-  font-size: 1.75rem;
-}
-
-#result-title b {
-  margin-right: 4px;
-  font-size: 3.5rem;
-  line-height: 1;
-}
-
 #result-question {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 4px;
   width: min(100%, 360px);
-  padding: 12px;
+  padding: 8px;
   border-radius: 12px;
   background: var(--bg);
 }
 
-h3 {
+#result-question h3 {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.9375rem;
@@ -267,9 +251,9 @@ h3 {
 }
 
 #result-numbers {
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 
@@ -277,12 +261,47 @@ h3 {
   white-space: nowrap;
 }
 
-#result-rows div:first-child dd {
+#result-answers {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+}
+
+#result-answers dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+#result-answers dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#result-answers div:first-child dd {
   color: var(--right);
 }
 
-#result-rows div:last-child dd {
+#result-answers div:last-child dd {
   color: var(--miss);
+}
+
+/* まちがえたら、答えが震える */
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-ending='look'] #number {
+    animation: shake 120ms ease-in-out 4;
+  }
+}
+
+@keyframes shake {
+  25% {
+    translate: -8px;
+  }
+
+  75% {
+    translate: 8px;
+  }
 }
 
 fieldset {
@@ -365,7 +384,7 @@ fieldset label:has(:focus-visible) {
     font-size: 6rem;
   }
 
-  :is([data-phase='answering'], [data-phase='right'], [data-phase='missed']) #number {
+  :is([data-phase='answering'], [data-phase='right'], [data-phase='over']) #number {
     font-size: 4.5rem;
   }
 
@@ -377,29 +396,41 @@ fieldset label:has(:focus-visible) {
     min-height: 44px;
   }
 
-  /* 正解した数とボタンを左、まちがえた問題を右に置く */
+  /* 得点と順位を左、まちがえた問題を右に置く */
   #result:not([hidden]) {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    place-items: center;
-    align-content: center;
-    gap: 8px 16px;
-    padding: 8px;
+  }
+
+  #result .ending-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #result .ending-best {
+    grid-area: auto;
   }
 
   #result-question {
-    grid-area: 1 / 2 / span 2 / 3;
-    gap: 4px;
-    padding: 8px;
+    grid-area: 1 / 2;
   }
 
   #result-numbers {
     font-size: 1rem;
-    line-height: 1.4;
   }
 
   #result .actions {
-    flex-wrap: wrap;
-    justify-content: center;
+    grid-column: span 2;
+  }
+}
+
+/* 背の低いスマホでは、数字が多くてもボタンまで入るように詰める */
+@media (orientation: portrait) and (max-height: 620px) {
+  #result-question {
+    gap: 2px;
+    padding: 4px 8px;
+  }
+
+  #result-numbers {
+    font-size: 1rem;
+    line-height: 1.35;
   }
 }

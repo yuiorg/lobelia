@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { PHONE, expect, hidePage, openGame, readRecords, reload, resultRows, spoken, test } from './support.ts'
+import { COUNT_MS } from '../src/ending.ts'
+import { PHONE, endingOf, expect, hidePage, openGame, readRecords, reload, spoken, test } from './support.ts'
 
 /** 数字が全部出終わるまで時計を進め、画面に出た数字の合計を返す。 */
 async function watch(page: Page): Promise<number> {
@@ -26,6 +27,8 @@ const answer = async (page: Page, value: number) => {
   await page.keyboard.type(String(value))
   await page.keyboard.press('Enter')
 }
+/** まちがえてから、得点を数え始めるまで。 */
+const MISSED_MS = 1500 + 100
 const NO_RECORD = '最高記録: なし。直近3回: なし'
 
 test.beforeEach(({ page }) => openGame(page, 'flash-math'))
@@ -49,19 +52,18 @@ test('まちがえると終わり、最高記録と直近の記録に載る', as
   const total = await watch(page)
   await answer(page, total + 1)
   await expect(spoken(page, '#message')).toHaveText('ちがいます')
-  await page.clock.runFor(1000)
-  await expect(page.locator('#result-level')).toHaveText('やさしい')
-  await expect(page.locator('#result-title')).toHaveText('1問 正解')
+  await page.clock.runFor(MISSED_MS + COUNT_MS)
+  expect(await endingOf(page)).toEqual({ score: '1問', record: true, ranking: ['1位 今回 1問', '2位 なし', '3位 なし'] })
+  await expect(page.locator('#result h3').last()).toHaveText('まちがえた問題')
   const numbers = (await page.locator('#result-numbers').textContent())!.split(' + ').map(Number)
   expect(numbers.reduce((sum, number) => sum + number, 0)).toBe(total)
-  expect(await resultRows(page)).toEqual([`正しい答え ${total}`, `あなたの答え ${total + 1}`])
+  await expect(page.locator('#result-answers')).toHaveText(`正しい答え${total}あなたの答え${total + 1}`)
   expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近3回: 前回 1問', NO_RECORD, NO_RECORD])
   // もう一度は、0問で終える
   await page.locator('#again').click()
   await answer(page, (await watch(page)) + 1)
   // 知らせている間に別のタブへ移っても、記録は残る
   await hidePage(page)
-  await expect(page.locator('#result')).toBeVisible()
   await reload(page)
   expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近3回: 前回 0問、2回前 1問', NO_RECORD, NO_RECORD])
 })
@@ -105,11 +107,11 @@ test.describe('スマホ', () => {
         await page.clock.runFor(1000)
       }
       await answer(page, (await watch(page)) + 1)
-      await page.clock.runFor(1000)
+      await page.clock.runFor(MISSED_MS + COUNT_MS)
       await expect(page.locator('#result-numbers span')).toHaveCount(15)
       const result = page.locator('#result')
       expect(await result.evaluate((box) => [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight])).toEqual([0, 0])
-      for (const id of ['result-level', 'again']) await expect(page.locator(`#${id}`)).toBeInViewport({ ratio: 1 })
+      for (const part of ['.ending-score', '#result-answers', '#again']) await expect(result.locator(part)).toBeInViewport({ ratio: 1 })
     })
   }
 
