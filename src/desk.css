@@ -1,0 +1,110 @@
+@import './base.css';
+
+@font-face {
+  /* ひらがな、数字、「更新情報年月日」だけを抜き出した Yusei Magic。許諾は site/title-font-license.txt */
+  font-family: 'Title';
+  src: url('./site/title.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --wood: #e3a65c;
+  --wood-light: #f0bd7a;
+  --wood-dark: #9a5a24;
+  --inside: #c98d4d;
+}
+
+/* ---- 机の天板。一覧と更新情報で使う ---- */
+
+.desk {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 24px 24px 20px;
+  border-bottom: 10px solid var(--wood-dark);
+  background: repeating-linear-gradient(177deg, transparent 0 22px, rgb(154 90 36 / 0.14) 22px 24px), var(--wood-light);
+  box-shadow: 0 6px 14px rgb(70 36 8 / 0.45);
+}
+
+/* 名前シール */
+h1 {
+  margin: 0;
+  padding: 6px 18px 4px;
+  border: 3px solid #e5484d;
+  border-radius: 10px;
+  font: 400 1.75rem / 1.4 'Title', 'Hiragino Maru Gothic ProN', sans-serif;
+  background: #fff;
+  box-shadow: 0 2px 3px rgb(70 36 8 / 0.3);
+  rotate: -1.5deg;
+}
+
+@media (max-width: 370px) {
+  .desk {
+    padding-inline: 14px;
+    gap: 8px;
+  }
+
+  h1 {
+    padding-inline: 10px;
+    font-size: 1.375rem;
+  }
+}
+
+/* 天板に貼った付箋。ほかのページへのリンク */
+.desk a {
+  display: inline-block;
+  border-radius: 3px;
+  color: var(--text);
+  text-decoration: none;
+  background: #ffe27a;
+  box-shadow: 0 2px 3px rgb(70 36 8 / 0.3);
+  rotate: 2deg;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: scale 120ms ease-out;
+}
+
+/* 押すと沈んで弾む。.chosen は index.ts が付ける */
+.desk a:active {
+  scale: 0.9;
+}
+
+.desk a.chosen {
+  animation: hop 420ms ease-out;
+}
+
+@keyframes hop {
+  0% {
+    transform: scale(0.88);
+  }
+
+  35% {
+    transform: translateY(-5px) scale(1.18) rotate(-7deg);
+  }
+
+  65% {
+    transform: scale(0.96) rotate(4deg);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk a {
+    transition: none;
+  }
+
+  .desk a:active {
+    scale: none;
+  }
+
+  .desk a.chosen {
+    animation: none;
+  }
+}

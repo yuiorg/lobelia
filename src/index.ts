@@ -1,7 +1,7 @@
 // スマホのSafariは、指で触れたことを受け取るページでだけ、:active の見た目を出す
 document.addEventListener('touchstart', () => {}, { passive: true })
 
-const links = [...document.querySelectorAll<HTMLAnchorElement>('li a')]
+const links = [...document.querySelectorAll<HTMLAnchorElement>('li a, .desk a')]
 const clear = () => links.forEach((link) => link.classList.remove('chosen'))
 
 // ゲームはすぐ開き始める。動きは、開くまでの間だけ見せるので、待たせない

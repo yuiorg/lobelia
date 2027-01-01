@@ -5,7 +5,6 @@ import { dayOf, readNames, readUpdates } from './updates.ts'
 import type { Update } from './updates.ts'
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-const dayTag = (at: string, after = '') => `<time datetime="${at.split('T')[0]}">${dayOf(at)}${after}</time>`
 
 function iconTag(game: string, size: number): string {
   if (!existsSync(new URL(`./games/${game}/icon.svg`, import.meta.url))) throw new Error(`games/${game}/icon.svg がありません`)
@@ -32,21 +31,36 @@ function addToList(html: string, updates: readonly Update[]): string {
   return html.replace(/(<a href="\.\/games\/([^/"]+)\/index\.html">)([^<]+)(<\/a>)/g, (_, open, game, name, close) => {
     const latest = updates.find(({ games }) => games.includes(game))
     if (!latest) throw new Error(`updates.json に ${game} の更新がありません`)
-    return `${open}${iconTag(game, 84)}<span class="label"><span class="name">${breakable(name)}</span>${dayTag(latest.at, ' 更新')}</span>${close}`
+    return `${open}${iconTag(game, 84)}<span class="label"><span class="name">${breakable(name)}</span><time datetime="${latest.at.split('T')[0]}">${dayOf(latest.at)} 更新</time></span>${close}`
   })
 }
 
-/** 更新情報を、日ごとに分けて並べる。 */
+/** 多いときは3件だけ出しておき、残りは「ほか○件」を押すと出す。1件だけは隠さない。 */
+const shownCount = (all: number) => (all > 4 ? 3 : all)
+
+/** 更新情報を日ごとに分け、同じゲームの更新を1枚のカードにまとめる。 */
 function updatesHtml(updates: readonly Update[]): string {
   const names = readNames()
-  const item = ({ games, text }: Update) => `<li>
-    <span class="icons">${games.length === 0 ? icon('grid') : games.map((game) => iconTag(game, 36)).join('')}</span>
-    <span class="name">${games.length === 0 ? '全体' : games.map((game) => names[game]).join('、')}</span>
-    <p>${escape(text)}</p>
-  </li>`
-  return [...Map.groupBy(updates, ({ at }) => dayOf(at))]
-    .map(([, items]) => `<section><h2>${dayTag(items[0].at)}</h2><ul>${items.map(item).join('')}</ul></section>`)
-    .join('')
+  const list = (items: readonly Update[]) => `<ul>${items.map(({ text }) => `<li>${escape(text)}</li>`).join('')}</ul>`
+  const card = (items: readonly Update[]) => {
+    const { games } = items[0]
+    const rest = items.slice(shownCount(items.length))
+    return `<article>
+      <div class="icons">${games.length === 0 ? icon('grid') : games.map((game) => iconTag(game, games.length === 1 ? 56 : 40)).join('')}</div>
+      <h3>${games.length === 0 ? '全体' : games.map((game) => names[game]).join('、')}</h3>
+      ${list(items.slice(0, shownCount(items.length)))}
+      ${rest.length === 0 ? '' : `<details><summary>ほか${rest.length}件</summary>${list(rest)}</details>`}
+    </article>`
+  }
+  const day = (date: string, items: readonly Update[]) => {
+    const [year, month, dayOfMonth] = date.split('-').map(Number)
+    const cards = [...Map.groupBy(items, ({ games }) => games.join()).values()].map(card).join('')
+    return `<section>
+      <h2><time datetime="${date}"><small>${year}年</small> ${month}月${dayOfMonth}日</time></h2>
+      <div class="cards">${cards}</div>
+    </section>`
+  }
+  return [...Map.groupBy(updates, ({ at }) => at.slice(0, 10))].map(([date, items]) => day(date, items)).join('')
 }
 
 /** 一覧と更新情報のページを、updates.json から作る。 */

@@ -1,63 +1,155 @@
-@import './base.css';
+@import './desk.css';
+
+.desk {
+  padding-inline: max(24px, 50% - 336px);
+}
+
+/* ゲームの一覧へ戻る */
+.desk a {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+}
 
 main {
-  max-width: 640px;
+  max-width: 720px;
   margin: 0 auto;
-  padding: 16px 20px 48px;
+  padding: 0 16px 56px;
 }
 
 h2 {
-  margin: 28px 0 8px;
+  margin: 32px 4px 14px;
+  font: 400 2rem / 1.2 'Title', 'Hiragino Maru Gothic ProN', sans-serif;
+}
+
+h2 small {
+  color: var(--text-muted);
   font-size: 1rem;
-  font-variant-numeric: tabular-nums;
 }
 
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
+/* ---- ゲームごとのカード ---- */
 
-main li {
+.cards {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr);
-  column-gap: 12px;
-  padding: 12px 14px;
-  line-height: 1.5;
+  gap: 14px;
 }
 
-li + li {
-  border-top: 1px solid var(--border);
+article {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: start;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(34 48 74 / 0.08);
 }
 
 .icons {
-  display: grid;
-  grid-row: span 2;
-  gap: 4px;
-  align-content: start;
-  padding-top: 2px;
+  display: flex;
+  grid-row: span 3;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .icons img {
   display: block;
+  border-radius: 25%;
 }
 
-.name {
-  font-weight: 600;
+/* いくつものゲームに関わる更新は、アイコンを上に横へ並べる */
+article:has(img + img) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-p {
-  grid-column: 2;
-  margin: 0;
+article:has(img + img) .icons {
+  margin-bottom: 10px;
 }
 
 /* 全部のゲームに共通の変更 */
 .icons .icon {
-  width: 24px;
-  height: 24px;
-  margin: 6px;
+  width: 56px;
+  height: 56px;
+  padding: 14px;
+  border-radius: 25%;
+  color: #fff;
+  background: var(--wood-dark);
+}
+
+h3 {
+  margin: 0 0 4px;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+article ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+article li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+article li + li,
+details ul {
+  margin-top: 6px;
+}
+
+/* 1件だけのときは、点を付けない */
+article li:only-child:not(details li) {
+  padding-left: 0;
+}
+
+article li:not(:only-child)::before,
+details li::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f0a63c;
+}
+
+summary {
+  width: fit-content;
+  margin: 8px 0 0 -4px;
+  padding: 6px 14px;
+  border-radius: 999px;
   color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  list-style: none;
+  background: #e8f0fb;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+details[open] summary {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .cards {
+    display: block;
+    columns: 2;
+    column-gap: 14px;
+  }
+
+  article {
+    margin-bottom: 14px;
+    break-inside: avoid;
+  }
 }

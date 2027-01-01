@@ -48,6 +48,18 @@ test('一覧でゲームを押すと反応が見え、戻ってきたときに�
   await expect(page.locator('li a.chosen')).toHaveCount(0)
 })
 
+test('更新情報との行き来のリンクは、押すと弾み、下線は出ない', async ({ page }) => {
+  for (const [path, name] of [['', '更新情報'], ['updates.html', 'ゲーム一覧']]) {
+    await page.goto(path)
+    await page.evaluate(() => addEventListener('click', (event) => event.preventDefault()))
+    const link = page.getByRole('link', { name })
+    await link.click()
+    await expect(link).toHaveClass('chosen')
+    await expect(link).toHaveCSS('animation-name', 'hop')
+    await expect(link).toHaveCSS('text-decoration-line', 'none')
+  }
+})
+
 test('引き出しが開く動きは、初めて開いたときだけで、ゲームから戻ったときには出ない', async ({ page }) => {
   const moving = () => page.locator('.drawer').evaluate((drawer) => getComputedStyle(drawer).animationName)
   await page.goto('')
@@ -82,11 +94,26 @@ test('更新情報を一覧から開いて戻れ、一覧の更新日と同じ�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('更新情報')
   for (const { name, day } of inList) {
     // いちばん新しい更新が、一覧と同じ日にある
-    const latest = page.locator('section').filter({ has: page.locator('.name', { hasText: name }) }).first()
+    const latest = page.locator('section').filter({ has: page.getByRole('heading', { level: 3, name }) }).first()
     await expect(latest.locator('h2 time'), name).toHaveAttribute('datetime', day)
   }
   await page.getByRole('link', { name: 'ゲーム一覧' }).click()
   await expect(page.locator('li a')).toHaveCount(games.length)
+})
+
+test('更新情報は、日ごとにゲームを1枚のカードにまとめ、隠れた分も押すと出る', async ({ page }) => {
+  await page.goto('updates.html')
+  for (const day of await page.locator('section').all()) {
+    const names = await day.getByRole('heading', { level: 3 }).allTextContents()
+    expect(names).not.toContain('')
+    expect(new Set(names).size).toBe(names.length)
+  }
+  const more = page.locator('details').first()
+  const hidden = more.locator('li')
+  await expect(hidden.first()).toBeHidden()
+  const count = await hidden.count()
+  await more.getByText(`ほか${count}件`).click()
+  await expect(hidden.last()).toBeVisible()
 })
 
 for (const game of games) {
