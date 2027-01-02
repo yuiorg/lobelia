@@ -432,7 +432,7 @@ element('again').addEventListener('click', () => {
   askBet()
 })
 
-const wording = setUpWording('blackjack', refresh)
+const wording = setUpWording('blackjack', refresh, element('wording'))
 setUpHelp(dialogEvents)
 setUpRecords(() => [{ book: BOOK }], { speak: (score) => `チップ${score}` }, dialogEvents)
 

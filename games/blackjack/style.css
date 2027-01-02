@@ -67,6 +67,13 @@ h2 {
   line-height: 26px;
 }
 
+/* 右上に置く。ディーラーのカードは、これと重ならない幅に並べる */
+#wording {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
 #round b {
   font-size: 1.125rem;
 }
@@ -83,7 +90,7 @@ h2 {
 
 .dealer {
   --h: clamp(52px, 17cqh, 104px);
-  --room: min(260px, 90cqw);
+  --room: min(260px, 100cqw - 176px);
   --gap: 6px;
 }
 
@@ -507,7 +514,21 @@ button:disabled {
     padding: 0;
   }
 
+  /* ほかの3人の左、ディーラーのカードとあなたの間に置く */
+  #wording {
+    top: 98px;
+    right: 140px;
+  }
+
+  #wording small {
+    display: none;
+  }
+
   /* 左上の回数と重ならないようにする */
+  .dealer {
+    --room: calc(100cqw - 148px);
+  }
+
   .dealer h2 {
     padding-left: 72px;
   }

@@ -141,10 +141,10 @@ test('遊び方で言葉を切り替えると、その場でボタンと説明�
   await openWith(page, [1, 6], [13, 8], [])
   const help = page.getByRole('dialog', { name: '遊び方' })
   await page.locator('#help-button').click()
-  await expect(help.getByRole('button', { name: 'はじめての人向け' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(help.getByRole('button', { name: 'やさしい言葉' })).toHaveAttribute('aria-pressed', 'true')
   await expect(help.getByText('21をこえたら負け')).toBeVisible()
   await expect(help.getByText('ナチュラル21は3:2')).toBeHidden()
-  await help.getByRole('button', { name: '知っている人向け' }).click()
+  await help.getByRole('button', { name: '専門用語' }).click()
   await expect(help.getByText('21をこえたら負け')).toBeHidden()
   await expect(help.getByText('ナチュラル21は3:2')).toBeVisible()
   await help.getByRole('button', { name: '閉じる' }).click()
@@ -154,10 +154,32 @@ test('遊び方で言葉を切り替えると、その場でボタンと説明�
   await reload(page)
   await expect(page.locator('#actions button')).toHaveText(expert)
   await page.locator('#help-button').click()
-  await help.getByRole('button', { name: 'はじめての人向け' }).click()
+  await help.getByRole('button', { name: 'やさしい言葉' }).click()
   await page.keyboard.press('Escape')
   await expect(page.locator('#actions button')).toHaveText(['引く', '止める', '2倍で1枚'])
   await expect(page.locator('#you .total')).toHaveText('17')
+})
+
+test('画面の切り替えボタンで、遊び方を開かずに言葉を変えられる', async ({ page }) => {
+  await openWith(page, [1, 6], [13, 2], [3, 3])
+  const toggle = page.getByRole('switch', { name: '専門用語で表示' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('#actions button')).toHaveText(['ヒット', 'スタンド', 'ダブルダウン'])
+  // 遊び方のほうも、同じ選び方になっている
+  await expect(page.locator('#help .wording button[aria-pressed="true"]')).toHaveText('専門用語')
+  // ほかの人の番に切り替えても、進みは止まらない
+  await press(page, 'スタンド')
+  await toggle.click()
+  await wait(page)
+  await expect(page.locator('#actions button')).toHaveText(['次へ'])
+  // 結果が出たあとは、手はそのままで、文だけが変わる
+  await expect(bet(page)).toHaveText('負け −100')
+  await toggle.press('Enter')
+  await expect(toggle).toBeFocused()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(bet(page)).toHaveText('負け −100')
 })
 
 test('10回終わると、4人の中での順位と結果が出て、残ったチップが記録に載り、もう一度遊べる', async ({ page }) => {
@@ -296,6 +318,13 @@ test.describe('スマホ', () => {
       await expectInside('#you .card, #you .pile, #you .bet', await boxOf('#you'))
       await expectInside('#dealer .card', await boxOf('.dealer'))
       await expectInside('#actions button, #message', { x: 0, y: 0, width, height })
+      // 切り替えボタンは、ディーラーの合計やカード、ほかの3人と重ならない
+      const toggle = await boxOf('.wording-switch')
+      for (const other of await page.locator('#dealer-total, #dealer .card, #rivals .seat, #you, #round').all()) {
+        const box = (await other.boundingBox())!
+        const apart = box.x + box.width <= toggle.x || toggle.x + toggle.width <= box.x || box.y + box.height <= toggle.y || toggle.y + toggle.height <= box.y
+        expect(apart).toBe(true)
+      }
       if (width < height) {
         // 上から、ディーラー、ほかの3人、あなた、文の順に、重ならずに並ぶ
         let bottom = 0
