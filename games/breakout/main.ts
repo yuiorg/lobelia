@@ -149,7 +149,8 @@ function update(next: Game) {
 const isFinished = () => game.phase === 'over' || game.phase === 'completed'
 /** 終わったあとに得点に変えるボールの数。 */
 const bonusBalls = () => (game.phase === 'completed' ? game.lives : 0)
-const ending = () => lifeBonusAt(bonusBalls(), BONUS_PER_LIFE, phaseSeconds)
+const bonusValues = () => Array<number>(bonusBalls()).fill(BONUS_PER_LIFE)
+const ending = () => lifeBonusAt(bonusValues(), phaseSeconds)
 
 /** 終わったあとの演出を進め、ボールが着くたびに音と火花を付ける。 */
 function advanceEnding(seconds: number) {
@@ -482,7 +483,7 @@ function draw() {
   comboView.drawBack(context)
 
   drawIcon(context, 'star', 27, 27, '#e0a313', 0.85)
-  const { launched, counted, part } = isFinished() ? ending() : lifeBonusAt(0, 0, 0)
+  const { launched, counted, part } = isFinished() ? ending() : lifeBonusAt([], 0)
   // ボーナスは、ボールが着くたびに数え上げる
   const score = game.score - bonusBalls() * BONUS_PER_LIFE + counted
   drawText(String(score), 43, 34, '600 20px', TEXT, 'left')
@@ -566,7 +567,6 @@ function draw() {
         muted: TEXT_MUTED,
         accent: '#c2501a',
         label: '残りのボール',
-        each: BONUS_PER_LIFE,
         drawLife: (x, y) => {
           context.fillStyle = BALL_COLOR
           context.beginPath()

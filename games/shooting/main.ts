@@ -11,7 +11,7 @@ import { BEST_KEY, RECORDS_KEY, inheritRecords } from './best.ts'
 import { draw } from './draw.ts'
 import { addBonusSparks, addEffects, advanceEffects, createEffects } from './effects.ts'
 import { FIELD, STEP } from './field.ts'
-import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step } from './game.ts'
+import { BONUS_PER_HELPER, BONUS_PER_LIFE, bonusValues, createGame, movePlayer, placePlayer, step } from './game.ts'
 import type { GameEvent } from './game.ts'
 import { messageFor, promptFor, titleDelay } from './message.ts'
 import type { State } from './message.ts'
@@ -103,15 +103,22 @@ function react(events: readonly GameEvent[]) {
   }
 }
 
+function bonusDetails(): [string, string][] {
+  const { lives, helpers } = game
+  const rows: [string, string][] = [[`残りの機体 ${lives}機`, `+${BONUS_PER_LIFE * lives}`]]
+  if (helpers.length > 0) rows.push([`残りの子機 ${helpers.length}機`, `+${BONUS_PER_HELPER * helpers.length}`])
+  return rows
+}
+
 function showEnding() {
   const cleared = game.phase === 'completed'
   const title = document.querySelector('#panel-title')!
   title.textContent = cleared ? '全面クリア！' : 'ゲームオーバー'
   title.classList.toggle('good', cleared)
-  ending.start(titleDelay(game) * 1000 + (cleared ? resultAt(game.lives) * 1000 : OVER_MS), {
+  ending.start(titleDelay(game) * 1000 + (cleared ? resultAt(bonusValues(game).length) * 1000 : OVER_MS), {
     label: '今回の得点',
     score: game.score,
-    details: cleared ? [[`残りの機体 ${game.lives}機`, `+${BONUS_PER_LIFE * game.lives}`]] : [],
+    details: cleared ? bonusDetails() : [],
     ...recordPlay(recordBook(), game.score),
     speak: (score) => `${score}点`,
   })
@@ -120,7 +127,7 @@ function showEnding() {
 /** 全面クリアのあと、残りを得点に変えている様子。途中で押して結果が出たら、全部変え終えたことにする。 */
 function bonusNow() {
   if (state !== 'ended' || game.phase !== 'completed') return null
-  return lifeBonusAt(game.lives, BONUS_PER_LIFE, panel.hidden ? endedFor - titleDelay(game) : Infinity)
+  return lifeBonusAt(bonusValues(game), panel.hidden ? endedFor - titleDelay(game) : Infinity)
 }
 
 /** 終わったあとの演出を進め、残りの1機が得点に変わるたびに、音と火花を付ける。 */

@@ -11,7 +11,7 @@ import type { Enemy, Kind } from './enemies.ts'
 import type { Effects } from './effects.ts'
 import { FIELD } from './field.ts'
 import type { Point } from './field.ts'
-import { BONUS_PER_LIFE } from './game.ts'
+import { bonusValues, sumOf } from './game.ts'
 import type { Game, Item, ItemKind } from './game.ts'
 import { BULLET_RADIUS } from './pattern.ts'
 import { PLAYER } from './player.ts'
@@ -94,19 +94,21 @@ export function draw(context: CanvasRenderingContext2D, { game, best, bestBefore
     if (enemy === game.boss) drawBoss(context, enemy, game.stage, game.player, shake(game, still))
     else drawEnemy(context, enemy)
   }
+  /** 得点に変わるために飛び立った数。機体のあとに、子機が続く。 */
+  const launched = bonus?.launched ?? 0
   const isCounting = bonus?.part === 'bonus' || bonus?.part === 'total'
   if (!isCounting) drawEffects(context, effects)
   for (const beam of game.beams) drawBeam(context, beam, still)
-  if (game.phase !== 'over') drawPlayer(context, game, boost)
+  if (game.phase !== 'over') drawPlayer(context, { ...game, helpers: game.helpers.slice(Math.max(launched - game.lives, 0)) }, boost)
   // よけるための物なので、ほかの何よりも手前に描く
   drawBullets(context, game.bullets)
   if (travel > 0) drawRoute(context, game.stage, travel, still)
   // 得点に変えた残りは、右上から減らし、得点に足していく
-  const score = game.score - (bonus ? game.lives * BONUS_PER_LIFE - bonus.counted : 0)
-  const lives = game.lives - (bonus?.launched ?? 0)
+  const score = game.score - (bonus ? sumOf(bonusValues(game)) - bonus.counted : 0)
+  const lives = Math.max(game.lives - launched, 0)
   drawStatus(context, { ...game, score, lives }, bonus ? Math.max(bestBefore, score) : best)
   if (bonus && isCounting) {
-    drawBonus(context, bonus, score, still)
+    drawBonus(context, game, bonus, score, still)
     drawEffects(context, effects)
   } else if (message && bonus?.part !== 'result') drawMessage(context, message)
 }
@@ -197,6 +199,17 @@ function drawShots(context: CanvasRenderingContext2D, shots: readonly Point[]) {
   context.globalAlpha = 1
 }
 
+function drawHelper(context: CanvasRenderingContext2D, { x, y }: Point) {
+  context.beginPath()
+  for (const [dx, dy] of [[0, -11], [8, 7], [0, 3], [-8, 7]]) context.lineTo(x + dx, y + dy)
+  context.closePath()
+  context.fillStyle = '#d9c8ff'
+  context.fill()
+  context.strokeStyle = '#7a4fc4'
+  context.lineWidth = 2
+  context.stroke()
+}
+
 function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe, shield, helpers }: Game, boost: number) {
   if (boost > 0) {
     // 次の面へ飛ぶときの炎
@@ -209,16 +222,7 @@ function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe,
       context.fill()
     }
   }
-  for (const at of helpers) {
-    context.beginPath()
-    for (const [dx, dy] of [[0, -11], [8, 7], [0, 3], [-8, 7]]) context.lineTo(at.x + dx, at.y + dy)
-    context.closePath()
-    context.fillStyle = '#d9c8ff'
-    context.fill()
-    context.strokeStyle = '#7a4fc4'
-    context.lineWidth = 2
-    context.stroke()
-  }
+  for (const helper of helpers) drawHelper(context, helper)
   const shape = [[0, -20], [5, -6], [17, 9], [17, 14], [5, 11], [0, 16], [-5, 11], [-17, 14], [-17, 9], [-5, -6]]
   context.beginPath()
   for (const [dx, dy] of shape) context.lineTo(x + dx, y + dy)
@@ -308,7 +312,7 @@ function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
 }
 
 /** ブロック崩しの全面クリアと同じ見せ方。後ろの星と重なっても読めるように、板を敷く。 */
-function drawBonus(context: CanvasRenderingContext2D, bonus: LifeBonus, score: number, still: boolean) {
+function drawBonus(context: CanvasRenderingContext2D, { lives, helpers }: Game, bonus: LifeBonus, score: number, still: boolean) {
   context.fillStyle = 'rgb(13 22 48 / 0.82)'
   context.beginPath()
   context.roundRect(40, 140, FIELD.width - 80, 374, 18)
@@ -319,9 +323,10 @@ function drawBonus(context: CanvasRenderingContext2D, bonus: LifeBonus, score: n
     text: TEXT,
     muted: TEXT_MUTED,
     accent: '#ffb06b',
-    label: '残りの機体',
-    each: BONUS_PER_LIFE,
-    drawLife: (x, y) => drawIcon(context, 'ship', x, y, TEXT, 1.3),
+    label: helpers.length > 0 ? '残りの機体と子機' : '残りの機体',
+    drawLife: (x, y, index) => (index < lives ? drawIcon(context, 'ship', x, y, TEXT, 1.3) : drawHelper(context, { x, y })),
+    // 子機は、画面の中のその場所から飛んでくる
+    startOf: (index) => helpers[index - lives],
     still,
   })
 }

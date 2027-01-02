@@ -1,10 +1,7 @@
-import { isInBeam } from './beam.ts'
-import type { Beam } from './beam.ts'
 import { ENEMIES } from './enemies.ts'
 import type { Enemy } from './enemies.ts'
 import { FIELD, STEP, isNear, move } from './field.ts'
 import type { Moving, Point } from './field.ts'
-import { BULLET_RADIUS } from './pattern.ts'
 import { SHOT } from './player.ts'
 
 /** 自機に付いてこず、画面の中を自分で動き回る子機。 */
@@ -27,16 +24,16 @@ const ARRIVE_DISTANCE = 36
 /** 次の場所を選ぶとき、自機からこれだけ離れた道を選ぶ。 */
 const CLEARANCE = 75
 
-/** 順に向かう場所。右側の子機のもので、左側の子機は左右を逆にする。敵の多い上のほうは避ける。 */
+/** 順に向かう場所。右側の子機のもので、左側の子機は左右を逆にする。弾では壊れないので、ときどき敵とぶつかるように、敵の止まる高さの近くまで上がる。 */
 const SPOTS: readonly Point[] = [
-  { x: 400, y: 500 },
-  { x: 320, y: 390 },
-  { x: 440, y: 430 },
-  { x: 350, y: 610 },
-  { x: 430, y: 640 },
-  { x: 290, y: 430 },
-  { x: 425, y: 360 },
-  { x: 330, y: 520 },
+  { x: 400, y: 480 },
+  { x: 320, y: 250 },
+  { x: 440, y: 330 },
+  { x: 350, y: 540 },
+  { x: 430, y: 600 },
+  { x: 290, y: 280 },
+  { x: 425, y: 190 },
+  { x: 330, y: 400 },
 ]
 
 const spotOf = ({ side }: Helper, turn: number): Point => {
@@ -83,11 +80,6 @@ export function moveHelper(helper: Helper, player: Point) {
 /** 子機は、まっすぐ前へ1発ずつ撃つ。 */
 export const helperShot = ({ x, y }: Helper): Moving => ({ x, y: y - 10, vx: 0, vy: -SHOT.speed })
 
-/** 子機に当たっている弾。 */
-export const bulletOn = (helper: Helper, bullets: readonly Moving[]) =>
-  bullets.find((bullet) => isNear(bullet, helper, BULLET_RADIUS + HELPER_RADIUS))
-
-/** 光線か敵に当たっているか。 */
-export const isCrushed = (helper: Helper, beams: readonly Beam[], enemies: readonly Enemy[]) =>
-  beams.some((beam) => isInBeam(beam, helper)) ||
+/** 敵か岩にぶつかっているか。 */
+export const isCrashed = (helper: Helper, enemies: readonly Enemy[]) =>
   enemies.some((enemy) => isNear(enemy, helper, ENEMIES[enemy.kind].radius * 0.8 + HELPER_RADIUS))

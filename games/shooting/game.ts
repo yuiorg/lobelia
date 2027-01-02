@@ -6,7 +6,7 @@ import { BOSS_ENTER_SECONDS, ENEMIES, canFire, createEnemy, moveEnemy, timersFor
 import type { Enemy, Kind } from './enemies.ts'
 import { FIELD, STEP, isNear, isOutside, move } from './field.ts'
 import type { Moving, Point } from './field.ts'
-import { MAX_HELPERS, addHelper, bulletOn, helperShot, isCrushed, moveHelper } from './helper.ts'
+import { MAX_HELPERS, addHelper, helperShot, isCrashed, moveHelper } from './helper.ts'
 import type { Helper } from './helper.ts'
 import { BULLET_RADIUS, bulletsOf } from './pattern.ts'
 import { MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
@@ -33,6 +33,8 @@ const CATCH_DISTANCE = 36
 const SPARE_ITEM_SCORE = 500
 /** 全面クリアしたとき、残り1機につき足す得点。 */
 export const BONUS_PER_LIFE = 3000
+/** 全面クリアしたとき、残った子機1機につき足す得点。 */
+export const BONUS_PER_HELPER = 1000
 
 /** power: 弾が強くなる、bomb: ボムの爆発が大きくなる、shield: 1回だけ守るバリアが付く、helper: 一緒に撃つ子機が付く、life: 残りが1つ増える */
 export type ItemKind = 'power' | 'bomb' | 'shield' | 'helper' | 'life'
@@ -383,13 +385,21 @@ function collapse(game: Game, events: GameEvent[]) {
   events.push({ type: 'blast', x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance })
 }
 
+/** 全面クリアしたときのボーナス。残りの機体、子機の順に、1機ずつの得点を並べる。 */
+export const bonusValues = ({ lives, helpers }: Pick<Game, 'lives' | 'helpers'>): number[] => [
+  ...Array<number>(lives).fill(BONUS_PER_LIFE),
+  ...helpers.map(() => BONUS_PER_HELPER),
+]
+
+export const sumOf = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0)
+
 function finishStage(game: Game, events: GameEvent[]) {
   game.boss = null
   game.enemies = []
   clearShots(game)
   game.time = 0
   game.phase = game.stage < STAGES.length - 1 ? 'cleared' : 'completed'
-  if (game.phase === 'completed') game.score += game.lives * BONUS_PER_LIFE
+  if (game.phase === 'completed') game.score += sumOf(bonusValues(game))
   events.push({ type: game.phase, ...game.player })
 }
 
@@ -405,13 +415,11 @@ function changeBossPhase(game: Game, boss: Enemy, events: GameEvent[]) {
   events.push({ type: 'change', x: boss.x, y: boss.y })
 }
 
-/** 当たった子機だけが壊れ、当たった弾も消える。自機に当たらない間は、子機にも当たらない。 */
+/** 敵か岩にぶつかった子機だけが壊れる。弾よけにならないように、弾と光線はすり抜ける。自機に当たらない間は、子機も壊れない。 */
 function hitHelpers(game: Game, events: GameEvent[]) {
   if (game.safe > 0) return
   game.helpers = game.helpers.filter((helper) => {
-    const bullet = bulletOn(helper, game.bullets)
-    if (!bullet && !isCrushed(helper, game.beams, game.enemies)) return true
-    game.bullets = game.bullets.filter((other) => other !== bullet)
+    if (!isCrashed(helper, game.enemies)) return true
     events.push({ type: 'lost', x: helper.x, y: helper.y })
     return false
   })

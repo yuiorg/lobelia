@@ -4,7 +4,7 @@ import { BEAM_LIT_SECONDS, BEAM_WARN_SECONDS } from './beam.ts'
 import { BOMB_DAMAGE, BOMB_SECONDS, MAX_BOMB_LEVEL, reachOf } from './bomb.ts'
 import { createEnemy } from './enemies.ts'
 import { FIELD, STEP, isNear } from './field.ts'
-import { BONUS_PER_LIFE, CLEARED_SECONDS, DYING_SECONDS, LIVES, createGame, movePlayer, placePlayer, step } from './game.ts'
+import { BONUS_PER_HELPER, BONUS_PER_LIFE, CLEARED_SECONDS, DYING_SECONDS, LIVES, createGame, movePlayer, placePlayer, step } from './game.ts'
 import type { Game, GameEvent } from './game.ts'
 import { HELPER_SPEED, moveHelper } from './helper.ts'
 import { MAX_POWER, PLAYER } from './player.ts'
@@ -120,7 +120,7 @@ describe('敵とアイテム', () => {
       for (const helper of game.helpers) moveHelper(helper, player)
       game.helpers.forEach(({ x, y }, n) => {
         expect(Math.hypot(x - before[n].x, y - before[n].y)).toBeLessThanOrEqual(HELPER_SPEED * STEP * 1.01)
-        expect(x > 20 && x < FIELD.width - 20 && y > 300 && y < FIELD.height - 20).toBe(true)
+        expect(x > 20 && x < FIELD.width - 20 && y > 150 && y < FIELD.height - 20).toBe(true)
         if (isNear({ x, y }, player, 50)) near++
       })
       const [a, b] = game.helpers
@@ -144,7 +144,7 @@ describe('敵とアイテム', () => {
     expect(game.shots).toHaveLength(3)
   })
 
-  it('弾・敵・光線に当たった子機だけが壊れ、残りは減らない', () => {
+  it('子機は敵や岩にぶつかったときだけ壊れ、弾と光線はすり抜ける', () => {
     const helpersOf = () => {
       const game = createGame()
       game.player = { x: 200, y: 296 }
@@ -153,23 +153,18 @@ describe('敵とアイテム', () => {
     }
     const shot = helpersOf()
     shot.bullets = [bulletAt({ x: 243, y: 303 })]
-    expect(step(shot).map(({ type }) => type)).toEqual(['lost'])
-    expect(shot).toMatchObject({ lives: LIVES, bullets: [] })
-    expect(shot.helpers.map(({ side }) => side)).toEqual([-1])
+    shot.beams = [{ x: 250, age: BEAM_WARN_SECONDS }]
+    step(shot)
+    expect(shot.helpers).toHaveLength(2)
+    expect(shot.bullets).toHaveLength(1)
 
     const crashed = helpersOf()
     crashed.enemies = [createEnemy('rock', 256, 1, 0)]
     Object.assign(crashed.enemies[0], { y: 300, hp: 99 })
-    step(crashed)
-    expect(crashed.helpers).toHaveLength(1)
-
-    const lit = helpersOf()
-    lit.beams = [{ x: 250, age: BEAM_WARN_SECONDS }]
-    step(lit)
-    expect(lit).toMatchObject({ lives: LIVES, helpers: [{ side: -1 }] })
-
-    const safe = helpersOf()
-    Object.assign(safe, { safe: 1, bullets: [bulletAt({ x: 243, y: 303 })] })
+    const safe = structuredClone(crashed)
+    safe.safe = 1
+    expect(step(crashed).map(({ type }) => type)).toEqual(['lost'])
+    expect(crashed).toMatchObject({ lives: LIVES, helpers: [{ side: -1 }] })
     step(safe)
     expect(safe.helpers).toHaveLength(2)
   })
@@ -323,13 +318,14 @@ describe('ボスと面', () => {
     expect(game.boss!.hp).toBe(game.boss!.maxHp)
   })
 
-  it('最後の面を終えると、残りの数だけボーナスが入る', () => {
+  it('最後の面を終えると、残りの機体と子機の数だけボーナスが入る', () => {
     const game = createGame(STAGES.length - 1)
     fightBoss(game).hp = 0
+    game.helpers = ([1, -1] as const).map((side) => ({ x: 240 + side * 150, y: 500, side, turn: 0, vx: 0, vy: 0 }))
     const before = game.score
     run(game, DYING_SECONDS + 0.1)
     expect(game.phase).toBe('completed')
-    expect(game.score).toBe(before + 5000 + LIVES * BONUS_PER_LIFE)
+    expect(game.score).toBe(before + 5000 + LIVES * BONUS_PER_LIFE + 2 * BONUS_PER_HELPER)
   })
 })
 

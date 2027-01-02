@@ -1,6 +1,7 @@
 import type { LifeBonus } from './lifeBonus.ts'
 
 type Context = CanvasRenderingContext2D
+type Point = { x: number; y: number }
 type Look = {
   font: string
   text: string
@@ -9,10 +10,10 @@ type Look = {
   accent: string
   /** 残りの数の見出し。 */
   label: string
-  /** 残り1つぶんの得点。 */
-  each: number
-  /** 飛んでいる残りの絵。 */
-  drawLife: (x: number, y: number) => void
+  /** index 番目の残りの絵。 */
+  drawLife: (x: number, y: number, index: number) => void
+  /** index 番目の残りが飛び立つ所。なければ、右上の残りの数から。 */
+  startOf?: (index: number) => Point | undefined
   /** 動きを減らす設定か。 */
   still: boolean
 }
@@ -43,18 +44,22 @@ function writeScaled(context: Context, text: string, x: number, y: number, font:
   context.restore()
 }
 
-/** 右上から曲がりながら飛んでくる位置。 */
-function flightAt(progress: number): { x: number; y: number } {
+/** from から曲がりながら飛んでくる位置。 */
+function flightAt(progress: number, from: Point): Point {
   const t = progress * progress * (3 - 2 * progress)
   const via = { x: WIDTH - 40, y: 300 }
   const mix = (a: number, b: number, c: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * c
-  return { x: mix(FROM.x, via.x, BONUS_SPOT.x), y: mix(FROM.y, via.y, BONUS_SPOT.y - 14) }
+  return { x: mix(from.x, via.x, BONUS_SPOT.x), y: mix(from.y, via.y, BONUS_SPOT.y - 14) }
 }
+
+/** 「3000 × 4 + 1000 × 2」のように、同じ得点をまとめた式。 */
+const formulaOf = (gained: readonly number[]) =>
+  [...new Set(gained)].map((value) => `${value} × ${gained.filter((other) => other === value).length}`).join(' + ')
 
 /** 残りを得点に変えるところ。score は数え上げている途中の得点。 */
 export function drawLifeBonus(context: Context, bonus: LifeBonus, score: number, look: Look) {
-  const { part, seconds, flights, arrived, counted, sinceArrival } = bonus
-  const { font, text, muted, accent, label, each, drawLife, still } = look
+  const { part, seconds, flights, arrived, gained, counted, sinceArrival } = bonus
+  const { font, text, muted, accent, label, drawLife, startOf, still } = look
   write(context, '得点', CENTER, 262, `600 18px ${font}`, muted)
   write(context, String(score), CENTER, 328, `800 64px ${font}`, text)
 
@@ -65,21 +70,21 @@ export function drawLifeBonus(context: Context, bonus: LifeBonus, score: number,
     writeScaled(context, `+${counted}`, BONUS_SPOT.x, BONUS_SPOT.y + 8, `800 ${size}px ${font}`, accent, 1 + pop * 0.5)
   }
   if (part === 'bonus' && arrived > 0) {
-    write(context, `${each} × ${arrived}`, CENTER, 486, `600 20px ${font}`, text)
+    write(context, formulaOf(gained), CENTER, 486, `600 20px ${font}`, text)
   }
   const popup = 1 - sinceArrival / POPUP_SECONDS
   // 合計は大きく出すので、重ならないように消す
   if (part === 'bonus' && popup > 0) {
     context.globalAlpha = Math.min(popup * 2, 1)
-    write(context, `+${each}`, BONUS_SPOT.x + 130, BONUS_SPOT.y - (still ? 0 : (1 - popup) * 24), `700 18px ${font}`, text)
+    write(context, `+${gained.at(-1)}`, BONUS_SPOT.x + 130, BONUS_SPOT.y - (still ? 0 : (1 - popup) * 24), `700 18px ${font}`, text)
   }
   if (!still) {
-    for (const progress of flights) {
+    for (const { index, progress } of flights) {
       // 尾を引かせる
       for (const [back, alpha] of [[0.12, 0.2], [0.06, 0.45], [0, 1]]) {
-        const { x, y } = flightAt(Math.max(progress - back, 0))
+        const { x, y } = flightAt(Math.max(progress - back, 0), startOf?.(index) ?? FROM)
         context.globalAlpha = alpha
-        drawLife(x, y)
+        drawLife(x, y, index)
       }
     }
   }

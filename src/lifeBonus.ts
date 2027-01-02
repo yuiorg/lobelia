@@ -19,11 +19,13 @@ export type LifeBonus = {
   part: BonusPart
   /** 今の part になってからの秒数。 */
   seconds: number
-  /** 飛んでいる残りの、0 から 1 までの進み具合。 */
-  flights: number[]
+  /** 飛んでいる残り。index は何番目か、progress は 0 から 1 までの進み具合。 */
+  flights: { index: number; progress: number }[]
   /** 飛び立った数と、着いた数。 */
   launched: number
   arrived: number
+  /** 着いた残りの、1つずつの得点。 */
+  gained: readonly number[]
   /** 最後に着いてからの秒数。 */
   sinceArrival: number
   /** ここまでに数え上げたボーナス。 */
@@ -39,13 +41,14 @@ export function resultAt(lives: number): number {
   return INTRO_SECONDS + stepOf(lives) * (lives - 1) + FLIGHT_SECONDS + TOTAL_SECONDS
 }
 
-/** 終わってから seconds 秒後に見せるもの。each は、残り1つぶんの得点。 */
-export function lifeBonusAt(lives: number, each: number, seconds: number): LifeBonus {
+/** 終わってから seconds 秒後に見せるもの。values は、飛んでいく順に並べた、残り1つずつの得点。 */
+export function lifeBonusAt(values: readonly number[], seconds: number): LifeBonus {
+  const lives = values.length
   const end = resultAt(lives)
-  const ages = Array.from({ length: lives }, (_, i) => seconds - INTRO_SECONDS - i * stepOf(lives))
+  const ages = values.map((_, i) => seconds - INTRO_SECONDS - i * stepOf(lives))
   const launched = ages.filter((age) => age >= 0).length
   const arrived = ages.filter((age) => age >= FLIGHT_SECONDS).length
-  const counted = ages.reduce((sum, age) => sum + Math.min(Math.max((age - FLIGHT_SECONDS) / COUNT_SECONDS, 0), 1), 0)
+  const counted = ages.reduce((sum, age, i) => sum + values[i] * Math.min(Math.max((age - FLIGHT_SECONDS) / COUNT_SECONDS, 0), 1), 0)
   const starts: [BonusPart, number][] = [
     ['result', end],
     ['total', end - TOTAL_SECONDS],
@@ -56,11 +59,12 @@ export function lifeBonusAt(lives: number, each: number, seconds: number): LifeB
   return {
     part,
     seconds: seconds - start,
-    flights: ages.filter((age) => age >= 0 && age < FLIGHT_SECONDS).map((age) => age / FLIGHT_SECONDS),
+    flights: ages.map((age, index) => ({ index, progress: age / FLIGHT_SECONDS })).filter(({ progress }) => progress >= 0 && progress < 1),
     launched,
     arrived,
+    gained: values.slice(0, arrived),
     sinceArrival: Math.min(...ages.map((age) => age - FLIGHT_SECONDS).filter((age) => age >= 0), Infinity),
-    counted: Math.round((counted * each) / 10) * 10,
+    counted: Math.round(counted / 10) * 10,
   }
 }
 
