@@ -43,7 +43,7 @@ test.beforeEach(({ page }) => openGame(page, 'texas-poker'))
 test('自分の番に、できることと今の役が出て、相手の札は裏向きのまま', async ({ page }) => {
   await openWith(page, { board: DRY.slice(0, 3) })
   await expect(message(page)).toContainText('賭けずに続けられます')
-  await expect(page.locator('#controls button')).toHaveText(['チェック賭けない', 'レイズ賭けを増やす'])
+  await expect(page.locator('#controls button')).toHaveText(['賭けないチェック', '増やすレイズ'])
   await expect(page.locator('.role')).toContainText('ワンペア（A）')
   // 光るのは、役を作っている2枚だけ
   await expect(page.locator('.slot.bright')).toHaveCount(2)
@@ -59,7 +59,7 @@ test('レイズの数を選んで出し、もどることもできる', async ({
   await expect(move(page, 'raise').last()).toHaveText('全部990枚')
   await move(page, 'raise').first().click()
   expect((await current(page)).players[0]).toMatchObject({ stack: 970, bet: 20 })
-  await expect(seat(page, 'あなた')).toContainText('レイズ 20')
+  await expect(seat(page, 'あなた')).toContainText('増やした 20')
   await expect(message(page)).toContainText('どんぐりの番')
 })
 
@@ -91,7 +91,7 @@ test('全部を賭けたら、残りのカードを開くだけになり、合�
 test('降りたあとは、結果までとばせる', async ({ page }) => {
   await openWith(page, { board: DRY.slice(0, 3), bet: 20 })
   await move(page, 'fold').click()
-  await expect(seat(page, 'あなた')).toContainText('フォールド')
+  await expect(seat(page, 'あなた')).toContainText('降りた')
   await page.locator('#skip').click()
   await expect(page.locator('#next')).toBeVisible()
   await expect(message(page)).toContainText('の勝ち')
@@ -141,6 +141,47 @@ test('役の一覧に今の役の印が付き、開いている間は相手が�
   await waitFor(page, '#controls [data-move="call"]')
 })
 
+test('遊び方で、知っている人向けの言葉に切り替えられ、次に開いたときも残る', async ({ page }) => {
+  await openWith(page, { board: DRY.slice(0, 3), bet: 20 })
+  const before = await current(page)
+  const names = page.locator('#controls button b')
+  await expect(names).toHaveText(['降りる', '20枚出す', '増やす'])
+  await page.locator('#help-button').click()
+  await page.getByRole('button', { name: '知っている人向け' }).click()
+  await expect(page.locator('#help .items:visible')).toContainText('SB / BB')
+  await page.keyboard.press('Escape')
+  await expect(names).toHaveText(['フォールド', 'コール', 'レイズ'])
+  await expect(page.locator('#pot')).toContainText('ポット')
+  expect(await current(page), '切り替えても、勝負は進まない').toEqual(before)
+  await reload(page)
+  await expect(names).toHaveText(['フォールド', 'コール', 'レイズ'])
+})
+
+test('相手の番に言葉を切り替えても、相手は1回だけ動く', async ({ page }) => {
+  await openWith(page, { board: DRY.slice(0, 3), turn: 1 })
+  await page.locator('#help-button').click()
+  await page.getByRole('button', { name: '知っている人向け' }).click()
+  await page.clock.runFor(5000)
+  expect((await current(page)).turn).toBe(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#help')).toBeHidden()
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(100)
+      return (await current(page)).turn
+    }, { intervals: [10], timeout: 5000 })
+    .toBe(2)
+})
+
+test('持っているチップが、数と山で見える', async ({ page }) => {
+  await openWith(page, { board: DRY.slice(0, 3) }, [1010, 510, 2470, 10])
+  for (const [name, chips] of [['あなた', '1,000枚'], ['どんぐり', '500枚'], ['ほし', '0枚']] as const) {
+    await expect(seat(page, name).locator('.stack')).toContainText(chips)
+    const drawn = await seat(page, name).locator('.stack .chip').evaluateAll((all) => all.reduce((sum, chip) => sum + Number((chip as SVGElement).dataset.value), 0))
+    expect(`${drawn.toLocaleString('ja-JP')}枚`).toBe(chips)
+  }
+})
+
 test('途中で開き直しても、同じ所から続けられる', async ({ page }) => {
   await openWith(page, { board: DRY.slice(0, 3) })
   const before = await current(page)
@@ -161,11 +202,12 @@ test('キーボードだけで、次の勝負まで進める', async ({ page }) 
   expect((await current(page)).hand).toBe(2)
 })
 
-for (const [name, height] of [['高い', 740], ['低い', 600]] as const) {
-  test.describe(`スマホ（${name}画面）`, () => {
+for (const [name, height] of [['高い', 740], ['低い', 600]] as const) for (const wording of ['easy', 'expert']) {
+  test.describe(`スマホ（${name}画面、${wording}）`, () => {
     test.use({ ...PHONE, viewport: { width: 360, height } })
 
     test('全部が1画面に収まり、重ならず、指で賭けられる', async ({ page }) => {
+      await page.evaluate((wording) => localStorage.setItem('texas-poker-wording', wording), wording)
       await openWith(page, { board: DRY, bet: 20 })
       const check = async () => {
         const boxes = await page.locator('#rivals, .center, #message, #you, #controls').evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON()))

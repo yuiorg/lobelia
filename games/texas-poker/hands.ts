@@ -92,25 +92,26 @@ export const handName = (strength: number) =>
   // いちばん強いストレートフラッシュには、特別な名前がある
   strength === encode(8, [14]) ? 'ロイヤルフラッシュ' : HAND_NAMES[kindOf(strength)]
 
-/** 「ワンペア（K）」のように、役を作っている数字も付ける。 */
-export function describeHand(strength: number): string {
+/** 「ワンペア（K）」のように、役を作っている数字も付ける。expert では、ポーカーの決まった言い方にする。 */
+export function describeHand(strength: number, expert = false): string {
   const { kind, powers } = decode(strength)
   const [a, b] = powers.map((power) => (power ? powerLabel(power) : ''))
   if (kind === 2 || kind === 6) return `${handName(strength)}（${a}と${b}）`
   if (kind === 1 || kind === 3 || kind === 7) return `${handName(strength)}（${a}）`
-  return kind === 0 ? `役なし（最大${a}）` : handName(strength)
+  return kind === 0 ? `${expert ? 'ハイカード' : '役なし'}（${expert ? '' : '最大'}${a}）` : handName(strength)
 }
 
 /** 役を作っている数字の数。残りは、同じ役のときだけくらべるカード。 */
 const MAIN_POWERS = [0, 1, 2, 1, 1, 5, 2, 1, 1]
 
 /** 勝った手が、次に強い手になぜ勝ったか。 */
-export function explainWin(winner: number, loser: number): string {
+export function explainWin(winner: number, loser: number, expert = false): string {
   const [a, b] = [decode(winner), decode(loser)]
-  if (a.kind !== b.kind) return b.kind === 0 ? '相手は役なし' : `${handName(loser)}より強い`
+  if (a.kind !== b.kind) return b.kind === 0 ? (expert ? '相手はハイカード' : '相手は役なし') : `${handName(loser)}より強い`
   const at = a.powers.findIndex((power, i) => power !== b.powers[i])
   if (at < 0) return '同じ強さ'
   const numbers = `${powerLabel(a.powers[at])}と${powerLabel(b.powers[at])}`
+  if (expert) return `${at > 0 && at >= MAIN_POWERS[a.kind] ? 'キッカー' : 'ランク'}の差（${numbers}）`
   if (a.kind === 0) return `どちらも役なしで、${numbers}の差`
   return at < MAIN_POWERS[a.kind] ? `同じ役で、${numbers}の差` : `同じ役で、残りのカードが${numbers}`
 }

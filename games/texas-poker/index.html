@@ -39,16 +39,24 @@
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <ul class="items">
+      <ul class="items" data-wording="easy">
         <li><span data-icon="cards"></span>手札2枚と場の5枚から、強い5枚を作る</li>
         <li><span data-icon="eye"></span>場のカードが開くたびに、チップを賭ける</li>
-        <li><b>チェック</b>賭けずに続ける</li>
-        <li><b>コール</b>同じ数を出して続ける</li>
-        <li><b>レイズ</b>増やす。弱くても強いふりができる</li>
-        <li><b>フォールド</b>降りる。出した分は戻らない</li>
+        <li><b>賭けない</b>出さずに続ける</li>
+        <li><b>20枚出す</b>前の人と同じ数にして続ける</li>
+        <li><b>増やす</b>弱くても、強いふりができる</li>
+        <li><b>降りる</b>出した分は戻らない</li>
         <li><span data-icon="trophy"></span>勝つか、みんなが降りると、場のチップをもらえる</li>
         <li><b>参加料</b>毎回2人が、順番に先に出す</li>
         <li><span data-icon="star"></span>8回勝負。最後に残ったチップが得点</li>
+      </ul>
+      <ul class="items" data-wording="expert">
+        <li><span data-icon="cards"></span>ノーリミット・テキサスホールデム、4人</li>
+        <li><b>SB / BB</b>10 / 20。最後まで上がらない</li>
+        <li><b>チップ</b>1,000枚で開始。補充なし</li>
+        <li><b>レイズ</b>最小、ポットの1/2、ポット、オールイン</li>
+        <li><b>BTN</b>ディーラーボタンの席</li>
+        <li><span data-icon="star"></span>8ハンドで終わり。残ったチップが得点</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

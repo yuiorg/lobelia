@@ -81,4 +81,12 @@ describe('見せ方', () => {
     expect(why('Ks Kh As 3h 2c', 'Kc Kd Qs 3c 2d')).toBe('同じ役で、残りのカードがAとQ')
     expect(why('As Kh Jc 9d 7s', 'As Kh 10c 9d 7s')).toBe('どちらも役なしで、Jと10の差')
   })
+
+  it('知っている人向けには、決まった言い方にする', () => {
+    const why = (winner: string, loser: string) => explainWin(strength(winner), strength(loser), true)
+    expect(describeHand(strength('As 7h'), true)).toBe('ハイカード（A）')
+    expect(why('Ks Kh As 3h 2c', 'Qs Qh As Kd 2d')).toBe('ランクの差（KとQ）')
+    expect(why('Ks Kh As 3h 2c', 'Kc Kd Qs 3c 2d')).toBe('キッカーの差（AとQ）')
+    expect(why('7s 7h As Kh 2c', 'As Kh Jc 9d 7s')).toBe('相手はハイカード')
+  })
 })

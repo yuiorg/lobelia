@@ -1,7 +1,7 @@
 import { cardHtml } from '../../src/cardView.ts'
 import { isRed, rankLabel, suitMark, suitOf } from '../../src/cards.ts'
 import type { Card } from '../../src/cards.ts'
-import { chipHtml, chipStack } from '../../src/chips.ts'
+import { chipPile, chipStack } from '../../src/chips.ts'
 import { setUpDialog } from '../../src/dialog.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { icon } from '../../src/icons.ts'
@@ -16,12 +16,14 @@ import marble from '../../src/site/marble.svg'
 import star from '../../src/site/star.svg'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
+import { setUpWording } from '../../src/wording.ts'
 import { CHARACTERS, decide, viewOf } from './ai.ts'
-import { CHIP, HANDS, YOU, act, createGame, formatGame, inHand, isOver, nextHand, optionsOf, parseGame, placeOf, potOf, proceed } from './game.ts'
+import { BLINDS, CHIP, HANDS, YOU, act, createGame, formatGame, inHand, isOver, nextHand, optionsOf, parseGame, placeOf, potOf, proceed } from './game.ts'
 import type { Game, Move } from './game.ts'
-import { HAND_NAMES, bestFive, describeHand, explainWin, handCards, handName, kindOf, strengthOf } from './hands.ts'
+import { HAND_NAMES, bestFive, handCards, handName, kindOf, strengthOf } from './hands.ts'
 import { playSound } from './sound.ts'
 import type { Sound } from './sound.ts'
+import { EXPERT, PLAIN } from './words.ts'
 
 fillIcons()
 
@@ -42,7 +44,6 @@ const TOYS = [
   { name: 'ほし', picture: star },
 ]
 const toy = (seat: number) => `<img class="toy" src="${TOYS[seat].picture}" alt="" />`
-const MOVES: Record<Move, string> = { blind: '参加料', fold: 'フォールド', check: 'チェック', call: 'コール', raise: 'レイズ' }
 const count = (chips: number) => `${chips.toLocaleString('ja-JP')}枚`
 
 // ---- 音 ----
@@ -63,7 +64,9 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
   window.addEventListener(type, () => soundOn && unlockSound(), true)
 }
 
-const sound = (name: Sound) => soundOn && playSound(name)
+/** 言葉だけを書き直しているときは、鳴らさない。 */
+let rewriting = false
+const sound = (name: Sound) => soundOn && !rewriting && playSound(name)
 const MOVE_SOUNDS: Record<Move, Sound> = { blind: 'chip', fold: 'fold', check: 'check', call: 'chip', raise: 'chip' }
 
 const ending = setUpEnding(element('panel'), { sound: () => soundOn })
@@ -138,7 +141,7 @@ element('rivals').innerHTML = [1, 2, 3]
 element('you').innerHTML = `<section class="seat" data-seat="${YOU}" aria-label="あなた">
     <div class="cards">${slots(2)}</div>
     <div class="mine">
-      <p class="name">${toy(YOU)}<span>あなた</span><span class="stack"></span></p>
+      <div class="stack"></div>
       <p class="role"></p>
       <p class="last"></p>
     </div>
@@ -177,9 +180,9 @@ function render() {
   }
   fill(element('board'), board, true)
   element('board').classList.toggle('decided', result !== null && bright.length > 0)
-  show(element('hand-number'), `勝負 <b>${game.hand}</b>/${HANDS}`)
+  show(element('hand-number'), `${words().hand} <b>${game.hand}</b>/${HANDS}`)
   const pot = result ? result.gains.reduce((sum, gain) => sum + gain, 0) : potOf(game)
-  show(element('pot'), `${chipStack(pot)}<span>場に <b>${count(pot)}</b></span>`)
+  show(element('pot'), `${chipStack(pot)}<span>${words().pot} <b>${count(pot)}</b></span>`)
 
   players.forEach((player, seat) => {
     const { stack, cards, bet, last } = player
@@ -189,26 +192,26 @@ function render() {
     place.classList.toggle('folded', !inHand(player))
     place.classList.toggle('winner', result !== null && result.gains[seat] > 0)
     fill(place, cards, isShown(seat))
-    show(place.querySelector('.stack')!, `${chipHtml(100)}${count(stack)}`)
+    show(place.querySelector('.stack')!, `${seat === YOU ? toy(YOU) : ''}${chipPile(stack)}<span><span class="spoken">持っているチップ</span>${count(stack)}</span>`)
     const gain = result?.gains[seat] ?? 0
     const strength = result?.strengths[seat] ?? null
     // 勝負がついたら、もらった数か、見せ合った役を出す。降りた人は、降りたまま
-    const words = gone
+    const did = gone
       ? 'おやすみ'
       : gain > 0
         ? `<b>+${count(gain)}</b>`
         : strength !== null
           ? seat === YOU ? '' : handName(strength)
           : last
-            ? `${MOVES[last]}${bet > 0 && last !== 'fold' ? ` ${bet}` : ''}`
-            : seat === dealer && seat !== YOU && !result ? '親' : ''
-    const line = place.querySelector<HTMLElement>('.last')!
-    show(line, words)
-    line.dataset.last = gain > 0 ? 'won' : last ?? ''
+            ? `${words().did(last, bet, bet === BLINDS[1])}`
+            : seat === dealer && seat !== YOU && !result ? words().dealer : ''
+    const lastLine = place.querySelector<HTMLElement>('.last')!
+    show(lastLine, did)
+    lastLine.dataset.last = gain > 0 ? 'won' : last ?? ''
   })
 
   const mine = players[YOU]
-  const role = mine.cards.length === 0 ? '' : describeHand(strengthOf([...mine.cards, ...board]))
+  const role = mine.cards.length === 0 ? '' : words().describe(strengthOf([...mine.cards, ...board]))
   show(seats[YOU].querySelector('.role')!, `<span class="spoken">今の役は、</span>${role}`)
 }
 
@@ -240,8 +243,8 @@ function go() {
       go()
     })
   }
-  if (allIn()) say('全部賭けた勝負！', '残りのカードを開きます')
-  else say(folded ? 'あなたは降りました' : '', '')
+  if (allIn()) say(words().allIn, '残りのカードを開きます')
+  else say(folded ? words().folded : '', '')
   later(OPEN_MS * speed(), () => {
     step()
     if (!game.result) sound('deal')
@@ -260,19 +263,18 @@ function step() {
   if (isOver(game)) rank = recordPlay(BOOK, game.players[YOU].stack).rank
 }
 
-/** 決まりどおりの言葉の下に、知らない人にもわかる言い方を添える。 */
-const action = (move: string, name: string, meaning: string, to?: number) =>
-  `<button type="button" data-move="${move}"${to === undefined ? '' : ` data-to="${to}"`}><b>${name}</b>${meaning && `<span>${meaning}</span>`}</button>`
+const action = (move: string, { name, sub }: { name: string; sub: string }, to?: number) =>
+  `<button type="button" data-move="${move}"${to === undefined ? '' : ` data-to="${to}"`}><b>${name}</b>${sub && `<span>${sub}</span>`}</button>`
 
 function ask() {
   const { call, raise } = optionsOf(game)
   const { stack } = game.players[YOU]
-  say('あなたの番', call === 0 ? '賭けずに続けられます' : `続けるには ${count(call)}`, 'yours')
+  say('あなたの番', words().askMove(call), 'yours')
   show(
     controls,
-    (call === 0 ? '' : action('fold', 'フォールド', '降りる')) +
-      action('call', call === 0 ? 'チェック' : 'コール', call === 0 ? '賭けない' : call === stack ? `全部の${count(call)}` : `${count(call)}出す`) +
-      (raise ? action('choose', 'レイズ', '賭けを増やす') : ''),
+    (call === 0 ? '' : action('fold', words().fold)) +
+      action('call', call === 0 ? words().check : words().call(call, call === stack)) +
+      (raise ? action('choose', words().raise) : ''),
   )
   focusControls()
 }
@@ -282,22 +284,18 @@ function askRaise() {
   const { call, raise } = optionsOf(game)
   const { bet: mine } = game.players[YOU]
   const pot = potOf(game) + call
-  const sizes: [string, number][] = [
-    ['少し', raise!.min],
-    ['ふつう', game.bet + pot / 2],
-    ['多め', game.bet + pot],
-    ['全部', raise!.max],
-  ]
+  const sizes = [raise!.min, game.bet + pot / 2, game.bet + pot, raise!.max]
   const choices: [string, number][] = []
-  for (const [name, size] of sizes) {
+  for (const [i, size] of sizes.entries()) {
+    const name = words().sizes[i]
     const to = Math.min(raise!.max, Math.max(raise!.min, Math.round(size / CHIP) * CHIP))
     const last = choices.at(-1)
-    if (to === raise!.max && name !== '全部') continue
+    if (to === raise!.max && i < 3) continue
     if (last && last[1] >= to) continue
     choices.push([name, to])
   }
-  say('何枚出す？', `${TOYS[YOU].name}は ${count(game.players[YOU].stack)}持っています`, 'yours')
-  show(controls, action('back', 'もどる', '') + choices.map(([name, to]) => action('raise', name, count(to - mine), to)).join(''))
+  say(words().askRaise, `${TOYS[YOU].name}は ${count(game.players[YOU].stack)}持っています`, 'yours')
+  show(controls, action('back', { name: 'もどる', sub: '' }) + choices.map(([name, to]) => action('raise', { name, sub: count(to - mine) }, to)).join(''))
   controls.querySelector<HTMLElement>('[data-move="raise"]')!.focus({ preventScroll: true, focusVisible: byKeyboard } as FocusOptions)
 }
 
@@ -338,12 +336,12 @@ function showHand() {
   const names = winners.map((seat) => TOYS[seat].name).join('と')
   const won = winners.includes(YOU)
   const strength = strengths[winners[0]]
-  let detail = 'ほかのみんなが降りました'
+  let detail = words().everyoneFolded
   let why = ''
   if (strength !== null) {
     const others = strengths.filter((other, seat) => other !== null && !winners.includes(seat)) as number[]
-    detail = describeHand(strength)
-    why = winners.length > 1 ? '同じ強さなので、分け合います' : explainWin(strength, Math.max(...others))
+    detail = words().describe(strength)
+    why = winners.length > 1 ? words().split : words().explain(strength, Math.max(...others))
   }
   say(winners.length > 1 ? `${names}の引き分け` : won ? 'あなたの勝ち！' : `${toy(winners[0])}${TOYS[winners[0]].name}の勝ち`, detail, won ? 'won' : 'lost', why)
   show(controls, isOver(game) ? '<button id="finish" type="button">結果を見る</button>' : '<button id="next" type="button">次の勝負へ</button>')
@@ -420,6 +418,14 @@ setUpDialog(element<HTMLButtonElement>('hands-button'), element<HTMLDialogElemen
   onClose: dialogEvents.onClose,
 })
 
+// 切り替えるのは遊び方を開いている間なので、相手は止まっている。次にすることは、同じものが決まる
+const wording = setUpWording('texas-poker', () => {
+  if (!element('panel').hidden) return render()
+  rewriting = true
+  go()
+  rewriting = false
+})
+const words = () => (wording() === 'expert' ? EXPERT : PLAIN)
 setUpHelp(dialogEvents)
 setUpRecords(() => [{ book: BOOK }], { speak: count, format: count }, dialogEvents)
 go()
