@@ -10,11 +10,15 @@ export type Wave = Point & { life: number; reach: number; color: string; /** 消
 /** 広がりながら消える、爆発の光。 */
 export type Blast = Point & { life: number; reach: number }
 
-export type Effects = { sparks: Spark[]; waves: Wave[]; blasts: Blast[] }
+/** 残りが増えたことを知らせて浮かぶ、機体の絵。life は 1 から 0 へ減る。 */
+export type Gain = Point & { life: number }
 
-export const createEffects = (): Effects => ({ sparks: [], waves: [], blasts: [] })
+export type Effects = { sparks: Spark[]; waves: Wave[]; blasts: Blast[]; gains: Gain[] }
+
+export const createEffects = (): Effects => ({ sparks: [], waves: [], blasts: [], gains: [] })
 
 const BLAST_SECONDS = 0.45
+const GAIN_SECONDS = 1.2
 
 /** 一度に多くの敵を倒しても、重くならないようにする。 */
 export const MAX_SPARKS = 240
@@ -49,7 +53,13 @@ export function addEffects(effects: Effects, event: GameEvent, random: () => num
     effects.waves.push({ x, y, life: 1, reach: 40, color: '#d9c8ff', seconds: 0.4 })
   } else if (['power', 'bomb', 'shield', 'helper', 'life'].includes(event.type)) {
     effects.waves.push({ x, y, life: 1, reach: 44, color: '#a8f0c0', seconds: 0.5 })
+    if (event.type === 'life') effects.gains.push({ x, y: y - 40, life: 1 })
   }
+}
+
+/** 全面クリアのあと、残りの1機が得点に変わったところの火花。 */
+export function addBonusSparks(effects: Effects, at: Point, random: () => number) {
+  burst(effects, at, 18, 220, '#ffd27a', random)
 }
 
 /** ボスの最後の爆発。火花と輪が、ゆっくり大きく広がる。 */
@@ -79,6 +89,8 @@ export function advanceEffects(effects: Effects, seconds: number) {
   }
   for (const wave of effects.waves) wave.life -= seconds / wave.seconds
   for (const blast of effects.blasts) blast.life -= seconds / BLAST_SECONDS
+  for (const gain of effects.gains) gain.life -= seconds / GAIN_SECONDS
+  effects.gains = effects.gains.filter(({ life }) => life > 0)
   effects.blasts = effects.blasts.filter(({ life }) => life > 0)
   effects.sparks = effects.sparks.filter(({ life }) => life > 0)
   effects.waves = effects.waves.filter(({ life }) => life > 0)

@@ -1,5 +1,7 @@
 import { drawBadge, drawIcon } from '../../src/icons.ts'
 import type { Icon } from '../../src/icons.ts'
+import type { LifeBonus } from '../../src/lifeBonus.ts'
+import { drawLifeBonus } from '../../src/lifeBonusView.ts'
 import { BEAM_HALF_WIDTH, BEAM_LIT_SECONDS, BEAM_WARN_SECONDS, isLit } from './beam.ts'
 import type { Beam } from './beam.ts'
 import { BOMB_RADIUS, BOMB_SECONDS, MAX_BOMB_LEVEL } from './bomb.ts'
@@ -9,6 +11,7 @@ import type { Enemy, Kind } from './enemies.ts'
 import type { Effects } from './effects.ts'
 import { FIELD } from './field.ts'
 import type { Point } from './field.ts'
+import { BONUS_PER_LIFE } from './game.ts'
 import type { Game, Item, ItemKind } from './game.ts'
 import { BULLET_RADIUS } from './pattern.ts'
 import { PLAYER } from './player.ts'
@@ -64,15 +67,19 @@ export type Message = {
 export type View = {
   game: Game
   best: number
+  /** 今のゲームを始めたときの最高得点。 */
+  bestBefore: number
   effects: Effects
   /** 星が流れた秒数。 */
   sky: number
   /** 動きを減らす設定か。 */
   still: boolean
   message: Message | null
+  /** 全面クリアのあと、残りを得点に変えているところ。 */
+  bonus: LifeBonus | null
 }
 
-export function draw(context: CanvasRenderingContext2D, { game, best, effects, sky, still, message }: View) {
+export function draw(context: CanvasRenderingContext2D, { game, best, bestBefore, effects, sky, still, message, bonus }: View) {
   const { width, height } = context.canvas
   context.setTransform(width / FIELD.width, 0, 0, height / FIELD.height, 0, 0)
   context.clearRect(0, 0, FIELD.width, FIELD.height)
@@ -87,14 +94,21 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
     if (enemy === game.boss) drawBoss(context, enemy, game.stage, game.player, shake(game, still))
     else drawEnemy(context, enemy)
   }
-  drawEffects(context, effects)
+  const isCounting = bonus?.part === 'bonus' || bonus?.part === 'total'
+  if (!isCounting) drawEffects(context, effects)
   for (const beam of game.beams) drawBeam(context, beam, still)
   if (game.phase !== 'over') drawPlayer(context, game, boost)
   // よけるための物なので、ほかの何よりも手前に描く
   drawBullets(context, game.bullets)
   if (travel > 0) drawRoute(context, game.stage, travel, still)
-  drawStatus(context, game, best)
-  if (message) drawMessage(context, message)
+  // 得点に変えた残りは、右上から減らし、得点に足していく
+  const score = game.score - (bonus ? game.lives * BONUS_PER_LIFE - bonus.counted : 0)
+  const lives = game.lives - (bonus?.launched ?? 0)
+  drawStatus(context, { ...game, score, lives }, bonus ? Math.max(bestBefore, score) : best)
+  if (bonus && isCounting) {
+    drawBonus(context, bonus, score, still)
+    drawEffects(context, effects)
+  } else if (message && bonus?.part !== 'result') drawMessage(context, message)
 }
 
 /** 同じ色の丸は、まとめて1回で塗る。弾が増えても重くならない。 */
@@ -293,7 +307,26 @@ function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
   context.stroke()
 }
 
-function drawEffects(context: CanvasRenderingContext2D, { sparks, waves, blasts }: Effects) {
+/** ブロック崩しの全面クリアと同じ見せ方。後ろの星と重なっても読めるように、板を敷く。 */
+function drawBonus(context: CanvasRenderingContext2D, bonus: LifeBonus, score: number, still: boolean) {
+  context.fillStyle = 'rgb(13 22 48 / 0.82)'
+  context.beginPath()
+  context.roundRect(40, 140, FIELD.width - 80, 374, 18)
+  context.fill()
+  drawText(context, '全面クリア！', FIELD.width / 2, 210, '800 46px', GOLD, 'center')
+  drawLifeBonus(context, bonus, score, {
+    font: FONT,
+    text: TEXT,
+    muted: TEXT_MUTED,
+    accent: '#ffb06b',
+    label: '残りの機体',
+    each: BONUS_PER_LIFE,
+    drawLife: (x, y) => drawIcon(context, 'ship', x, y, TEXT, 1.3),
+    still,
+  })
+}
+
+function drawEffects(context: CanvasRenderingContext2D, { sparks, waves, blasts, gains }: Effects) {
   // 敵の弾が見えるように、中は薄く塗り、縁をはっきりさせる
   for (const { x, y, life, reach } of blasts) {
     const radius = reach * (1 - life ** 3 * 0.7)
@@ -318,6 +351,14 @@ function drawEffects(context: CanvasRenderingContext2D, { sparks, waves, blasts 
     context.beginPath()
     context.arc(x, y, reach * (1 - life ** 2), 0, Math.PI * 2)
     context.stroke()
+  }
+  for (const { x, y, life } of gains) {
+    context.globalAlpha = Math.min(life * 2.4, 1)
+    // 画面の左右からはみ出さないようにする
+    const at = { x: Math.min(Math.max(x, 34), FIELD.width - 34), y: y - (1 - life) * 28 }
+    fillCircles(context, [at], 27, '#ffffff')
+    fillCircles(context, [at], 24, ITEM_COLORS.life)
+    drawIcon(context, 'ship', at.x, at.y, '#ffffff', 1.45)
   }
   context.globalAlpha = 1
 }

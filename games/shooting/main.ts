@@ -1,13 +1,15 @@
 import { parseBest } from '../../src/best.ts'
 import { setUpEnding } from '../../src/ending.ts'
+import { bonusNotes, lifeBonusAt, resultAt } from '../../src/lifeBonus.ts'
+import { BONUS_SPOT } from '../../src/lifeBonusView.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
-import { unlockSound } from '../../src/sound.ts'
+import { playNotes, unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { BEST_KEY, RECORDS_KEY, inheritRecords } from './best.ts'
 import { draw } from './draw.ts'
-import { addEffects, advanceEffects, createEffects } from './effects.ts'
+import { addBonusSparks, addEffects, advanceEffects, createEffects } from './effects.ts'
 import { FIELD, STEP } from './field.ts'
 import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step } from './game.ts'
 import type { GameEvent } from './game.ts'
@@ -29,11 +31,12 @@ const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 
 const SOUND_KEY = 'shooting-sound'
 
-/** 「ゲームオーバー」や「全面クリア！」を見せてから、結果を出すまでの時間（ミリ秒）。 */
-const TITLE_MS = 1600
+/** 「ゲームオーバー」を見せてから、結果を出すまでの時間（ミリ秒）。 */
+const OVER_MS = 1600
 /** 動かしている勢いで、結果まで飛ばさないようにする時間（ミリ秒）。 */
 const DEAF_MS = 700
-const ending = setUpEnding(document.querySelector<HTMLElement>('#panel')!, { sound: () => soundOn, deafMs: DEAF_MS })
+const panel = document.querySelector<HTMLElement>('#panel')!
+const ending = setUpEnding(panel, { sound: () => soundOn, deafMs: DEAF_MS })
 
 let state: State = 'ready'
 
@@ -105,13 +108,29 @@ function showEnding() {
   const title = document.querySelector('#panel-title')!
   title.textContent = cleared ? '全面クリア！' : 'ゲームオーバー'
   title.classList.toggle('good', cleared)
-  ending.start(titleDelay(game) * 1000 + TITLE_MS, {
+  ending.start(titleDelay(game) * 1000 + (cleared ? resultAt(game.lives) * 1000 : OVER_MS), {
     label: '今回の得点',
     score: game.score,
     details: cleared ? [[`残りの機体 ${game.lives}機`, `+${BONUS_PER_LIFE * game.lives}`]] : [],
     ...recordPlay(recordBook(), game.score),
     speak: (score) => `${score}点`,
   })
+}
+
+/** 全面クリアのあと、残りを得点に変えている様子。途中で押して結果が出たら、全部変え終えたことにする。 */
+function bonusNow() {
+  if (state !== 'ended' || game.phase !== 'completed') return null
+  return lifeBonusAt(game.lives, BONUS_PER_LIFE, panel.hidden ? endedFor - titleDelay(game) : Infinity)
+}
+
+/** 終わったあとの演出を進め、残りの1機が得点に変わるたびに、音と火花を付ける。 */
+function advanceEnding(seconds: number) {
+  const before = bonusNow()
+  endedFor += seconds
+  const after = bonusNow()
+  if (!before || !after || after.arrived === before.arrived) return
+  if (soundOn) playNotes(bonusNotes(after.arrived))
+  if (!reducedMotion.matches) addBonusSparks(effects, BONUS_SPOT, Math.random)
 }
 
 /** 遊んでいる間に最高得点を書き換えるので、始めたときの最高得点を渡す。 */
@@ -310,13 +329,13 @@ function frame(now: number) {
       if (state === 'playing') react(step(game))
     }
   }
-  if (state === 'ended') endedFor += seconds
+  if (state === 'ended') advanceEnding(seconds)
   if (state !== 'paused') {
     // 次の面へ飛ぶ間は、景色も速く流す
     if (!reducedMotion.matches) sky += seconds * (1 + 7 * boostOf(travelOf(game)))
     advanceEffects(effects, seconds)
   }
-  draw(context, { game, best, effects, sky, still: reducedMotion.matches, message: messageFor(state, game, endedFor) })
+  draw(context, { game, best, bestBefore, bonus: bonusNow(), effects, sky, still: reducedMotion.matches, message: messageFor(state, game, endedFor) })
   const description = describe()
   if (canvas.getAttribute('aria-label') !== description) canvas.setAttribute('aria-label', description)
   showPrompt()

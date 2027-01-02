@@ -4,8 +4,6 @@ import { BLOCK } from './blocks.ts'
 import { comboBonus } from './combo.ts'
 import { drawClearTitle } from './clearTitle.ts'
 import { createComboView } from './comboView.ts'
-import { endingAt, resultAt } from './ending.ts'
-import { BONUS_SPOT, drawBonus } from './endingView.ts'
 import { ENEMY, SHOT } from './enemy.ts'
 import type { Enemy } from './enemy.ts'
 import type { GameEvent } from './events.ts'
@@ -17,16 +15,18 @@ import type { ItemKind } from './item.ts'
 import { FIELD, PADDLE, centerPaddle, directionFromKeys, dragPaddle } from './paddle.ts'
 import { PIECE, breakBlock, movePieces } from './pieces.ts'
 import type { Piece } from './pieces.ts'
-import { playBonus, playSound } from './sound.ts'
+import { playSound } from './sound.ts'
 import { STAGES } from './stages.ts'
 import { WALL } from './wall.ts'
 import type { Wall } from './wall.ts'
 import { load, save } from '../../src/storage.ts'
 import { setUpEnding } from '../../src/ending.ts'
+import { bonusNotes, lifeBonusAt, resultAt } from '../../src/lifeBonus.ts'
+import { BONUS_SPOT, drawLifeBonus } from '../../src/lifeBonusView.ts'
 import { recordPlay } from '../../src/records.ts'
 import type { RecordBook, Records } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
-import { unlockSound } from '../../src/sound.ts'
+import { playNotes, unlockSound } from '../../src/sound.ts'
 import { setUpHelp } from '../../src/help.ts'
 import { drawBadge, drawIcon } from '../../src/icons.ts'
 import type { Icon } from '../../src/icons.ts'
@@ -149,7 +149,7 @@ function update(next: Game) {
 const isFinished = () => game.phase === 'over' || game.phase === 'completed'
 /** 終わったあとに得点に変えるボールの数。 */
 const bonusBalls = () => (game.phase === 'completed' ? game.lives : 0)
-const ending = () => endingAt(bonusBalls(), phaseSeconds)
+const ending = () => lifeBonusAt(bonusBalls(), BONUS_PER_LIFE, phaseSeconds)
 
 /** 終わったあとの演出を進め、ボールが着くたびに音と火花を付ける。 */
 function advanceEnding(seconds: number) {
@@ -158,9 +158,8 @@ function advanceEnding(seconds: number) {
   if (!isFinished()) return
   const after = ending()
   if (after.arrived > before.arrived) {
-    if (soundOn) playBonus(after.arrived)
+    if (soundOn) playNotes(bonusNotes(after.arrived))
     comboView.spark(BONUS_SPOT.x, BONUS_SPOT.y)
-    popup = { text: `+${BONUS_PER_LIFE}`, x: BONUS_SPOT.x + 130, y: BONUS_SPOT.y, life: 1 }
   }
   if (after.part === 'result' && before.part !== 'result') showResult()
 }
@@ -483,7 +482,7 @@ function draw() {
   comboView.drawBack(context)
 
   drawIcon(context, 'star', 27, 27, '#e0a313', 0.85)
-  const { launched, counted, part } = isFinished() ? ending() : endingAt(0, 0)
+  const { launched, counted, part } = isFinished() ? ending() : lifeBonusAt(0, 0, 0)
   // ボーナスは、ボールが着くたびに数え上げる
   const score = game.score - bonusBalls() * BONUS_PER_LIFE + counted
   drawText(String(score), 43, 34, '600 20px', TEXT, 'left')
@@ -491,7 +490,6 @@ function draw() {
   drawText(String(isFinished() ? Math.max(best.before, score) : best.best), 43, 57, '14px', TEXT_MUTED, 'left')
   drawStages(27)
   drawLives(game.lives - launched, FIELD.width - 16, 27)
-  const look = { font: FONT, ballColor: BALL_COLOR, text: TEXT, muted: TEXT_MUTED, still: reducedMotion.matches }
   // 結果は、画面に重ねて出す
   if (isFinished() && part === 'result') return
 
@@ -561,7 +559,23 @@ function draw() {
   } else if (game.phase === 'completed') {
     drawTitle('全面クリア！', 190, 68)
     if (part === 'intro') drawSign('trophy', '#c98a06')
-    else drawBonus(context, ending(), score, look)
+    else {
+      drawLifeBonus(context, ending(), score, {
+        font: FONT,
+        text: TEXT,
+        muted: TEXT_MUTED,
+        accent: '#c2501a',
+        label: '残りのボール',
+        each: BONUS_PER_LIFE,
+        drawLife: (x, y) => {
+          context.fillStyle = BALL_COLOR
+          context.beginPath()
+          context.arc(x, y, 9, 0, Math.PI * 2)
+          context.fill()
+        },
+        still: reducedMotion.matches,
+      })
+    }
   } else if (game.phase === 'over') {
     drawIcon(context, 'dizzy', FIELD.width / 2, 330, BALL_COLOR, 4)
   }

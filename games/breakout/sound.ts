@@ -56,16 +56,6 @@ function comboNotes(combo: number): Note[] {
   }))
 }
 
-/** 残ったボールが count 個目の得点に変わった音。1個ごとに高くなる。 */
-export function bonusNotes(count: number): Note[] {
-  const index = Math.min(count, COMBO_FREQUENCIES.length) - 1
-  return [{ frequency: COMBO_FREQUENCIES[index], to: COMBO_FREQUENCIES[index] * 1.5, seconds: 0.16 }]
-}
-
-export function playBonus(count: number) {
-  playNotes(bonusNotes(count))
-}
-
 export function notesFor(event: GameEvent): Note[] {
   if (event.type === 'combo') return comboNotes(event.combo)
   if (event.type !== 'break') return NOTES[event.type]

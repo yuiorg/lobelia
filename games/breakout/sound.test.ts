@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { checkSounds } from '../../src/soundCheck.ts'
 import { createBlocks } from './blocks.ts'
 import { createEnemy } from './enemy.ts'
-import { bonusNotes, notesFor } from './sound.ts'
+import { notesFor } from './sound.ts'
 import { STAGES } from './stages.ts'
 
 it('どの面のブロックにも音があり、上の段ほど高い', () => {
@@ -28,5 +28,4 @@ const defeat = ['defeat', notesFor({ type: 'defeat', enemy: createEnemy() })]
 const blast = ['blast', notesFor({ type: 'blast', x: 0, y: 0 })]
 const caught = ['catch', notesFor({ type: 'catch', kind: 'wide' })]
 const combos = [2, 5, 11].map((combo) => [`combo ${combo}`, notesFor({ type: 'combo', combo })])
-const bonuses = [1, 5].map((count) => [`bonus ${count}`, bonusNotes(count)])
-checkSounds(Object.fromEntries([...breaks, ...others, defeat, blast, caught, ...combos, ...bonuses]))
+checkSounds(Object.fromEntries([...breaks, ...others, defeat, blast, caught, ...combos]))
