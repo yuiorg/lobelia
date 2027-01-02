@@ -2,13 +2,14 @@ import { drawBadge, drawIcon } from '../../src/icons.ts'
 import type { Icon } from '../../src/icons.ts'
 import { BEAM_HALF_WIDTH, BEAM_LIT_SECONDS, BEAM_WARN_SECONDS, isLit } from './beam.ts'
 import type { Beam } from './beam.ts'
+import { BOMB_RADIUS, BOMB_SECONDS, MAX_BOMB_LEVEL } from './bomb.ts'
 import { drawBoss } from './bossArt.ts'
 import { ENEMIES } from './enemies.ts'
 import type { Enemy, Kind } from './enemies.ts'
 import type { Effects } from './effects.ts'
 import { FIELD } from './field.ts'
 import type { Point } from './field.ts'
-import type { Game, Item } from './game.ts'
+import type { Game, Item, ItemKind } from './game.ts'
 import { BULLET_RADIUS } from './pattern.ts'
 import { PLAYER } from './player.ts'
 import { SKIES, drawScenery } from './scenery.ts'
@@ -81,6 +82,7 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
   drawScenery(context, game.stage, sky, { travel, boost, still })
   drawShots(context, game.shots)
   for (const item of game.items) drawItem(context, item)
+  for (const { x, y, age } of game.bombs) drawBomb(context, x, y, age)
   for (const enemy of game.enemies) {
     if (enemy === game.boss) drawBoss(context, enemy, game.stage, game.player, shake(game, still))
     else drawEnemy(context, enemy)
@@ -90,7 +92,6 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
   if (game.phase !== 'over') drawPlayer(context, game, boost)
   // よけるための物なので、ほかの何よりも手前に描く
   drawBullets(context, game.bullets)
-  if (effects.bomb) drawBombSign(context, effects.bomb, still)
   if (travel > 0) drawRoute(context, game.stage, travel, still)
   drawStatus(context, game, best)
   if (message) drawMessage(context, message)
@@ -245,10 +246,22 @@ function shake({ phase, time }: Game, still: boolean): Point {
   return { x: Math.sin(time * 47) * (1 + time * 1.5), y: Math.cos(time * 39) * (1 + time) }
 }
 
+const ITEM_COLORS: Record<ItemKind, string> = { power: '#17804f', bomb: '#2f6fc4', life: '#c2501f' }
+
+/** 飛んでいるボム。自機の弾と同じ青で、敵の弾と見まちがえないようにする。 */
+function drawBomb(context: CanvasRenderingContext2D, x: number, y: number, age: number) {
+  fillCircles(context, [{ x, y }], BOMB_RADIUS + 5 + Math.sin(age * 30) * 2, 'rgb(143 211 255 / 0.35)')
+  fillCircles(context, [{ x, y }], BOMB_RADIUS, '#2f6fc4')
+  context.strokeStyle = '#ffffff'
+  context.lineWidth = 2
+  context.stroke()
+  drawIcon(context, 'bomb', x, y, '#ffffff', 0.65)
+}
+
 function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
   fillCircles(context, [{ x, y }], 15, '#ffffff')
-  fillCircles(context, [{ x, y }], 13, kind === 'power' ? '#17804f' : '#2f6fc4')
-  if (kind === 'bomb') return drawIcon(context, 'bomb', x, y, '#ffffff', 0.8)
+  fillCircles(context, [{ x, y }], 13, ITEM_COLORS[kind])
+  if (kind !== 'power') return drawIcon(context, kind === 'bomb' ? 'bomb' : 'ship', x, y, '#ffffff', 0.8)
   context.strokeStyle = '#ffffff'
   context.lineWidth = 3
   context.beginPath()
@@ -260,32 +273,18 @@ function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
   context.stroke()
 }
 
-/** 使ったボムの絵と言葉。機体のすぐ上に、弾むように出す。 */
-function drawBombSign(context: CanvasRenderingContext2D, { x, y, life }: { x: number; y: number; life: number }, still: boolean) {
-  const shown = 1 - life
-  const size = still || shown > 0.22 ? 1 : 1 + 0.5 * Math.sin((shown / 0.22) * Math.PI)
-  context.save()
-  context.globalAlpha = Math.min(life / 0.25, 1)
-  // 左右の端でも、上の端でも、はみ出さないようにする
-  context.translate(Math.min(Math.max(x, 90), FIELD.width - 90), Math.max(y - 62, 130))
-  context.scale(size, size)
-  context.fillStyle = '#2f6fc4'
-  context.strokeStyle = '#ffffff'
-  context.lineWidth = 3
-  context.beginPath()
-  context.roundRect(-74, -24, 148, 48, 24)
-  context.fill()
-  context.stroke()
-  drawIcon(context, 'bomb', -44, 0, '#ffffff', 1.3)
-  drawText(context, 'ボム！', 18, 10, '800 28px', '#ffffff', 'center')
-  context.restore()
-}
-
-function drawEffects(context: CanvasRenderingContext2D, { sparks, waves, flash }: Effects) {
-  if (flash > 0) {
-    context.globalAlpha = flash * 0.55
-    context.fillStyle = '#bfe6ff'
-    context.fillRect(0, 0, FIELD.width, FIELD.height)
+function drawEffects(context: CanvasRenderingContext2D, { sparks, waves, blasts }: Effects) {
+  // 敵の弾が見えるように、中は薄く塗り、縁をはっきりさせる
+  for (const { x, y, life, reach } of blasts) {
+    const radius = reach * (1 - life ** 3 * 0.7)
+    context.globalAlpha = life * 0.4
+    fillCircles(context, [{ x, y }], radius, '#8fd3ff')
+    context.globalAlpha = life
+    context.strokeStyle = '#e4f5ff'
+    context.lineWidth = 2 + life * 6
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.stroke()
   }
   for (const { x, y, size, life, color } of sparks) {
     context.globalAlpha = life
@@ -318,14 +317,14 @@ function drawText(
   context.fillText(text, x, y)
 }
 
-function drawStatus(context: CanvasRenderingContext2D, { score, stage, lives, bombs, boss }: Game, best: number) {
+function drawStatus(context: CanvasRenderingContext2D, { score, stage, lives, bombLevel, fuse, boss }: Game, best: number) {
   drawIcon(context, 'star', 26, 25, GOLD, 0.85)
   drawText(context, String(score), 42, 32, '600 20px', TEXT, 'left')
   drawIcon(context, 'crown', 26, 49, TEXT_MUTED, 0.65)
   drawText(context, String(best), 42, 54, '15px', TEXT_MUTED, 'left')
   drawStages(context, stage)
   drawCount(context, 'ship', lives, 25, TEXT)
-  drawCount(context, 'bomb', bombs, 49, '#8fc0ff')
+  drawCharge(context, bombLevel, 1 - fuse / BOMB_SECONDS)
   if (boss) drawBossHealth(context, stage, boss.hp / boss.maxHp)
 }
 
@@ -359,6 +358,22 @@ function drawStages(context: CanvasRenderingContext2D, stage: number) {
     const x = FIELD.width / 2 + (i - (STAGES.length - 1) / 2) * 20
     fillCircles(context, [{ x, y: 25 }], i === stage ? 7 : 4, i <= stage ? '#8fd3ff' : '#6b7fa8')
   })
+}
+
+/** 次のボムまでを輪で、ボムの強さを点の数で見せる。 */
+function drawCharge(context: CanvasRenderingContext2D, level: number, charge: number) {
+  const [x, y] = [FIELD.width - 27, 51]
+  context.lineWidth = 3
+  for (const [part, color] of [[1, '#3d4f7c'], [charge, '#8fd3ff']] as const) {
+    context.strokeStyle = color
+    context.beginPath()
+    context.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part)
+    context.stroke()
+  }
+  drawIcon(context, 'bomb', x, y, '#8fc0ff', 0.6)
+  for (let i = 0; i < MAX_BOMB_LEVEL; i++) {
+    fillCircles(context, [{ x: x - 52 + i * 10, y }], 3, i < level ? '#8fd3ff' : '#3d4f7c')
+  }
 }
 
 /** 右上に、数だけ絵を並べる。多いときと 0 のときは、絵1つと数字にする。 */

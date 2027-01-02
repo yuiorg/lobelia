@@ -7,7 +7,7 @@ import type { Game } from './game.ts'
 import { BULLET_RADIUS } from './pattern.ts'
 import { PLAYER, START, clampToField, keyMove } from './player.ts'
 
-/** テストで使う自動操縦。ボムを使わず、キーで動ける速さだけでよけ、面が無理なく終えられるかを確かめる。 */
+/** テストで使う自動操縦。キーで動ける速さだけでよけ、面が無理なく終えられるかを確かめる。 */
 const DIRECTIONS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => ({ x, y })))
 /** 何秒先まで、弾の動きを読むか。 */
 const LOOK_AHEAD = Array.from({ length: 10 }, (_, i) => (i + 1) * 0.06)
@@ -57,8 +57,6 @@ export function autoplay(thinkSteps: number, endless = false): Result {
       direction = DIRECTIONS.map((d) => ({ d, cost: cost(game, d, goal) })).reduce((a, b) => (b.cost < a.cost ? b : a)).d
     }
     movePlayer(game, keyMove(direction.x, direction.y, false, STEP))
-    // 当たったときに自動で使われないよう、拾ったボムも捨てる
-    game.bombs = 0
     if (step(game).some(({ type }) => type === 'hurt')) hurt++
     // 何回当たるかを最後まで数えるときは、残りを減らさない
     if (endless) game.lives = 3

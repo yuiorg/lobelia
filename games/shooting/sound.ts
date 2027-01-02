@@ -33,7 +33,13 @@ export const SOUNDS: Record<Sound, Note[]> = {
     { frequency: 587, seconds: 0.09 },
     { frequency: 784, at: 0.08, seconds: 0.16 },
   ],
-  bombed: [{ frequency: 880, to: 165, seconds: 0.5 }],
+  life: [
+    { frequency: 523, seconds: 0.09 },
+    { frequency: 659, at: 0.08, seconds: 0.09 },
+    { frequency: 1047, at: 0.16, seconds: 0.2 },
+  ],
+  // 何秒かおきに鳴るので、短く低い音にする
+  bombed: [{ frequency: 294, to: 110, seconds: 0.3 }],
   hurt: [{ frequency: 440, to: 147, seconds: 0.4 }],
   warning: [
     { frequency: 440, seconds: 0.18 },

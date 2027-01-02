@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
+import { BOMB_RADIUS, BOMB_SECONDS } from '../games/shooting/bomb.ts'
 import { FIELD } from '../games/shooting/field.ts'
+import { LIVES } from '../games/shooting/game.ts'
 import { BULLET_RADIUS } from '../games/shooting/pattern.ts'
 import { PLAYER, START } from '../games/shooting/player.ts'
 import { COUNT_MS } from '../src/ending.ts'
@@ -80,13 +82,14 @@ test('難しさごとに残っていた記録を、1つにまとめて引き継�
   expect(await readRecords(page)).toEqual(['最高記録: 1位 9000点、2位 4000点、3位 2000点。直近3回: 前回 2000点、2回前 9000点'])
 })
 
-test('ボムは使うたびに減り、なくなると使えない', async ({ page }) => {
+test('ボムは、操作しなくても一定の間隔で撃ち出す', async ({ page }) => {
+  // 飛んでいるボムは、ほかの絵と半径が違う
+  const flying = async () => (await drawn(page, 'arc')).some(([, , radius]) => radius === BOMB_RADIUS)
   await page.keyboard.press('Space')
-  for (const rest of ['ボム 0', 'ボム 0']) {
-    await page.keyboard.press('Space')
-    await page.clock.runFor(100)
-    expect(await described(page)).toContain(rest)
-  }
+  await page.clock.runFor(BOMB_SECONDS * 1000 - 300)
+  expect(await flying()).toBe(false)
+  await page.clock.runFor(600)
+  expect(await flying()).toBe(true)
 })
 
 test('当たり続けるとゲームオーバーになり、もう一度遊べる', async ({ page }) => {
@@ -106,7 +109,7 @@ test('当たり続けるとゲームオーバーになり、もう一度遊べ�
   await page.locator('#again').click()
   await expect(page.locator('#panel')).toBeHidden()
   await page.clock.runFor(50)
-  expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', '残り 3', 'ボム 1']))
+  expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', `残り ${LIVES}`, 'ボムの強さ 1']))
   expect(await described(page)).not.toContain('ゲームオーバー')
 })
 
@@ -146,7 +149,6 @@ test('PキーとEscキーと、別のタブへ移ったときに、一時停止�
     await page.clock.runFor(50)
     expect(await described(page)).not.toContain('一時停止中')
   }
-  expect(await described(page), '再開の操作でボムを使わない').toContain('ボム 1')
 })
 
 test.describe('スマホ', () => {
@@ -203,20 +205,5 @@ test.describe('スマホ', () => {
       await page.clock.runFor(200)
       await expect(prompt).toBeVisible()
     }
-  })
-
-  test('当たる瞬間に、指を離さなくてもボムが自動で使われる', async ({ page }) => {
-    const finger = await createFinger(page)
-    const center = await centerOf(page, '#game')
-    await finger.down(center)
-    await finger.up()
-    await finger.down(center)
-    await expect
-      .poll(async () => (await page.clock.runFor(200), described(page)), { intervals: [0] })
-      .toContain('ボム 0')
-    expect(await described(page)).toContain('残り 3')
-    expect(await drawnTexts(page), '使われたことを、言葉でも見せる').toContain('ボム！')
-    await page.clock.runFor(3000)
-    expect(await drawnTexts(page)).not.toContain('ボム！')
   })
 })

@@ -7,9 +7,9 @@ import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { BEST_KEY, RECORDS_KEY, inheritRecords } from './best.ts'
 import { draw } from './draw.ts'
-import { BOMB_HOLD_SECONDS, addEffects, advanceEffects, createEffects, showBomb } from './effects.ts'
+import { addEffects, advanceEffects, createEffects } from './effects.ts'
 import { FIELD, STEP } from './field.ts'
-import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
+import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step } from './game.ts'
 import type { GameEvent } from './game.ts'
 import { messageFor, promptFor, titleDelay } from './message.ts'
 import type { State } from './message.ts'
@@ -43,8 +43,6 @@ let best = parseBest(load(BEST_KEY))
 /** 今のゲームを始めたときの最高得点。 */
 let bestBefore = best
 let effects = createEffects()
-/** ボムが使われたことに気づけるように、ゲームを止めておく残りの秒数。 */
-let hold = 0
 /** 終わってからの秒数。 */
 let endedFor = 0
 /** 星が流れた秒数。 */
@@ -81,7 +79,6 @@ function setState(next: State) {
 function reset() {
   game = createGame()
   effects = createEffects()
-  hold = 0
   // 保存できないブラウザでも、開いている間の最高得点は残す
   best = Math.max(best, parseBest(load(BEST_KEY)))
   ending.close()
@@ -95,11 +92,6 @@ function react(events: readonly GameEvent[]) {
   if (soundOn) soundsFor(events).forEach(playSound)
   // 動きを減らす設定の人には、飛び散る演出を出さない
   if (!reducedMotion.matches) for (const event of events) addEffects(effects, event, Math.random)
-  for (const event of events) {
-    if (event.type !== 'bombed') continue
-    showBomb(effects, event)
-    hold = BOMB_HOLD_SECONDS
-  }
   updateBest()
   if (game.phase === 'over' || game.phase === 'completed') {
     endedFor = 0
@@ -145,10 +137,6 @@ document.querySelector('#again')!.addEventListener('click', () => {
   press()
 })
 
-function bomb() {
-  if (state === 'playing') react(useBomb(game))
-}
-
 function togglePause() {
   if (state === 'playing') setState('paused')
   else if (state === 'paused') setState('playing')
@@ -188,8 +176,7 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault()
     if (event.repeat) return
     usesTouch = false
-    if (state === 'playing') bomb()
-    else press()
+    press()
   } else if ((event.key === 'p' || event.key === 'P' || event.key === 'Escape') && !event.repeat) togglePause()
 })
 window.addEventListener('keyup', (event) => keys.delete(event.key))
@@ -219,8 +206,7 @@ for (const target of [canvas, promptButton]) {
   target.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' || event.button !== 0) return
     usesTouch = false
-    if (state === 'playing') bomb()
-    else press()
+    press()
   })
 }
 
@@ -279,7 +265,7 @@ function resize() {
 
 /** 画面は絵で伝えるので、画面を読み上げる人のために、同じことを文でも持たせる。 */
 function describe(): string {
-  const { score, stage, lives, bombs, phase } = game
+  const { score, stage, lives, bombLevel, phase } = game
   const now =
     state === 'ready' ? '開始待ち'
     : state === 'paused' ? '一時停止中'
@@ -288,7 +274,7 @@ function describe(): string {
     : phase === 'cleared' ? `${stage + 2}面へ移動中`
     : game.boss ? 'ボスと対戦中'
     : 'プレイ中'
-  return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボム ${bombs}`
+  return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボムの強さ ${bombLevel}`
 }
 
 /**
@@ -316,10 +302,9 @@ function frame(now: number) {
   previous = now
   // 60Hzの画面でのわずかなずれは無視し、1回の描画でちょうど1回ずつ進めて、動きをなめらかにする
   if (Math.abs(seconds - STEP) < 0.002) seconds = STEP
-  if (hold > 0 && state === 'playing') hold -= seconds
-  else if (canMove() && !isWaitingForFinger()) {
+  if (canMove() && !isWaitingForFinger()) {
     rest += seconds
-    while (canMove() && hold <= 0 && rest >= STEP - 1e-9) {
+    while (canMove() && rest >= STEP - 1e-9) {
       rest -= STEP
       moveByKeys()
       if (state === 'playing') react(step(game))

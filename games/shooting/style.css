@@ -107,6 +107,10 @@ canvas {
   background: #17804f;
 }
 
+.items .item.life {
+  background: #c2501f;
+}
+
 .items .item.bomb {
   background: #2f6fc4;
 }

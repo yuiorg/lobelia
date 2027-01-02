@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { autoplay } from './autopilot.ts'
 import { BEAM_LIT_SECONDS, BEAM_WARN_SECONDS } from './beam.ts'
+import { BOMB_DAMAGE, BOMB_SECONDS, MAX_BOMB_LEVEL, reachOf } from './bomb.ts'
 import { createEnemy } from './enemies.ts'
 import { FIELD, STEP } from './field.ts'
-import { BOMBS, BONUS_PER_LIFE, CLEARED_SECONDS, DYING_SECONDS, LIVES, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
+import { BONUS_PER_LIFE, CLEARED_SECONDS, DYING_SECONDS, LIVES, createGame, movePlayer, placePlayer, step } from './game.ts'
 import type { Game, GameEvent } from './game.ts'
 import { MAX_POWER, PLAYER } from './player.ts'
 import { STAGES } from './stages.ts'
@@ -32,36 +33,25 @@ describe('自機', () => {
   it('弾が当たると残りと強さが減り、弾が消え、しばらく当たらない', () => {
     const game = createGame()
     game.power = 3
-    game.bombs = 0
     game.bullets = [bulletAt(game.player)]
     expect(step(game).map(({ type }) => type)).toEqual(['hurt'])
-    expect(game).toMatchObject({ lives: 2, power: 2, bombs: 0, bullets: [] })
+    expect(game).toMatchObject({ lives: LIVES - 1, power: 2, bullets: [] })
 
     game.bullets = [bulletAt(game.player)]
     expect(step(game)).toEqual([])
-    expect(game.lives).toBe(2)
-  })
-
-  it('ボムがあれば、当たる代わりに自動で使い、残りも強さも減らない', () => {
-    const game = createGame()
-    game.power = 3
-    game.bullets = [bulletAt(game.player), bulletAt({ x: 10, y: 10 })]
-    expect(step(game).map(({ type }) => type)).toEqual(['bombed'])
-    expect(game).toMatchObject({ lives: LIVES, power: 3, bombs: BOMBS - 1, bullets: [] })
-    expect(game.safe).toBeGreaterThan(1)
+    expect(game.lives).toBe(LIVES - 1)
   })
 
   it('弾が機体の端をかすめただけでは当たらない', () => {
     const game = createGame()
     game.bullets = [bulletAt({ x: game.player.x + 12, y: game.player.y })]
     step(game)
-    expect(game.lives).toBe(3)
+    expect(game.lives).toBe(LIVES)
   })
 
   it('残りがなくなるとゲームオーバーになり、もう進まない', () => {
     const game = createGame()
     game.lives = 1
-    game.bombs = 0
     game.bullets = [bulletAt(game.player)]
     expect(step(game).map(({ type }) => type)).toEqual(['hurt', 'over'])
     const { x } = game.player
@@ -105,14 +95,46 @@ describe('敵とアイテム', () => {
     expect(game).toMatchObject({ power: MAX_POWER, score: 500, items: [] })
   })
 
-  it('ボムは弾を消して敵を傷つけ、使い切ると使えない', () => {
+  it('ボムのアイテムで爆発が広がり、最大なら得点になる。機体のアイテムで残りが増える', () => {
     const game = createGame()
-    game.enemies = [createEnemy('scout', 100, 1, 130), createEnemy('heavy', 300, 1, 130)]
-    game.bullets = [bulletAt({ x: 10, y: 10 })]
-    expect(useBomb(game).map(({ type }) => type)).toEqual(['bombed', 'kill'])
-    expect(game).toMatchObject({ bullets: [], bombs: BOMBS - 1, enemies: [{ kind: 'heavy', hp: 15 }] })
-    game.bombs = 0
-    expect(useBomb(game)).toEqual([])
+    for (let level = 2; level <= MAX_BOMB_LEVEL; level++) {
+      game.items = [{ kind: 'bomb', ...game.player }]
+      step(game)
+      expect(game.bombLevel).toBe(level)
+      expect(reachOf(level)).toBeGreaterThan(reachOf(level - 1))
+    }
+    game.items = [{ kind: 'bomb', ...game.player }, { kind: 'life', ...game.player }]
+    step(game)
+    expect(game).toMatchObject({ bombLevel: MAX_BOMB_LEVEL, score: 500, lives: LIVES + 1 })
+  })
+})
+
+describe('ボム', () => {
+  it('一定の間隔で自動で撃ち出し、しばらく飛ぶと爆発する', () => {
+    const game = createGame()
+    const bursts = []
+    for (let steps = 1; steps * STEP < BOMB_SECONDS * 3 + 2; steps++) {
+      game.enemies = []
+      game.bullets = []
+      for (const event of step(game)) if (event.type === 'bombed') bursts.push(steps * STEP)
+    }
+    expect(bursts).toHaveLength(3)
+    expect(bursts[1] - bursts[0]).toBeCloseTo(BOMB_SECONDS, 1)
+    expect(bursts[2] - bursts[1]).toBeCloseTo(BOMB_SECONDS, 1)
+  })
+
+  it('敵に触れると爆発し、範囲の中の敵を傷つけて弾を消す。範囲の外には届かない', () => {
+    const game = createGame()
+    const at = { x: 60, y: 300 }
+    const near = { ...createEnemy('heavy', at.x, 1, 0), y: at.y, age: 0 }
+    near.age = (at.y + 30) / 48
+    game.enemies = [near]
+    game.bullets = [bulletAt({ x: at.x + 60, y: at.y }), bulletAt({ x: at.x + 300, y: at.y })]
+    game.bombs = [{ ...at, age: 0 }]
+    const events = step(game)
+    expect(events).toEqual([expect.objectContaining({ type: 'bombed', reach: reachOf(1), bullets: [expect.objectContaining({ x: at.x + 60 })] })])
+    expect(near.hp).toBe(near.maxHp - BOMB_DAMAGE)
+    expect(game.bullets).toHaveLength(1)
   })
 })
 
@@ -141,7 +163,6 @@ describe('光線', () => {
   /** 自機から dx だけ離れた光線が、何秒後に当たったか。当たらなければ null。 */
   const hitAt = (dx: number) => {
     const game = createGame()
-    game.bombs = 0
     game.beams = [{ x: game.player.x + dx, age: 0 }]
     for (let steps = 1; game.beams.length > 0; steps++) {
       if (step(game).some(({ type }) => type === 'hurt')) return steps * STEP
@@ -154,13 +175,10 @@ describe('光線', () => {
     expect(hitAt(25)).toBeNull()
   })
 
-  it('光り終わると消え、ボムでも消せる', () => {
+  it('光り終わると消える', () => {
     const game = createGame()
     game.beams = [{ x: 20, age: 0 }]
     run(game, BEAM_WARN_SECONDS + BEAM_LIT_SECONDS + 0.1)
-    expect(game.beams).toEqual([])
-    game.beams = [{ x: 20, age: 0 }]
-    useBomb(game)
     expect(game.beams).toEqual([])
   })
 
@@ -188,7 +206,7 @@ describe('ボスと面', () => {
     boss.hp = 0
     expect(step(game).map(({ type }) => type)).toEqual(['beaten'])
     expect(run(game, DYING_SECONDS + STEP).slice(-2).map(({ type }) => type)).toEqual(['kill', 'cleared'])
-    expect(game.items.map(({ kind }) => kind), '次の面のために、ボムを1つ落とす').toContain('bomb')
+    expect(game.items.map(({ kind }) => kind), '残りが1つ増えるアイテムを落とす').toContain('life')
     run(game, CLEARED_SECONDS + 0.1)
     expect(game).toMatchObject({ phase: 'playing', stage: 1, boss: null })
   })
@@ -202,14 +220,15 @@ describe('ボスと面', () => {
     const events = run(game, DYING_SECONDS - 0.2)
     expect(new Set(events.map(({ type }) => type))).toEqual(new Set(['blast']))
     expect(events.length).toBeGreaterThan(8)
-    expect(game).toMatchObject({ phase: 'dying', lives: 3, bullets: [], boss })
+    expect(game).toMatchObject({ phase: 'dying', lives: LIVES, bullets: [], boss })
   })
 
   it('現れる途中のボスには、弾もボムも効かない', () => {
     const game = createGame()
     game.time = 1000
     step(game)
-    useBomb(game)
+    game.bombs = [{ x: game.boss!.x, y: game.boss!.y, age: 0 }]
+    expect(step(game).map(({ type }) => type)).toContain('bombed')
     expect(game.boss!.hp).toBe(game.boss!.maxHp)
   })
 
@@ -219,12 +238,12 @@ describe('ボスと面', () => {
     const before = game.score
     run(game, DYING_SECONDS + 0.1)
     expect(game.phase).toBe('completed')
-    expect(game.score).toBe(before + 5000 + 3 * BONUS_PER_LIFE)
+    expect(game.score).toBe(before + 5000 + LIVES * BONUS_PER_LIFE)
   })
 })
 
 describe('自動操縦で最後まで遊ぶ', () => {
-  it('ボムを使わなくても、よけるだけで全面クリアできる', () => {
+  it('よけるだけで全面クリアできる', () => {
     const { game, seconds } = autoplay(6)
     expect(game.phase).toBe('completed')
     // 長すぎず短すぎない
