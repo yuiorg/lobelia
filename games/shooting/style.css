@@ -1,4 +1,5 @@
 @import '../../src/base.css';
+@import '../../src/prompt.css';
 
 html {
   user-select: none;
@@ -15,7 +16,7 @@ html.playing * {
 }
 
 main {
-  /* 画面の高さに収まる幅にする。画面の縦横比は 2:3 */
+  /* 画面の高さに収まる幅にする。画面の縦横比は 2:3。下には、指を置いて動かす場所を残す */
   width: min(100% - 32px, 480px, max((100dvh - 200px) * 2 / 3, 200px));
   min-height: 100dvh;
   margin: 0 auto;
@@ -46,19 +47,6 @@ button {
   cursor: pointer;
 }
 
-#pause {
-  display: block;
-  margin: 0 auto 8px;
-  padding: 6px 24px;
-  border-radius: 8px;
-  font-size: 0.875rem;
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 /* 結果の画面は、ゲームの画面に重ねる */
 .stage {
   position: relative;
@@ -77,38 +65,6 @@ canvas {
   cursor: none;
 }
 
-/* 指を置く場所の目印。左上の角が円の中心に来る */
-#guide {
-  position: fixed;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-}
-
-#guide::before {
-  content: '';
-  position: absolute;
-  width: 56px;
-  height: 56px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: rgb(47 111 196 / 0.55);
-  box-shadow: 0 0 0 2px #22304a;
-  translate: -50% -50%;
-}
-
-#guide span {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 2px 10px;
-  border-radius: 999px;
-  color: #fff;
-  font-size: 1.25rem;
-  line-height: 1;
-  background: #22304a;
-}
-
 /* 横向きのスマホでは、画面が小さくなりすぎないように、部品を左に置く */
 @media (orientation: landscape) and (max-height: 500px) {
   main {
@@ -122,6 +78,12 @@ canvas {
 
   .stage {
     grid-area: 1 / 2 / 4 / 3;
+  }
+
+  /* 案内は、左の空いた所の真ん中に出す */
+  #prompt {
+    bottom: 64px;
+    left: calc(50% - (100dvh - 24px) / 3 - 12px);
   }
 }
 

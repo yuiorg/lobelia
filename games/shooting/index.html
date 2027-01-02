@@ -18,9 +18,6 @@
           <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
-      <div class="controls">
-        <button id="pause" type="button" disabled></button>
-      </div>
       <div class="stage">
         <canvas id="game" role="img" aria-label="シューティングの画面"></canvas>
         <div id="panel" class="ending" role="dialog" aria-labelledby="panel-title" hidden>
@@ -31,13 +28,14 @@
           </div>
         </div>
       </div>
+      <p id="prompt"></p>
     </main>
-    <div id="guide" aria-hidden="true" hidden><span data-icon="drag"></span></div>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
       <ul class="items">
         <li class="for-mouse"><span><i data-icon="arrows"></i>／<i data-icon="move"></i></span>動かす。Shiftキーで、ゆっくり</li>
-        <li class="for-touch"><span data-icon="drag"></span>動かす。指を離すと止まる</li>
+        <li class="for-mouse"><span data-icon="click"></span>クリックかスペースキーで、始める</li>
+        <li class="for-touch"><span data-icon="drag"></span>指で上下左右に動かすと、始まる。離すと止まる</li>
         <li><span><i class="core"></i></span>弾がこの点に当たると、残りが1つ減る</li>
         <li><span><i class="beam"></i></span>赤い線の場所に、少しあとで光線が来る</li>
         <li><span><i class="item bomb" data-icon="bomb"></i></span>当たる瞬間に、自動で守ってくれる</li>

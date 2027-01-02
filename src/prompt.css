@@ -1,0 +1,75 @@
+/* 次にする操作の案内（#prompt）。指の届きやすい画面の下に、ボタンの形で出す。動かす物に重ならない高さにする */
+#prompt {
+  position: fixed;
+  bottom: max(12px, (100dvh - 640px) * 0.25);
+  left: 50%;
+  width: max-content;
+  margin: 0;
+  padding: 10px 28px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  background: var(--accent);
+  box-shadow: 0 4px 14px rgb(34 48 74 / 0.25);
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.15s,
+    visibility 0.15s;
+}
+
+#prompt.shown {
+  visibility: visible;
+  opacity: 1;
+  animation: invite 1.4s ease-in-out infinite;
+}
+
+/* 指で動かす案内は、左右に動いてみせる */
+#prompt.slide::before {
+  margin-right: 14px;
+  content: '‹';
+}
+
+#prompt.slide::after {
+  margin-left: 14px;
+  content: '›';
+}
+
+#prompt.slide.shown {
+  animation: slide 2s ease-in-out infinite;
+}
+
+@keyframes slide {
+  25% {
+    transform: translateX(calc(-50% - 28px));
+  }
+
+  75% {
+    transform: translateX(calc(-50% + 28px));
+  }
+}
+
+@keyframes invite {
+  50% {
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #prompt.shown,
+  #prompt.slide.shown {
+    animation: none;
+  }
+}
+
+/* 横向きのスマホでは、動かす物を隠さないように小さくする */
+@media (max-height: 480px) {
+  #prompt {
+    bottom: 4px;
+    padding: 2px 20px;
+    font-size: 0.875rem;
+  }
+}

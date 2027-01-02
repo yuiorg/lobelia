@@ -18,7 +18,6 @@ import { boostOf, travelOf } from './travel.ts'
 const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif"
 const TEXT = '#f2f6ff'
 const TEXT_MUTED = '#b3c1dc'
-const GOOD = '#a8f0c0'
 const GOLD = '#f2c14e'
 const LINE = '#0d1630'
 
@@ -57,10 +56,8 @@ const SHAPES: Record<Exclude<Kind, 'boss'>, readonly (readonly [number, number])
 /** 画面の中央に出す知らせ。 */
 export type Message = {
   sign: Icon
-  /** 何が起きたかを伝える短い言葉。 */
-  title: string
-  /** 次にする操作。 */
-  prompt?: string
+  /** 絵だけでは伝わらないときに添える、短い言葉。 */
+  title?: string
 }
 
 export type View = {
@@ -350,18 +347,16 @@ function drawCount(context: CanvasRenderingContext2D, icon: Icon, count: number,
 
 const SIGN_COLORS: Partial<Record<Icon, string>> = { ship: '#2f6fc4', trophy: '#c98a06', dizzy: '#b8323f' }
 
-function drawMessage(context: CanvasRenderingContext2D, { sign, title, prompt }: Message) {
+function drawMessage(context: CanvasRenderingContext2D, { sign, title }: Message) {
   const x = FIELD.width / 2
-  let y = 270
+  const y = 270
   // 後ろの敵や弾と重なっても読めるように、板を敷く
   context.fillStyle = 'rgb(13 22 48 / 0.82)'
   context.beginPath()
-  context.roundRect(x - 150, y - 64, 300, 176 + (prompt ? 48 : 0), 16)
+  const width = title ? 300 : 128
+  context.roundRect(x - width / 2, y - 64, width, title ? 176 : 128, 16)
   context.fill()
   if (sign === 'dizzy') drawIcon(context, sign, x, y, SIGN_COLORS.dizzy!, 3.8)
   else drawBadge(context, sign, x, y, SIGN_COLORS[sign] ?? '#5b6b86', 42)
-  y += 86
-  drawText(context, title, x, y, '700 32px', TEXT, 'center')
-  y += 34
-  if (prompt) drawText(context, prompt, x, y + 16, '700 24px', GOOD, 'center')
+  if (title) drawText(context, title, x, y + 86, '700 32px', TEXT, 'center')
 }

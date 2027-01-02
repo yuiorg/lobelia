@@ -30,12 +30,10 @@ test.beforeEach(({ page }) => openGame(page, 'shooting'))
 
 test('スペースキーで始まり、矢印キーとマウスで動く', async ({ page }) => {
   expect(await described(page)).toContain('開始待ち')
-  expect(await drawnTexts(page)).toContain('クリックでスタート')
-  await page.keyboard.press('ArrowLeft')
-  await page.clock.runFor(500)
-  expect(await player(page), '始めるまでは動かない').toEqual(START)
-
+  await expect(page.locator('#prompt')).toHaveText('クリックかスペースキーで開始')
   await page.keyboard.press('Space')
+  await page.clock.runFor(50)
+  await expect(page.locator('#prompt'), '遊んでいる間は、案内を消す').toBeHidden()
   await page.keyboard.down('ArrowLeft')
   await page.clock.runFor(300)
   await page.keyboard.up('ArrowLeft')
@@ -131,11 +129,9 @@ test('遊び方を開いている間は止まり、キーを押してもゲー�
   expect(await described(page)).not.toContain('一時停止中')
 })
 
-test('ボタンとPキーと、別のタブへ移ったときに、一時停止する', async ({ page }) => {
-  const pause = page.locator('#pause')
-  await expect(pause).toBeDisabled()
+test('PキーとEscキーと、別のタブへ移ったときに、一時停止する', async ({ page }) => {
   await page.keyboard.press('Space')
-  for (const stop of [() => pause.click(), () => page.keyboard.press('p'), () => hidePage(page)]) {
+  for (const stop of [() => page.keyboard.press('p'), () => page.keyboard.press('Escape'), () => hidePage(page)]) {
     await page.clock.runFor(100)
     await stop()
     await page.keyboard.down('ArrowLeft')
@@ -145,7 +141,7 @@ test('ボタンとPキーと、別のタブへ移ったときに、一時停止�
     await page.keyboard.up('ArrowLeft')
     expect(await player(page)).toEqual(stopped)
     expect(await described(page)).toContain('一時停止中')
-    await expect(pause).toHaveAccessibleName('再開')
+    await expect(page.locator('#prompt')).toHaveText('クリックかスペースキーで再開')
     await page.keyboard.press('Space')
     await page.clock.runFor(50)
     expect(await described(page)).not.toContain('一時停止中')
@@ -156,41 +152,39 @@ test('ボタンとPキーと、別のタブへ移ったときに、一時停止�
 test.describe('スマホ', () => {
   test.use(PHONE)
 
-  test('タップで始まり、指をすべらせた分だけ動く', async ({ page }) => {
+  test('案内の上で指を動かすと、始まって、指の動きに合わせて動く', async ({ page }) => {
     const finger = await createFinger(page)
-    const center = await centerOf(page, '#game')
-    await finger.swipe(center, -60, 0)
+    await expect(page.locator('#prompt')).toHaveText('指で上下左右に動かす')
+    const from = await centerOf(page, '#prompt')
+    await finger.down(from)
+    await finger.move({ x: from.x - 15, y: from.y })
     await page.clock.runFor(50)
-    expect(await described(page), 'すべらせただけでは始まらない').toContain('開始待ち')
-    expect(await drawnTexts(page)).toContain('タップでスタート')
-
-    await finger.down(center)
-    await finger.up()
-    await page.clock.runFor(500)
-    expect(await player(page)).toEqual(START)
-    await finger.swipe(center, -60, -30)
-    await page.clock.runFor(50)
+    expect(await described(page), '少し触れただけでは始まらない').toContain('開始待ち')
+    await finger.move({ x: from.x - 60, y: from.y - 30 })
+    await page.clock.runFor(200)
+    expect(await described(page)).toContain('プレイ中')
+    await expect(page.locator('#prompt'), '動かしている間は、案内を消す').toBeHidden()
     const { x, y } = await player(page)
-    const scale = FIELD.width / (await page.locator('#game').boundingBox())!.width
+    // ブロック崩しのバーと同じ倍率
+    const scale = (FIELD.width / (await page.locator('#game').boundingBox())!.width) * 1.2
     expect(x).toBeCloseTo(START.x - 60 * scale, 0)
     expect(y).toBeCloseTo(START.y - 30 * scale, 0)
   })
 
-  test('指を離している間は止まり、機体の真下に目印が出る', async ({ page }) => {
+  test('指を離している間は止まり、画面の下に案内が出る。どこに指を置いても続く', async ({ page }) => {
     const finger = await createFinger(page)
+    const prompt = page.locator('#prompt')
     const center = await centerOf(page, '#game')
-    const guide = page.locator('#guide')
-    await expect(guide).toBeHidden()
+    // タップでも始まる
     await finger.down(center)
     await finger.up()
-    await page.clock.runFor(50)
-    await expect(guide.locator('.icon')).toBeVisible()
-
     await finger.down(center)
     await page.clock.runFor(6000)
-    await expect(guide).toBeHidden()
+    await expect(prompt).toBeHidden()
     await finger.up()
-    await page.clock.runFor(50)
+    await page.clock.runFor(200)
+    await expect(prompt).toBeVisible()
+    await expect(prompt).toHaveText('指で上下左右に動かす')
     const bullets = async () => (await drawn(page, 'arc')).filter(([, , radius]) => radius === BULLET_RADIUS + 2)
     const stopped = await bullets()
     const status = await described(page)
@@ -198,26 +192,16 @@ test.describe('スマホ', () => {
     expect(await bullets()).toEqual(stopped)
     expect(await described(page), '止まっている間に当たらない').toEqual(status)
 
-    // ゲームの部品の外の余白に指を置いても動かせる
-    await finger.down({ x: 3, y: PHONE.viewport.height - 5 })
-    await page.clock.runFor(50)
-    await expect(guide).toBeHidden()
-    await finger.up()
-
-    // 真ん中と、左右の下の隅。隅では、ゲームの画面の下の余白に出る
+    // 案内は、ゲームの画面に重ならない
     const canvas = (await page.locator('#game').boundingBox())!
-    for (const [dx, dy] of [[0, 0], [-400, 400], [400, 400]]) {
-      await finger.swipe(center, dx, dy)
-      await page.clock.runFor(50)
-      const { x, y } = await player(page)
-      const mark = (await guide.boundingBox())!
-      const scale = canvas.width / FIELD.width
-      expect(mark.x).toBeCloseTo(canvas.x + x * scale, 0)
-      expect(mark.y - (canvas.y + y * scale), '指が機体に重ならない距離').toBeGreaterThan(60)
-      const text = (await guide.locator('span').boundingBox())!
-      expect(text.x).toBeGreaterThanOrEqual(0)
-      expect(text.x + text.width).toBeLessThanOrEqual(PHONE.viewport.width)
-      expect(text.y + text.height).toBeLessThanOrEqual(PHONE.viewport.height)
+    expect((await centerOf(page, '#prompt')).y).toBeGreaterThan(canvas.y + canvas.height)
+    for (const place of [await centerOf(page, '#prompt'), { x: 3, y: PHONE.viewport.height - 5 }]) {
+      await finger.down(place)
+      await page.clock.runFor(200)
+      await expect(prompt).toBeHidden()
+      await finger.up()
+      await page.clock.runFor(200)
+      await expect(prompt).toBeVisible()
     }
   })
 

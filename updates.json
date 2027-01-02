@@ -1,4 +1,6 @@
 [
+  {"at": "2027-01-02T14:10", "games": ["shooting"], "text": "操作をブロック崩しとそろえました。画面の下の案内の所から指を動かすと始まります"},
+  {"at": "2027-01-02T14:10", "games": ["breakout"], "text": "案内の見た目の書き方を、シューティングと共通にしました", "hidden": true},
   {"at": "2027-01-02T11:24", "games": ["shooting"], "text": "面を5つに増やし、割れる岩と光線を加えました。次の面へは、景色が変わりながら飛んでいきます。難しさは1つにまとめ、記録は引き継ぎます"},
   {"at": "2027-01-02T11:07", "games": ["amidakuji", "blackjack", "breakout", "flash-math", "minesweeper", "newcomer", "number-puzzle", "reversi", "shooting", "solitaire", "sugoroku", "texas-poker", "typing", "warehouse"], "text": "結果の画面の見出し、ボタン、枠の形を、全部のゲームでそろえました"},
   {"at": "2027-01-02T11:03", "games": ["reversi"], "text": "パスになったとき、「あなたはパス」「相手はパス」と言葉で知らせるようにしました"},

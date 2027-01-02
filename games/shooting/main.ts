@@ -11,23 +11,20 @@ import { addEffects, advanceEffects, createEffects } from './effects.ts'
 import { FIELD, STEP } from './field.ts'
 import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
 import type { GameEvent } from './game.ts'
-import { messageFor, titleDelay } from './message.ts'
+import { messageFor, promptFor, titleDelay } from './message.ts'
 import type { State } from './message.ts'
 import { boostOf, travelOf } from './travel.ts'
 import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
 import { STAGES } from './stages.ts'
 import { setUpHelp } from '../../src/help.ts'
-import { icon } from '../../src/icons.ts'
-import { fillIcons, showButton, showSound } from '../../src/signs.ts'
+import { fillIcons, showSound } from '../../src/signs.ts'
 
 fillIcons()
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const context = canvas.getContext('2d')!
-const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
-const guide = document.querySelector<HTMLElement>('#guide')!
-const guideText = guide.querySelector('span')!
+const promptButton = document.querySelector<HTMLElement>('#prompt')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 
 const SOUND_KEY = 'shooting-sound'
@@ -76,12 +73,7 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 
 function setState(next: State) {
   state = next
-  const inGame = state === 'playing' || state === 'paused'
-  pauseButton.disabled = !inGame
-  showButton(pauseButton, icon(state === 'paused' ? 'play' : 'pause'), state === 'paused' ? '再開' : '一時停止')
   document.documentElement.classList.toggle('playing', state === 'playing')
-  // 使えなくした部品に焦点が残ると、キー操作が届かないブラウザがある
-  if (document.activeElement?.matches(':disabled')) (document.activeElement as HTMLElement).blur()
 }
 
 function reset() {
@@ -170,11 +162,6 @@ window.addEventListener('blur', () => {
   pauseIfPlaying()
 })
 
-pauseButton.addEventListener('click', (event) => {
-  togglePause()
-  if (event.detail > 0) pauseButton.blur()
-})
-
 /** 押している矢印キーと Shift キー。 */
 const keys = new Set<string>()
 
@@ -199,6 +186,9 @@ window.addEventListener('keydown', (event) => {
 })
 window.addEventListener('keyup', (event) => keys.delete(event.key))
 
+/** 機体を動かせるか。始める前にも、置きたい場所へ動かせる。 */
+const canMove = () => state === 'ready' || state === 'playing'
+
 function moveByKeys() {
   const dx = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))
   const dy = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))
@@ -207,7 +197,7 @@ function moveByKeys() {
 
 // 画面の外へ少しはみ出しても操作が続くように、window で受け取る
 window.addEventListener('pointermove', (event) => {
-  if (event.pointerType === 'touch' || state !== 'playing') return
+  if (event.pointerType === 'touch' || !canMove()) return
   // マウスを動かしていなくても、ページを開いた直後などに届くことがある
   if (event.movementX === 0 && event.movementY === 0) return
   usesTouch = false
@@ -217,15 +207,21 @@ window.addEventListener('pointermove', (event) => {
     y: ((event.clientY - rect.top) / rect.height) * FIELD.height,
   })
 })
-canvas.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'touch' || event.button !== 0) return
-  usesTouch = false
-  if (state === 'playing') bomb()
-  else press()
-})
+for (const target of [canvas, promptButton]) {
+  target.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' || event.button !== 0) return
+    usesTouch = false
+    if (state === 'playing') bomb()
+    else press()
+  })
+}
 
 /** 指がこの距離（画面の px）より動いたら、タップではなく移動とみなす。 */
 const TAP_DISTANCE = 10
+/** 止まっているとき、指がこの距離（画面の px）だけ動いたら始める。 */
+const START_DISTANCE = 24
+/** 指の動きに対する、機体の動きの倍率。ブロック崩しのバーと同じ。 */
+const DRAG_RATE = 1.2
 
 /** 機体を動かしている指。2本目以降の指は無視する。 */
 let finger: { id: number; startX: number; startY: number; x: number; y: number; tap: boolean; state: State } | null = null
@@ -240,9 +236,12 @@ window.addEventListener('pointerdown', (event) => {
 window.addEventListener('pointermove', (event) => {
   if (finger?.id !== event.pointerId) return
   const { clientX: x, clientY: y } = event
-  if (Math.hypot(x - finger.startX, y - finger.startY) > TAP_DISTANCE) finger.tap = false
-  const scale = FIELD.width / canvas.clientWidth
-  if (state === 'playing') movePlayer(game, { x: (x - finger.x) * scale, y: (y - finger.y) * scale })
+  const distance = Math.hypot(x - finger.startX, y - finger.startY)
+  if (distance > TAP_DISTANCE) finger.tap = false
+  const scale = (FIELD.width / canvas.clientWidth) * DRAG_RATE
+  // 指を置いている間に止まったときは、置き直すのを待つ
+  if (distance > START_DISTANCE && finger.state === state) press()
+  if (canMove()) movePlayer(game, { x: (x - finger.x) * scale, y: (y - finger.y) * scale })
   finger.x = x
   finger.y = y
 })
@@ -270,8 +269,6 @@ function resize() {
   canvas.height = Math.round(canvas.clientHeight * scale)
 }
 
-const message = () => messageFor({ state, game, endedFor, usesTouch })
-
 /** 画面は絵で伝えるので、画面を読み上げる人のために、同じことを文でも持たせる。 */
 function describe(): string {
   const { score, stage, lives, bombs, phase } = game
@@ -292,35 +289,13 @@ function describe(): string {
  */
 const isWaitingForFinger = () => state === 'playing' && game.phase === 'playing' && usesTouch && !finger
 
-/** 目印の円の半径と、機体の中心からの距離（画面の px）。 */
-const GUIDE_RADIUS = 28
-const GUIDE_DISTANCE = 72
-
-/**
- * 指を置く場所の目印を、いつも機体の真下に出す。
- * 機体が下の端にいるときは、ゲームの画面より下の余白にはみ出すので、canvas ではなく上に重ねて描く。
- */
-function showGuide() {
-  guide.hidden = !isWaitingForFinger()
-  if (guide.hidden) return
-  const rect = canvas.getBoundingClientRect()
-  const shipX = rect.left + (game.player.x / FIELD.width) * rect.width
-  const shipY = rect.top + (game.player.y / FIELD.height) * rect.height
-  // 横向きのスマホなどで下に余白がないときだけ、画面の外へ出ないように、横へずらす
-  const y = Math.min(shipY + GUIDE_DISTANCE, window.innerHeight - GUIDE_RADIUS - 4)
-  const inward = shipX < rect.left + rect.width / 2 ? 1 : -1
-  const x = y - shipY < GUIDE_DISTANCE - 15 ? shipX + inward * GUIDE_DISTANCE : shipX
-  guide.style.translate = `${x}px ${y}px`
-
-  // 絵は円の下に出し、入らなければ円の横に出す
-  const { offsetWidth: width, offsetHeight: height } = guideText
-  const gap = GUIDE_RADIUS + 8
-  if (y + gap + height < window.innerHeight) {
-    const left = Math.min(Math.max(x - width / 2, 8), window.innerWidth - width - 8)
-    guideText.style.translate = `${left - x}px ${gap}px`
-  } else {
-    guideText.style.translate = `${inward > 0 ? gap : -gap - width}px ${-height / 2}px`
-  }
+/** 次にする操作を、ブロック崩しと同じように、画面の下にボタンの形で出す。 */
+function showPrompt() {
+  const text = promptFor(state, usesTouch, isWaitingForFinger())
+  // 消えるときは、薄くなる間も同じ文を残す
+  if (text && promptButton.textContent !== text) promptButton.textContent = text
+  promptButton.classList.toggle('shown', text !== '')
+  if (text) promptButton.classList.toggle('slide', usesTouch && state !== 'paused')
 }
 
 let previous = performance.now()
@@ -333,12 +308,12 @@ function frame(now: number) {
   previous = now
   // 60Hzの画面でのわずかなずれは無視し、1回の描画でちょうど1回ずつ進めて、動きをなめらかにする
   if (Math.abs(seconds - STEP) < 0.002) seconds = STEP
-  if (state === 'playing' && !isWaitingForFinger()) {
+  if (canMove() && !isWaitingForFinger()) {
     rest += seconds
-    while (state === 'playing' && rest >= STEP - 1e-9) {
+    while (canMove() && rest >= STEP - 1e-9) {
       rest -= STEP
       moveByKeys()
-      react(step(game))
+      if (state === 'playing') react(step(game))
     }
   }
   if (state === 'ended') endedFor += seconds
@@ -347,10 +322,10 @@ function frame(now: number) {
     if (!reducedMotion.matches) sky += seconds * (1 + 7 * boostOf(travelOf(game)))
     advanceEffects(effects, seconds)
   }
-  draw(context, { game, best, effects, sky, still: reducedMotion.matches, message: message() })
+  draw(context, { game, best, effects, sky, still: reducedMotion.matches, message: messageFor(state, game, endedFor) })
   const description = describe()
   if (canvas.getAttribute('aria-label') !== description) canvas.setAttribute('aria-label', description)
-  showGuide()
+  showPrompt()
   requestAnimationFrame(frame)
 }
 
