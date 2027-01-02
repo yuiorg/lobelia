@@ -112,14 +112,17 @@ export async function hidePage(page: Page) {
 export const resultRows = (page: Page) =>
   page.locator('.ending-details > div').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' ')))
 
-/** ページの時計で今日の、記録に付く日付。「1/2」の形。 */
-export const todayOf = (page: Page) => page.evaluate(() => `${new Date().getMonth() + 1}/${new Date().getDate()}`)
+/** ページの時計で今日の、記録に付く日付。「2027/1/2」の形。 */
+export const todayOf = (page: Page) => page.evaluate(() => {
+    const now = new Date()
+    return `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()}`
+  })
 
 /**
  * 読み上げの文から、記録を出した日を除く。テストの時計の日付は端末の時間帯で変わるので、得点と順位だけを比べる。
  * 日付そのものは、ブロック崩しのテストで確かめる。
  */
-const withoutDates = (texts: string[]) => texts.map((text) => text.replace(/（(\d+年)?\d+月\d+日）/g, ''))
+const withoutDates = (texts: string[]) => texts.map((text) => text.replace(/（\d+年\d+月\d+日）/g, ''))
 
 /** 終わった画面の、大きい得点と、「新記録！」と、1位から3位まで。読み上げの文で返す。今回の行には「今回」が付く。 */
 export async function endingOf(page: Page) {

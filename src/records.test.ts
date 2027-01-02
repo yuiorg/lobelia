@@ -124,8 +124,6 @@ it('壊れた日付は、ないものとして読む', () => {
   expect(parseRecords(JSON.stringify({ best: [], recent: entries }))?.recent).toEqual([1, 2, 3])
 })
 
-it('日付は、今年でなければ年も付ける', () => {
-  const now = new Date(2028, 0, 1)
-  expect([shortDate('2028-01-02', now), shortDate('2027-12-31', now)]).toEqual(['1/2', '2027/12/31'])
-  expect([spokenDate('2028-01-02', now), spokenDate('2027-12-31', now)]).toEqual(['1月2日', '2027年12月31日'])
+it('日付は、いつも年を付けて見せる', () => {
+  expect([shortDate('2027-01-02'), spokenDate('2027-01-02')]).toEqual(['2027/1/2', '2027年1月2日'])
 })

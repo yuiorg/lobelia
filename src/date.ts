@@ -4,18 +4,13 @@ export function dateKey(date: Date): string {
   return `${String(date.getFullYear()).padStart(4, '0')}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 }
 
-const isThisYear = (key: string, now: Date) => key.startsWith(dateKey(now).slice(0, 5))
-
-/** 記録に添える短い日付。「1/2」の形にし、今年でなければ「2026/12/30」のように年も付ける。 */
-export function shortDate(key: string, now = new Date()): string {
-  const [year, month, day] = key.split('-').map(Number)
-  return `${isThisYear(key, now) ? '' : `${year}/`}${month}/${day}`
-}
+/** 記録に添える短い日付。「2027/1/2」の形にする。 */
+export const shortDate = (key: string) => key.split('-').map(Number).join('/')
 
 /** shortDate と同じ日付の、読み上げの言い方。 */
-export function spokenDate(key: string, now = new Date()): string {
+export function spokenDate(key: string): string {
   const [year, month, day] = key.split('-').map(Number)
-  return `${isThisYear(key, now) ? '' : `${year}年`}${month}月${day}日`
+  return `${year}年${month}月${day}日`
 }
 
 /** 「1月1日（金）」の形にする。 */

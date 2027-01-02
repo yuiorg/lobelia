@@ -170,9 +170,10 @@ header nav #sound[aria-pressed='false'] {
 
 /* ---- 最高記録と直近の記録。中身は recordsView.ts が作る ---- */
 
+/* 日付が付く最高記録のほうを、少し広くする */
 .records > .sign {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 13fr) minmax(0, 10fr);
   align-items: stretch;
   gap: 8px;
 }
@@ -252,7 +253,8 @@ header nav #sound[aria-pressed='false'] {
 }
 
 /* 1行に入らない長さなら、戻した回数を得点の下に置く */
-.record:has(.undos) {
+.record:has(.undos),
+.record-list:has(.record-date) .record {
   width: 100%;
 }
 

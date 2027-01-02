@@ -77,7 +77,7 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
   const today = await todayOf(page)
   await expect(page.locator('#panel .record-date')).toHaveText([today])
   await expect(page.locator('#panel .current .record-date')).toHaveText(today)
-  await expect(page.locator('#panel .current .spoken')).toContainText(`（${today.replace('/', '月')}日）`)
+  await expect(page.locator('#panel .current .spoken')).toContainText(`（${today.replace('/', '年').replace('/', '月')}日）`)
   await page.locator('#panel').click({ position: { x: 5, y: 5 } })
   await page.clock.runFor(50)
   await expect(page.locator('#panel'), '画面を押しただけでは、結果を閉じない').toBeVisible()
