@@ -59,13 +59,29 @@ button[aria-disabled='true'] {
   --line: #a99c85;
 
   flex: 1;
-  display: flex;
-  flex-direction: column;
+  min-height: 300px;
   max-height: 720px;
-  padding: 8px 6px;
+  /* hidden だと、焦点が移ったときなどに、中が勝手に動くことがある */
+  overflow: clip;
   border-radius: 10px;
   background: #fffdf6;
   box-shadow: 0 0 0 1px #e9dfc8, 0 4px 14px rgb(34 48 74 / 0.13);
+}
+
+/* くじの全体。#paper から見えるのは一部だけで、main.ts が上下に動かす */
+#sheet {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  height: calc(100% * var(--zoom));
+  padding: 8px 6px;
+}
+
+.whole #sheet {
+  height: 100%;
+  transform: none !important;
+  transition: height 600ms ease-in-out;
 }
 
 #starts,
@@ -135,7 +151,6 @@ button[aria-disabled='true'] {
 #lanes {
   position: relative;
   flex: 1;
-  min-height: 260px;
   margin: 3px 0 16px;
 }
 
@@ -162,25 +177,6 @@ button[aria-disabled='true'] {
 
 #trail {
   stroke-width: 6 !important;
-}
-
-/* 線を隠している紙。--cover は、上と下の見せておく所の高さ。main.ts が決める */
-#lanes > #cover {
-  inset: var(--cover) 0;
-  border: 1.5px dashed #b9d3bd;
-  border-radius: 8px;
-  background: repeating-linear-gradient(-45deg, rgb(214 236 214 / 0.9) 0 12px, rgb(226 243 224 / 0.9) 12px 24px);
-  pointer-events: none;
-}
-
-/* 見せるときは、見える時間が変わらないように、すぐに消してすぐに戻す */
-.looking #cover {
-  opacity: 0;
-}
-
-.arrived #cover {
-  opacity: 0;
-  transition: opacity 500ms;
 }
 
 #runner {
@@ -326,8 +322,8 @@ button[aria-disabled='true'] {
     margin-bottom: 2px;
   }
 
-  #lanes {
-    min-height: 160px;
+  #paper {
+    min-height: 220px;
   }
 }
 
@@ -336,7 +332,7 @@ button[aria-disabled='true'] {
     animation: none;
   }
 
-  #cover,
+  #sheet,
   .start .toy {
     transition: none;
   }

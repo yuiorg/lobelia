@@ -1,18 +1,19 @@
 /** 縦線の数。 */
 export const LANES = 5
 
-/**
- * 選ぶ前に、隠れた線を見せる時間（ミリ秒）。
- * ふつうは運まかせに感じ、とても動体視力のよい人なら、ぎりぎり追える長さにする。
- */
-export const LOOK_MS = 700
+// 当てやすさは、ここの値で決まる。ふつうは運まかせに感じ、とても動体視力のよい人なら、ぎりぎり追えるくらいにする
 
-/**
- * 横線の段の数。多いほど、見えたときに追いにくい。上と下の VISIBLE 段ずつはいつも見せ、間は隠す。
- * 隠す段は、縦線の数より少なくできない。
- */
-export const ROWS = 13
-export const VISIBLE = 2
+/** はじめに、下の当たりの場所を見せる時間（ミリ秒）。 */
+export const HOLD_MS = 1200
+/** そこから上の端まで、線の上を動いていく時間（ミリ秒）。 */
+export const SCROLL_MS = 1300
+
+/** くじの全体の高さが、画面に見えている高さの何倍か。 */
+export const ZOOM = 2.6
+/** 横線の段の数。 */
+export const ROWS = 30
+/** 上に着いて選ぶときに、まだ見えている段の数。ZOOM と ROWS に合わせ、見える所より少し多くする。残りの段は、縦線の数より多くする。 */
+export const VISIBLE = 12
 /** それぞれの場所に横線を引く割合。多いほど、追いにくい。 */
 const BAR_RATE = 0.6
 
@@ -70,7 +71,7 @@ const arrange = (rows: readonly number[][]) => {
  * そうなるように線を引く。並べ替え方はどれも同じ確率なので、どこを選んでも公平になる。
  */
 function drawRows(random: Random): number[][] {
-  const hidden = ROWS - VISIBLE * 2
+  const hidden = ROWS - VISIBLE
   const target = shuffled(LANES, random)
   const free = Array.from({ length: hidden - LANES }, () => randomRow(random))
   // 残りの段で、1段おきに隣と比べて入れ替えると、縦線と同じ数の段で必ず目当ての並びになる
@@ -84,8 +85,9 @@ function drawRows(random: Random): number[][] {
     }
     return gaps
   })
-  const visible = () => Array.from({ length: VISIBLE }, () => randomRow(random))
-  return [...visible(), ...free, ...sorting, ...visible()]
+  const visible = Array.from({ length: VISIBLE }, () => randomRow(random))
+  // 並べ替えの終わりのほうは線が少なくなりやすい。よく見える下の端に来ないように、上下を逆にする
+  return [...visible, ...[...free, ...sorting].reverse()]
 }
 
 /** 続けて streak 回当てたあとのくじにある、はずれの数。2回当てるごとに1つ増え、当たりは1つは残る。 */
@@ -103,7 +105,8 @@ export const createGame = (streak = 0, random: Random = Math.random): Game => ({
   phase: 'choosing',
 })
 
-export const isHidden = ({ row }: Bar) => row >= VISIBLE && row < ROWS - VISIBLE
+/** 上に着いて選ぶときに、もう画面の外にある線か。 */
+export const isHidden = ({ row }: Bar) => row >= VISIBLE
 
 /** 図の上の位置。x は縦線の番号、y は上の端が -1、下の端が ROWS。 */
 export type Point = { x: number; y: number }
@@ -131,7 +134,7 @@ export const endOf = (kuji: Pick<Kuji, 'bars'>, lane: number) => pathFrom(kuji, 
 export const isHit = (kuji: Kuji, lane: number) => kuji.hits[endOf(kuji, lane)]
 
 /** 横線を渡るのにかける長さ。縦の1段を1とする。 */
-const CROSS = 1.6
+const CROSS = 1.2
 const lengthOf = (a: Point, b: Point) => (a.x === b.x ? b.y - a.y : CROSS)
 
 export const pathLength = (points: readonly Point[]) =>

@@ -10,7 +10,7 @@ import marble from '../../src/site/marble.svg'
 import star from '../../src/site/star.svg'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
-import { LANES, LOOK_MS, ROWS, VISIBLE, createGame, endOf, isHidden, isHit, missesAt, parseGame, pathFrom, pathLength, pathUntil } from './kuji.ts'
+import { HOLD_MS, LANES, ROWS, SCROLL_MS, ZOOM, createGame, endOf, isHidden, isHit, missesAt, parseGame, pathFrom, pathLength, pathUntil } from './kuji.ts'
 import type { Bar, Point } from './kuji.ts'
 import { playSound } from './sound.ts'
 import type { Sound } from './sound.ts'
@@ -32,13 +32,11 @@ const TOYS = [
 ]
 
 /** たどる速さ。図の縦1段を進む時間（ミリ秒）。 */
-const ROW_MS = 130
+const ROW_MS = 75
 /** 当たってから、次のくじが出るまでの時間（ミリ秒）。 */
 const NEXT_MS = 1400
-/** 「よく見て！」と出してから、線を見せるまでの時間（ミリ秒）。 */
-const CUE_MS = 900
 /** はずれてから、全部の線を見せて、結果を出すまでの時間（ミリ秒）。すぐにやり直せるように、短くする。 */
-const OVER_MS = 1200
+const OVER_MS = 1800
 
 // ---- 音 ----
 
@@ -77,7 +75,7 @@ if (game.phase === 'choosing') game = createGame(game.streak)
 const saveGame = () => save(GAME_KEY, JSON.stringify(game))
 
 /** 選ぶ前に線を見せる流れの、今どこか。waiting は、ボタンを押すのを待っている。 */
-let look: 'waiting' | 'cue' | 'looking' | 'done' = 'waiting'
+let look: 'waiting' | 'looking' | 'done' = 'waiting'
 /** たどり終えて、隠れていた線も見せているか。 */
 let arrived = game.phase === 'over'
 /** はずれた回が、最高記録の何番目に入ったか。開き直したときは null。 */
@@ -129,9 +127,11 @@ const goals = lanes.map(() => document.createElement('div'))
 element('goals').replaceChildren(...goals)
 for (const id of ['lines', 'trail']) element(id).setAttribute('viewBox', `-0.5 -1 ${LANES} ${ROWS + 1}`)
 
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
+
 const canPick = () => game.phase === 'choosing' && look === 'done' && !arrived
 
-element('cover').style.setProperty('--cover', `${((VISIBLE + 0.5) / (ROWS + 1)) * 100}%`)
+element('sheet').style.setProperty('--zoom', String(ZOOM))
 
 const line = (d: string, color = '') => `<path d="${d}"${color && ` stroke="${color}"`} />`
 const barPath = ({ gap, row, tilt: [left, right] }: Bar) => `M${gap} ${row + left}L${gap + 1} ${row + right}`
@@ -151,7 +151,7 @@ function messageNow(): string {
   if (arrived && picked !== null && isHit(kuji, picked)) return 'あたり！'
   if (phase === 'moving') return ''
   if (look === 'done') return '上から1つ選ぶ'
-  if (look === 'waiting') return '線が見えるのは一瞬だけ'
+  if (look === 'waiting') return '当たりから上へ、線を追う'
   return streak > 0 && missesAt(streak) > missesAt(streak - 1) ? 'はずれが増えた！ よく見て！' : 'よく見て！'
 }
 
@@ -159,11 +159,10 @@ function render() {
   const { kuji, streak, picked, phase } = game
   const hit = arrived && phase !== 'over'
   element('streak').querySelector('b')!.textContent = String(hit ? streak + 1 : streak)
-  const looking = look === 'looking'
-  paper.classList.toggle('arrived', arrived)
-  paper.classList.toggle('looking', looking)
-  // 隠れている線は、見せるときのほかは、ページのどこにも置かない
-  const bars = kuji.bars.filter((bar) => arrived || looking || !isHidden(bar))
+  // はずれたら、ほかを選んでいたらどうなったかわかるように、くじの全体を見せる
+  paper.classList.toggle('whole', phase === 'over')
+  // 始める前は線を置かず、選ぶときは、通り過ぎた線をページのどこにも置かない
+  const bars = kuji.bars.filter((bar) => phase !== 'choosing' || arrived || look === 'looking' || (look === 'done' && !isHidden(bar)))
   element('lines').innerHTML = [...lanes.map((lane) => `M${lane} -1V${ROWS}`), ...bars.map(barPath)].map((d) => line(d)).join('')
   for (const [lane, start] of startButtons.entries()) {
     // disabled にすると焦点が外れてしまうので、押しても何も起きないことだけを伝える
@@ -188,23 +187,44 @@ function outcome() {
   return { label: '連続あたり', score: game.streak, records, rank: rank ?? rankOfLast(records), ...countView }
 }
 
-// ---- 一瞬だけ見せる ----
+// ---- 下から上へ動きながら見せる ----
 
-/** 声をかけてから、隠れた線を LOOK_MS だけ見せ、隠してから選べるようにする。 */
+/** 紙のどこを見せるか。0 が上の端、1 が下の端。 */
+function moveCamera(y: number) {
+  element('sheet').style.transform = `translateY(${-(1 - 1 / ZOOM) * 100 * y}%)`
+}
+
+/** たどっているおもちゃを、画面の中ほどに置く。 */
+function followRunner({ y }: Point) {
+  const { offsetTop, offsetHeight } = element('lanes')
+  const all = element('sheet').offsetHeight
+  const seen = all / ZOOM
+  const at = offsetTop + (offsetHeight * (y + 1)) / (ROWS + 1)
+  moveCamera(Math.min(1, Math.max(0, (at - seen / 2) / (all - seen))))
+}
+
+/** 当たりの場所を見せてから、線の上を上の端まで動き、着いたら選べるようにする。 */
 function showLines() {
-  const steps = [['cue', CUE_MS], ['looking', LOOK_MS], ['done', 0]] as const
-  const go = (index: number) => {
-    const [now, ms] = steps[index]
-    look = now
-    render()
-    if (now !== 'done') setTimeout(() => go(index + 1), ms)
+  look = 'looking'
+  render()
+  moveCamera(1)
+  const startedAt = performance.now()
+  const step = () => {
+    const gone = (performance.now() - startedAt - HOLD_MS) / SCROLL_MS
+    if (gone >= 1) {
+      look = 'done'
+      moveCamera(0)
+      return render()
+    }
+    // 動きを減らす設定の端末では、なめらかに動かさずに、3回に分けて切り替える
+    const moved = Math.max(0, gone)
+    moveCamera(1 - (calm.matches ? Math.ceil(moved * 3) / 4 : moved))
+    requestAnimationFrame(step)
   }
-  go(0)
+  requestAnimationFrame(step)
 }
 
 // ---- たどる ----
-
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 function pick(lane: number) {
   if (!canPick()) return
@@ -222,6 +242,7 @@ function pick(lane: number) {
     if (gone >= length) return arrive()
     const passed = pathUntil(points, gone)
     drawTrail(passed)
+    followRunner(passed.at(-1)!)
     // 道の点は、はじめの1つのあと、横線ごとに2つずつある
     const now = Math.floor((passed.length - 1) / 2)
     if (now > crossed) sound('cross')
@@ -236,6 +257,7 @@ function arrive() {
   const next = settle()
   save(GAME_KEY, JSON.stringify(next ?? game))
   render()
+  moveCamera(1)
   sound(next ? 'hit' : 'miss')
   if (!next) return ending.start(OVER_MS, outcome())
   setTimeout(() => {
@@ -263,4 +285,5 @@ element('again').addEventListener('click', () => {
 setUpHelp()
 setUpRecords(() => [{ book: BOOK }], countView)
 render()
+moveCamera(1)
 if (game.phase === 'over') ending.show(outcome())

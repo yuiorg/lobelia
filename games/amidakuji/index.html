@@ -20,14 +20,15 @@
       </header>
       <p id="streak">連続<b></b>回</p>
       <div id="paper">
-        <div id="starts"></div>
-        <div id="lanes">
-          <svg id="lines" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <div id="cover" aria-hidden="true"></div>
-          <svg id="trail" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <div id="runner" aria-hidden="true"></div>
+        <div id="sheet">
+          <div id="starts"></div>
+          <div id="lanes">
+            <svg id="lines" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <svg id="trail" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div id="runner" aria-hidden="true"></div>
+          </div>
+          <div id="goals"></div>
         </div>
-        <div id="goals"></div>
       </div>
       <div class="below">
         <p id="message" role="status"></p>
@@ -43,8 +44,8 @@
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
       <ul class="items">
-        <li><span data-icon="eye"></span>はじめに一瞬だけ、隠れた線が見える</li>
-        <li><span data-icon="tap"></span>上から1つ選ぶと、線をたどる</li>
+        <li><span data-icon="eye"></span>下の当たりを確かめる。すぐに上へ動くので、線を目で追う</li>
+        <li><span data-icon="tap"></span>上に着いたら1つ選ぶ。線をたどって下りていく</li>
         <li><span data-icon="star"></span>当たったら次のくじへ。続けて当てた回数が記録になる</li>
         <li><span data-icon="dizzy"></span>はずれたら終わり。2回当てるごとに、はずれが1つ増える</li>
       </ul>

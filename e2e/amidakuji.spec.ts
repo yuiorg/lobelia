@@ -1,14 +1,13 @@
 import type { Page } from '@playwright/test'
+import { HOLD_MS, ROWS, SCROLL_MS, VISIBLE } from '../games/amidakuji/kuji.ts'
 import { COUNT_MS } from '../src/ending.ts'
 import { PHONE, centerOf, endingOf, expect, openGame, readRecords, reload, test } from './support.ts'
 
 /** いちばん長い道でも、着くまでの時間。次のくじが出る前に止まる長さ。 */
 const TRACE_MS = 6000
 const NEXT_MS = 1500
-const CUE_MS = 900
-const LOOK_MS = 700
 /** はずれてから、得点を数え終わるまで。 */
-const ENDING_MS = 1200 + COUNT_MS + 100
+const ENDING_MS = 1800 + COUNT_MS + 100
 
 const message = (page: Page) => page.locator('#message')
 const streak = (page: Page) => page.locator('#streak b')
@@ -16,7 +15,7 @@ const again = (page: Page) => page.getByRole('button', { name: 'もう一度' })
 const lines = (page: Page) => page.locator('#lines path').count()
 
 /** 線を見せる流れを、選べるところまで進める。 */
-const look = (page: Page) => page.clock.runFor(CUE_MS + LOOK_MS + 50)
+const look = (page: Page) => page.clock.runFor(HOLD_MS + SCROLL_MS + 50)
 async function begin(page: Page) {
   await page.getByRole('button', { name: 'はじめる' }).click()
   await look(page)
@@ -79,33 +78,61 @@ test('おもちゃは線の先に着き、そこに書いてあるとおりの�
   expect(await message(page).innerText()).toContain(await page.locator('.goal.chosen').innerText())
 })
 
-test('隠れた線は、はじめに一瞬だけ見せ、そのあとは着くまでページのどこにも出さない', async ({ page }) => {
-  const before = await lines(page)
+test('下の当たりを見せてから上へ動き、上に着いたら選べて、おもちゃを追って下りる', async ({ page }) => {
+  /** 紙の見えている所に、少しでも入っているか。 */
+  const shown = (selector: string) =>
+    page.locator(selector).first().evaluate((element) => {
+      const [box, paper] = [element, document.querySelector('#paper')!].map((target) => target.getBoundingClientRect())
+      return box.bottom > paper.top && box.top < paper.bottom
+    })
+  const empty = await lines(page)
+  expect(await shown('.goal')).toBe(true)
   await page.getByRole('button', { name: 'はじめる' }).click()
   await expect(message(page)).toHaveText('よく見て！')
-  await page.clock.runFor(CUE_MS - 50)
-  expect(await lines(page)).toBe(before)
-  await page.clock.runFor(100)
   const all = await lines(page)
-  expect(all).toBeGreaterThan(before)
-  await expect(page.locator('#cover')).toHaveCSS('opacity', '0')
-  // 見えている間は、まだ選べない
-  await page.locator('.start').nth(3).click({ force: true })
+  expect(all).toBeGreaterThan(empty)
+  await page.clock.runFor(HOLD_MS - 100)
+  expect(await shown('.goal')).toBe(true)
+  expect(await shown('.start')).toBe(false)
+  await page.clock.runFor(100 + SCROLL_MS / 2)
+  expect(await shown('.goal')).toBe(false)
+  // 動いている間は、まだ選べない
+  await page.locator('.start').nth(3).dispatchEvent('click')
   await expect(page.locator('#runner .toy')).toHaveCount(0)
-  await page.clock.runFor(LOOK_MS)
-  expect(await lines(page)).toBe(before)
-  await expect(page.locator('#cover')).toHaveCSS('opacity', '1')
+  await page.clock.runFor(SCROLL_MS / 2 + 50)
+  await expect(message(page)).toHaveText('上から1つ選ぶ')
+  expect(await shown('.start')).toBe(true)
+  expect(await shown('.goal')).toBe(false)
+  // 通り過ぎた線は、ページのどこにも残さない。見えている所の線は、欠けていない
+  const left = await lines(page)
+  expect(left).toBeGreaterThan(empty)
+  expect(left).toBeLessThan(all)
+  const paper = (await page.locator('#paper').boundingBox())!
+  const lanes = (await page.locator('#lanes').boundingBox())!
+  expect(paper.y + paper.height).toBeLessThan(lanes.y + (lanes.height * (VISIBLE + 0.5)) / (ROWS + 1))
+
   await page.locator('.start').nth(0).click()
-  await page.clock.runFor(1000)
-  expect(await lines(page)).toBe(before)
-  await expect(message(page)).toHaveText('')
-  await page.clock.runFor(200)
+  for (let i = 0; i < 4; i++) {
+    await page.clock.runFor(400)
+    expect(await shown('#runner .toy')).toBe(true)
+  }
   // 着くまでは、ほかを選び直せない
-  await page.locator('.start').nth(3).click({ force: true })
-  await expect(page.locator('#runner .toy')).toHaveCount(1)
+  await page.locator('.start').nth(3).dispatchEvent('click')
   await expect(page.locator('.start.picked')).toHaveAccessibleName('ビー玉')
   for (let i = 0; i < 30 && (await message(page).textContent()) === ''; i++) await page.clock.runFor(200)
+  expect(await shown('.goal.chosen')).toBe(true)
   expect(await lines(page)).toBe(all)
+})
+
+test('はずれたら、くじの全体を見せる', async ({ page }) => {
+  await reopen(page, false, 0)
+  await expect(page.locator('#paper')).toHaveClass(/whole/)
+  const paper = (await page.locator('#paper').boundingBox())!
+  for (const selector of ['.start', '.goal']) {
+    const { y, height } = (await page.locator(selector).first().boundingBox())!
+    expect(y).toBeGreaterThanOrEqual(paper.y)
+    expect(y + height).toBeLessThanOrEqual(paper.y + paper.height)
+  }
 })
 
 /** hits 回当てたあとのくじで、0番目を選んですぐ閉じ、開き直したことにする。 */
@@ -157,6 +184,7 @@ test('選ぶ前に開き直すと、回数はそのままで、新しいくじ�
   // 乱数の順番が同じだと同じくじになるので、ずらす
   await page.addInitScript(() => Math.random())
   await reload(page)
+  await begin(page)
   await expect(streak(page)).toHaveText('4')
   expect(await shown()).not.toBe(before)
   expect(await saved()).toContain('"streak":4')
