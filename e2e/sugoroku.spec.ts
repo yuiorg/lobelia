@@ -101,7 +101,7 @@ test('相手が先にゴールすると、残りのマスが直近の記録に�
   expect(await readRecords(page)).toEqual(['最高記録: なし。直近3回: 前回 負け、あと12マス'])
 })
 
-test('相手の番に早送りを押すと、自分の番まで速く進み、次からはもとの速さに戻る', async ({ page }) => {
+test('相手の番に早送りを押すと、次からの相手の番も速いままで、もう一度押すと戻る', async ({ page }) => {
   const fast = page.getByRole('button', { name: '早送り' })
   await expect(page.locator('#roll')).toBeVisible()
   await expect(fast).toBeHidden()
@@ -120,14 +120,23 @@ test('相手の番に早送りを押すと、自分の番まで速く進み、�
   expect(turn).toBe(0)
   expect(Math.min(positions[1], positions[2])).toBeGreaterThan(0)
 
-  await page.locator('#roll').click()
-  await page.clock.runFor(ROLL_MS)
-  await page.locator('button.choice').first().click()
-  await expect(async () => {
-    await page.clock.runFor(200)
-    await expect(fast).toBeVisible({ timeout: 10 })
-  }).toPass({ intervals: [10] })
+  // 自分の番をはさんでも、開き直しても、早送りのまま
+  await openWith(page, {}, { dice: [1, 2] })
+  await choice(page, 2).click()
+  // 自分の駒は、いつもの速さで動く
+  await page.clock.runFor(190)
+  await expect(fast).toBeHidden()
+  await page.clock.runFor(190 + 2500)
+  await expect(page.locator('#roll')).toBeVisible()
+  expect((await current(page)).positions).not.toContain(0)
+
+  // もう一度押すと、もとの速さに戻る
+  await openWith(page, {}, { turn: 1 })
+  await expect(fast).toHaveAttribute('aria-pressed', 'true')
+  await fast.click()
   await expect(fast).toHaveAttribute('aria-pressed', 'false')
+  await page.clock.runFor(2500)
+  await expect(page.locator('#roll')).toBeHidden()
 })
 
 test('遊び方を開いている間は相手が待ち、閉じると続く', async ({ page }) => {

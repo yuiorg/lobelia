@@ -88,7 +88,7 @@ const ending = setUpEnding(element('panel'), { sound: () => soundOn })
 let waiting: { ms: number; run: () => void } | null = null
 let timer = 0
 let paused = false
-/** 相手の番を早送りしているか。自分の番が来たら、もとの速さに戻る。 */
+/** 今、早送りで動かしているか。 */
 let fast = false
 
 function later(ms: number, run: () => void) {
@@ -105,16 +105,24 @@ function startTimer() {
   }, waiting.ms / (fast ? FAST : 1))
 }
 
-function setFast(on: boolean) {
-  fast = on
-  board.classList.toggle('fast', on)
-  fastButton.setAttribute('aria-pressed', String(on))
+/** 一度押したら、次からの相手の番も早送りのままにする。もう一度押すと、もとの速さに戻る。 */
+const FAST_KEY = 'sugoroku-fast'
+let fastOn = load(FAST_KEY) === 'on'
+
+/** 早送りするのは相手の番だけで、自分の駒はいつもの速さで動かす。 */
+function showFast(theirs: boolean) {
+  fast = fastOn && theirs
+  board.classList.toggle('fast', fast)
+  fastButton.hidden = !theirs
+  fastButton.setAttribute('aria-pressed', String(fastOn))
 }
 
 fastButton.addEventListener('click', () => {
-  if (fast || paused) return
-  setFast(true)
-  // 今待っている分も縮める
+  fastOn = !fastOn
+  save(FAST_KEY, fastOn ? 'on' : 'off')
+  showFast(true)
+  if (paused) return
+  // 今待っている分の速さも変える
   clearTimeout(timer)
   startTimer()
 })
@@ -272,9 +280,7 @@ function proceed() {
   shown = [...game.positions]
   notice.hidden = true
   showPieces()
-  const theirs = winnerOf(game) < 0 && game.turn !== YOU
-  fastButton.hidden = !theirs
-  if (!theirs) setFast(false)
+  showFast(winnerOf(game) < 0 && game.turn !== YOU)
   if (winnerOf(game) >= 0) return showResult()
   if (game.turn !== YOU) {
     say(`${toy(acting)}の番`, `${TOYS[acting].name}の番`)
