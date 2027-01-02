@@ -1,4 +1,5 @@
 import { parseBest } from '../../src/best.ts'
+import { dateKey } from '../../src/date.ts'
 import { loadRanked, recordPlay, scoreOf, toEntry, undosOf } from '../../src/records.ts'
 import type { Entry, RecordBook } from '../../src/records.ts'
 import { setUpRecords, undosPicture } from '../../src/recordsView.ts'
@@ -177,13 +178,15 @@ function recordBook(size: Size): RecordBook {
   return {
     key: `number-puzzle-records-${size}`,
     oldBest: isOwn ? start : best,
-    pending: isPending ? toEntry(current.score, current.undos) : null,
+    pending: isPending ? toEntry(current.score, current.undos, current.endedOn) : null,
   }
 }
 
 /** 1回のゲームの終わりに記録する。終わったあとか途中で、やり直したとき。 */
 function recordGame() {
-  recordPlay(recordBook(game.board.size), game.score, { undos: game.undos })
+  const { board, score, undos, endedOn = null } = game
+  // 結果を次の日まで開いたままにしても、終わった日で残す
+  recordPlay(recordBook(board.size), score, { undos, ...(isStuck(board) && { date: endedOn }) })
 }
 
 /** 増えた得点を、得点の横に浮かべて見せる。続けて増えたときは、新しいほうだけを見せる。 */
@@ -391,6 +394,7 @@ function move(direction: Direction) {
   if (!played) return
   settle()
   game = played.game
+  if (isStuck(game.board)) game = { ...game, endedOn: dateKey(new Date()) }
   const { result } = played
   showScore()
   showGain(result.gained)

@@ -112,6 +112,7 @@
 
 .ending-best {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   justify-items: center;
   width: 100%;
@@ -141,6 +142,7 @@
 
 .ranking {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   width: 100%;
   margin: 0;
@@ -160,10 +162,12 @@
   box-shadow: inset 0 0 0 2px #d9a21b;
 }
 
+/* 日付まで入らない幅では、得点を次の行に送る */
 .ranking .sign {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0 8px;
   padding: 3px 12px 3px 6px;
 }
 
@@ -186,6 +190,10 @@
   background: #a2602d;
 }
 
+.now:empty {
+  display: none;
+}
+
 .now {
   white-space: nowrap;
   color: #8a5c00;
@@ -197,6 +205,7 @@
   align-items: center;
   margin-left: auto;
   font-weight: 700;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

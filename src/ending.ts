@@ -3,7 +3,7 @@ import { hideConfetti, showConfetti } from './confetti.ts'
 import { icon } from './icons.ts'
 import { RECORD_COUNT, scoreOf, undosOf } from './records.ts'
 import type { Records } from './records.ts'
-import { undosPicture } from './recordsView.ts'
+import { datePicture, dateSpoken, undosPicture } from './recordsView.ts'
 import { sign } from './signs.ts'
 import { playNotes } from './sound.ts'
 import type { Note } from './sound.ts'
@@ -50,8 +50,8 @@ export function rankingRows({ best }: Records, rank: number, { speak, format = S
     const current = i === rank
     const now = current ? '今回' : ''
     const score = entry === undefined ? '-' : format(scoreOf(entry)) + (undos ? undosPicture(undosOf(entry)) : '')
-    const picture = `<b class="medal">${i + 1}</b><b class="now">${now}</b><span class="rank-score">${score}</span>`
-    const spoken = entry === undefined ? 'なし' : `${now} ${speak(scoreOf(entry))}${undos ? ` 戻した回数${undosOf(entry)}` : ''}`.trim()
+    const picture = `<b class="medal">${i + 1}</b><b class="now">${now}</b>${entry === undefined ? '' : datePicture(entry)}<span class="rank-score">${score}</span>`
+    const spoken = entry === undefined ? 'なし' : `${now} ${speak(scoreOf(entry))}${undos ? ` 戻した回数${undosOf(entry)}` : ''}${dateSpoken(entry)}`.trim()
     return `<li${current ? ' class="current"' : ''} style="--i: ${i}">${sign(picture, `${i + 1}位 ${spoken}`)}</li>`
   }).join('')
 }

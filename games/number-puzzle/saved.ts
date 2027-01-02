@@ -1,4 +1,5 @@
 import type { Direction } from '../../src/swipe.ts'
+import { isDateKey } from '../../src/records.ts'
 import type { Board, Size } from './board.ts'
 import { play } from './game.ts'
 import type { Game } from './game.ts'
@@ -17,7 +18,7 @@ function toValues({ size, tiles }: Board): number[] {
  * 続きから遊ぶために、今の盤面と、戻すための最初の盤面と動かした向きを残す。
  * 途中の盤面は、最初から動かし直せば同じものになるので、残さない。
  */
-export function formatGame({ board, score, continued, before, seed, history, undos }: Game): string {
+export function formatGame({ board, score, continued, before, seed, history, undos, endedOn }: Game): string {
   const first = history[0]
   return JSON.stringify({
     values: toValues(board),
@@ -26,6 +27,7 @@ export function formatGame({ board, score, continued, before, seed, history, und
     before,
     seed,
     undos,
+    endedOn,
     ...(first && {
       start: { values: toValues(first.board), score: first.score },
       moves: history.map(({ direction }) => LETTERS[direction]).join(''),
@@ -36,7 +38,7 @@ export function formatGame({ board, score, continued, before, seed, history, und
 /** 保存した文字列を、大きさが size のゲームに戻す。なかったり壊れていたりしたら null。 */
 export function parseGame(saved: string | null, size: Size): Game | null {
   try {
-    const { values, score, continued, before, seed, undos, start, moves } = JSON.parse(saved ?? '')
+    const { values, score, continued, before, seed, undos, endedOn, start, moves } = JSON.parse(saved ?? '')
     const board = parseBoard(values, size)
     if (!board || !isCount(score) || typeof continued !== 'boolean') return null
     const rest = {
@@ -45,6 +47,7 @@ export function parseGame(saved: string | null, size: Size): Game | null {
       // 戻せるようになる前に始めたゲームには、種がない。開き直しても同じ数字が出るように、得点から決める
       seed: isCount(seed) ? seed : score,
       undos: isCount(undos) ? undos : 0,
+      ...(isDateKey(endedOn) && { endedOn }),
     }
     return replay({ ...rest, history: [] }, start, moves, values, score, size) ?? { ...rest, board, score, history: [] }
   } catch {

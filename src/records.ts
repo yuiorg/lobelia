@@ -1,7 +1,11 @@
+import { dateKey } from './date.ts'
 import { load, save } from './storage.ts'
 
-/** 1回ぶんの記録。「1手戻す」を使った回は、戻した回数も残す。数だけなら、戻していない。 */
-export type Entry = number | { score: number; undos: number }
+/**
+ * 1回ぶんの記録。undos は「1手戻す」で戻した回数で、なければ戻していない。date は遊んだ日で、「2027-01-02」の形。
+ * 日付を残すようになる前の記録には date がなく、数だけのものもある。
+ */
+export type Entry = number | { score: number; undos?: number; date?: string }
 
 /** best はよい順、recent は新しい順。どちらも RECORD_COUNT 個まで。 */
 export type Records = { best: readonly Entry[]; recent: readonly Entry[] }
@@ -25,14 +29,20 @@ export const RECORD_COUNT = 3
 
 const isScore = (value: unknown): value is number => Number.isSafeInteger(value)
 export const scoreOf = (entry: Entry) => (typeof entry === 'number' ? entry : entry.score)
-export const undosOf = (entry: Entry) => (typeof entry === 'number' ? 0 : entry.undos)
-export const toEntry = (score: number, undos: number): Entry => (undos > 0 ? { score, undos } : score)
+export const undosOf = (entry: Entry) => (typeof entry === 'number' ? 0 : (entry.undos ?? 0))
+export const dateOf = (entry: Entry) => (typeof entry === 'number' ? undefined : entry.date)
+export const toEntry = (score: number, undos: number, date?: string | null): Entry =>
+  undos > 0 || date ? { score, ...(undos > 0 && { undos }), ...(date && { date }) } : score
 
-/** 保存した1回ぶんを読む。はじめのころは、戻した回数のない { score: 12 } の形でも残していた。 */
+/** 保存した値が「2027-01-02」の形の日付か。 */
+export const isDateKey = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value)
+
+/** 保存した1回ぶんを読む。壊れている戻した回数や日付は、ないものとして読む。 */
 function parseEntry(saved: unknown): Entry | null {
   if (isScore(saved)) return saved
-  const { score, undos } = (saved ?? {}) as { score?: unknown; undos?: unknown }
-  return isScore(score) ? toEntry(score, isScore(undos) ? undos : 0) : null
+  const { score, undos, date } = (saved ?? {}) as { score?: unknown; undos?: unknown; date?: unknown }
+  return isScore(score) ? toEntry(score, isScore(undos) ? undos : 0, isDateKey(date) ? date : null) : null
 }
 const parseEntries = (saved: unknown[]) => saved.map(parseEntry).filter((entry) => entry !== null)
 
@@ -111,11 +121,13 @@ export function loadRanked(book: RecordBook): { records: Records; rank: number }
 
 /**
  * いちばん新しい回が、最高記録の何番目か。入っていなければ -1。終わったあとに開き直して、recordPlay の rank が残っていないときに使う。
- * 3位と同じ記録で入れなかった回だけは見分けられず、3位とみなす。
+ * 同じ日に出した3位と同じ記録で入れなかった回だけは見分けられず、3位とみなす。
  */
 export function rankOfLast({ best, recent: [last] }: Records): number {
   if (last === undefined) return -1
-  return best.findLastIndex((entry) => scoreOf(entry) === scoreOf(last) && undosOf(entry) === undosOf(last))
+  const isLast = (entry: Entry) =>
+    scoreOf(entry) === scoreOf(last) && undosOf(entry) === undosOf(last) && dateOf(entry) === dateOf(last)
+  return best.findLastIndex(isLast)
 }
 
 type PlayOptions = {
@@ -123,17 +135,19 @@ type PlayOptions = {
   onlyRecent?: boolean
   /** 「1手戻す」があるゲームで、戻した回数。渡すと、同じ得点の最高記録は、戻した回数が少ないほうだけを残す。 */
   undos?: number
+  /** 遊んだ日。渡さなければ今日。終わった日がわからなければ null。 */
+  date?: string | null
 }
 
 /** 終わったときに1回だけ呼ぶ。別のタブで増えた記録を消さないように、読み直してから足す。 */
 export function recordPlay(
   book: RecordBook,
   score: number,
-  { onlyRecent = false, undos }: PlayOptions = {},
+  { onlyRecent = false, undos, date = dateKey(new Date()) }: PlayOptions = {},
 ): { records: Records; rank: number } {
   // oldBest が今回の記録そのものなら、二重に並べない
   const before = book.oldBest === score && undos === undefined && !onlyRecent ? read(book) : readWithOldBest(book)
-  const played = addPlay(before, toEntry(score, undos ?? 0), book.lowerIsBetter, undos !== undefined)
+  const played = addPlay(before, toEntry(score, undos ?? 0, date), book.lowerIsBetter, undos !== undefined)
   const added = onlyRecent ? { records: { ...played.records, best: before.best }, rank: -1 } : played
   const text = JSON.stringify(added.records)
   unsaved.set(book.key, text)

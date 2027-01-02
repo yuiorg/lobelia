@@ -1,7 +1,8 @@
+import { shortDate, spokenDate } from './date.ts'
 import { setUpDialog } from './dialog.ts'
 import type { DialogEvents } from './dialog.ts'
 import { icon } from './icons.ts'
-import { RECORD_COUNT, loadRecords, scoreOf, undosOf } from './records.ts'
+import { RECORD_COUNT, dateOf, loadRecords, scoreOf, undosOf } from './records.ts'
 import type { Entry, RecordBook, Records } from './records.ts'
 import { sign } from './signs.ts'
 
@@ -26,23 +27,35 @@ type View = {
 /** 戻した回数の見せ方。遊んでいる画面でも、記録でも、同じにする。 */
 export const undosPicture = (undos: number) => `<span class="undos">${icon('undo')}${undos}</span>`
 
+/** 記録を出した日。残っていなければ、何も出さない。 */
+export function datePicture(entry: Entry): string {
+  const date = dateOf(entry)
+  return date ? `<span class="record-date">${shortDate(date)}</span>` : ''
+}
+
+/** 記録を出した日の読み上げ。記録の言葉の後ろに付ける。 */
+export function dateSpoken(entry: Entry): string {
+  const date = dateOf(entry)
+  return date ? `（${spokenDate(date)}）` : ''
+}
+
 const BEST_LABELS = ['1位', '2位', '3位']
 /** 新しい順。どれがいちばん新しいかがわかるように、何回前かを付ける。 */
 const RECENT_LABELS = ['前回', '2回前', '3回前']
 
-/** 最高記録と直近の記録を、左右に並べる。記録がない所は「-」にする。 */
+/** 最高記録と直近の記録を、左右に並べる。記録がない所は「-」にする。日付は、何回前かを書かない最高記録にだけ付ける。 */
 function describeRecords({ best, recent }: Records, { speak, format = String, undos = false }: View): string {
   const list = (picture: string, heading: string, labels: readonly string[], entries: readonly Entry[]) => {
     const rows = labels.map((label, i) => {
       const entry = entries[i]
       const score = entry === undefined ? '-' : format(scoreOf(entry)) + (undos ? undosPicture(undosOf(entry)) : '')
-      return `<span class="record"><small>${label}</small><span>${score}</span></span>`
+      return `<span class="record"><small>${label}</small>${labels === BEST_LABELS && entry !== undefined ? datePicture(entry) : ''}<span>${score}</span></span>`
     })
     return `<span class="record-list"><span class="record-heading">${picture}${heading}</span>${rows.join('')}</span>`
   }
   const read = (labels: readonly string[], entries: readonly Entry[]) =>
     entries
-      .map((entry, i) => `${labels[i]} ${speak(scoreOf(entry))}${undos ? ` 戻した回数${undosOf(entry)}` : ''}`)
+      .map((entry, i) => `${labels[i]} ${speak(scoreOf(entry))}${undos ? ` 戻した回数${undosOf(entry)}` : ''}${labels === BEST_LABELS ? dateSpoken(entry) : ''}`)
       .join('、') || 'なし'
   return sign(
     list(icon('crown'), '最高', BEST_LABELS, best) + list(icon('history'), `直近${RECORD_COUNT}回`, RECENT_LABELS, recent),

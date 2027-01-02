@@ -23,7 +23,8 @@ it('保存した盤面と得点が、そのまま戻る', () => {
     undos: 3,
   }
   expect(parseGame(formatGame(game), 4)).toEqual(game)
-  expect(parseGame(formatGame({ ...game, before: 500 }), 4)).toEqual({ ...game, before: 500 })
+  const ended = { ...game, before: 500, endedOn: '2027-01-02' }
+  expect(parseGame(formatGame(ended), 4)).toEqual(ended)
 })
 
 describe('戻すための手順', () => {

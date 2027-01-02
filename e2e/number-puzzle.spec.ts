@@ -5,7 +5,7 @@ import { LOOK_MS } from '../games/number-puzzle/ending.ts'
 import { COUNT_MS } from '../src/ending.ts'
 import { createGame, play } from '../games/number-puzzle/game.ts'
 import type { Game } from '../games/number-puzzle/game.ts'
-import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, seededRandom, spoken, test } from './support.ts'
+import { PHONE, centerOf, createFinger, expect, openGame, readRecords, reload, seededRandom, spoken, test, todayOf } from './support.ts'
 
 /** 動きがすべて終わるまでの時間。 */
 const MOTION_MS = 300
@@ -253,6 +253,19 @@ test('最高得点に届かずに終わったら、最高得点とは知らせ�
   await expect(page.locator('.confetti')).toHaveCount(0)
   expect((await readRecords(page))[1]).toMatch(/^最高記録: 1位 99999点 戻した回数0、2位 (\d+点 戻した回数0)。直近3回: 前回 \1$/)
   await expect(spoken(page, '#best')).toHaveText('最高 99999')
+})
+
+test('結果を次の日まで開いたままにしても、終わった日の記録になる', async ({ page }) => {
+  await pressAll(page, simulate(isStuck, 4, clumsy).keys)
+  await finishEnding(page)
+  const ended = await todayOf(page)
+  await page.clock.setSystemTime(86_400_000 + 60_000)
+  expect(await todayOf(page)).not.toBe(ended)
+  await reload(page)
+  await expect(page.locator('#result .current .record-date')).toHaveText(ended)
+  await page.locator('#again').click()
+  await page.locator('#records-button').click()
+  await expect(page.locator('#records .record-date')).toHaveText([ended])
 })
 
 test('途中でやり直した回も記録する。前からの最高得点は、開き直したあとに超えても残る', async ({ page }) => {

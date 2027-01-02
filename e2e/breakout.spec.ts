@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { BALL } from '../games/breakout/ball.ts'
 import { FIELD, PADDLE } from '../games/breakout/paddle.ts'
-import { PHONE, centerOf, createFinger, drawn, drawnTexts, endingOf, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
+import { PHONE, centerOf, createFinger, drawn, drawnTexts, endingOf, expect, hidePage, openGame, readRecords, reload, test, todayOf } from './support.ts'
 
 /** バーの左端。 */
 async function paddleX(page: Page): Promise<number> {
@@ -73,6 +73,11 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
 
   await page.clock.runFor(3000)
   expect(await endingOf(page)).toEqual({ score: `${score}点`, record: false, ranking: ['1位 5000点', `2位 今回 ${score}点`, '3位 なし'] })
+  // 日付は今回の記録にだけ付き、日付を残す前からの最高得点には付かない
+  const today = await todayOf(page)
+  await expect(page.locator('#panel .record-date')).toHaveText([today])
+  await expect(page.locator('#panel .current .record-date')).toHaveText(today)
+  await expect(page.locator('#panel .current .spoken')).toContainText(`（${today.replace('/', '月')}日）`)
   await page.locator('#panel').click({ position: { x: 5, y: 5 } })
   await page.clock.runFor(50)
   await expect(page.locator('#panel'), '画面を押しただけでは、結果を閉じない').toBeVisible()

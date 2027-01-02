@@ -19,6 +19,8 @@ export type Game = {
   history: readonly Step[]
   /** 戻した回数。戻しても減らない。 */
   undos: number
+  /** 最後に動かせなくなった日。戻してから動かせなくなれば、その日に変わる。 */
+  endedOn?: string
 }
 
 /** 1手で使う乱数の数。 */
