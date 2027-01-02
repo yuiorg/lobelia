@@ -1,0 +1,36 @@
+/* 遊び方の上で、はじめての人向けと、知っている人向けの言葉を選ぶボタン。中身は wording.ts が作る */
+
+.wording {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.wording button {
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: none;
+  cursor: pointer;
+}
+
+.wording [aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+}
+
+/* 選んでいないほうの説明は出さない */
+[data-wording='easy'] .items[data-wording='expert'],
+[data-wording='expert'] .items[data-wording='easy'] {
+  display: none;
+}

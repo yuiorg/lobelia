@@ -18,25 +18,16 @@
           <a href="../../index.html" aria-label="ゲーム一覧" data-icon="home"></a>
         </nav>
       </header>
-      <div class="status">
-        <p id="round"></p>
-        <p id="chips"></p>
-      </div>
       <div class="stage">
-        <section class="side">
-          <h2>相手<span id="dealer-total" class="total"></span></h2>
+        <p id="round"></p>
+        <section class="dealer">
+          <h2>ディーラー<span id="dealer-total" class="total"></span></h2>
           <div id="dealer" class="hand"></div>
         </section>
-        <div class="middle">
-          <p id="bet"></p>
-          <!-- 読み上げでは #message が同じことを伝える -->
-          <div id="notice" aria-hidden="true" hidden></div>
-        </div>
-        <section class="side">
-          <h2>あなた<span id="your-total" class="total"></span></h2>
-          <div id="you" class="hand"></div>
-        </section>
+        <div id="rivals"></div>
+        <section id="you" class="seat" aria-label="あなた"></section>
         <div id="panel" class="ending" role="dialog" aria-labelledby="panel-title" hidden>
+          <div id="panel-toy"></div>
           <h2 id="panel-title"></h2>
           <div class="ending-result"></div>
           <div class="actions">
@@ -51,16 +42,27 @@
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">遊び方</h2>
-      <ul class="items">
-        <li><span><b class="total">21</b></span>カードの合計が、相手より21に近ければ勝ち</li>
-        <li><span><b class="total over">22</b></span>21をこえたら、その場で負け</li>
-        <li><span><b>J Q K</b></span>どれも10と数える</li>
-        <li><span><b>A</b></span>1か11の、都合のよいほう</li>
-        <li><span><b>引く</b></span>1枚もらう。何枚でも引ける</li>
-        <li><span><b>止める</b></span>相手の番へ。相手は17以上になるまで引く</li>
-        <li><span><b>2倍で1枚</b></span>かけるチップを2倍にして、1枚だけ引く</li>
-        <li><span><b>A</b>＋<b>K</b></span>最初の2枚で21なら、もらえるチップが1.5倍</li>
-        <li><span data-icon="crown"></span>10回遊んで、残ったチップが記録になる</li>
+      <ul class="items" data-wording="easy">
+        <li><span><b class="total">21</b></span>合計がディーラーより21に近ければ勝ち</li>
+        <li><span><b class="total over">22</b></span>21をこえたら負け</li>
+        <li><span><b>J Q K</b></span>どれも10</li>
+        <li><span><b>A</b></span>1か11の、よいほう</li>
+        <li><span><b>引く</b></span>もう1枚もらう</li>
+        <li><span><b>止める</b></span>次の人の番へ</li>
+        <li><span><b>2倍で1枚</b></span>チップを2倍かけて、1枚だけ引く</li>
+        <li><span><b>A</b>＋<b>K</b></span>最初の2枚で21なら、1.5倍もらえる</li>
+        <li><span><b>ディーラー</b></span>17以上になるまで引く</li>
+        <li><span data-icon="person"></span>4人がそれぞれ、ディーラーと勝負する</li>
+        <li><span data-icon="crown"></span>10回遊んで残ったチップが記録になる</li>
+      </ul>
+      <ul class="items" data-wording="expert">
+        <li><span><b>ディーラー</b></span>17以上でスタンド。ソフト17でも引かない</li>
+        <li><span><b>BJ</b></span>ナチュラル21は3:2。10の位に切り上げ</li>
+        <li><span><b>ダブル</b></span>最初の2枚なら、どの合計でもできる</li>
+        <li><span><b>なし</b></span>スプリット、インシュランス、サレンダー</li>
+        <li><span><b>デッキ</b></span>52枚1組。毎ラウンド、シャッフルする</li>
+        <li><span><b>席順</b></span>あなた、どんぐり、ボタン、ほし、ディーラー</li>
+        <li><span data-icon="crown"></span>1000チップで10ラウンド。残りが記録になる</li>
       </ul>
       <form method="dialog"><button aria-label="閉じる" data-icon="check"></button></form>
     </dialog>

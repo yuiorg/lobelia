@@ -15,7 +15,7 @@ main {
   flex-direction: column;
   width: min(100% - 24px, 560px);
   height: 100dvh;
-  min-height: 480px;
+  min-height: 540px;
   margin: 0 auto;
   padding: 12px 0;
 }
@@ -29,72 +29,83 @@ h2 {
   display: none !important;
 }
 
-.status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.status b {
-  font-size: 1.25rem;
-}
-
-#chips {
-  --chip: 26px;
-
-  position: relative;
-}
-
 /* ---- 台 ---- */
 
 .stage {
   position: relative;
   flex: 1;
-  display: grid;
-  grid-template-rows: 1fr 72px 1fr;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
   min-height: 0;
-  padding: 6px 10px;
+  padding: 6px;
   border: 6px solid #fffaf0;
   border-radius: 20px;
   background: #a9dfc0;
   box-shadow: 0 0 0 1px #e4d6b8, 0 4px 12px rgb(34 48 74 / 0.15);
-  /* カードの大きさを、ここの幅と高さから決める */
+  /* カードの大きさを、ここの高さから決める */
   container-type: size;
 }
 
-.side {
-  --h: min(140px, (100cqh - 160px) / 2, 38cqw);
+.stage h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+#round {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+#round b {
+  font-size: 1.125rem;
+}
+
+/* --w と --h はカードの大きさ、--room は並べる幅 */
+.dealer,
+.seat {
   --w: calc(var(--h) / 1.4);
 
   display: grid;
-  align-content: center;
   justify-items: center;
   gap: 4px;
-  min-width: 0;
 }
 
-.side h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  font-size: 1rem;
+.dealer {
+  --h: clamp(52px, 17cqh, 104px);
+  --room: min(260px, 90cqw);
+  --gap: 6px;
+}
+
+.toy {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 /* 手の合計 */
 .total {
-  min-width: 44px;
-  padding: 0 10px;
+  min-width: 38px;
+  padding: 0 9px;
   border-radius: 999px;
   color: #fff;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 800;
-  line-height: 32px;
+  line-height: 26px;
   text-align: center;
+  white-space: nowrap;
   background: #22304a;
   font-variant-numeric: tabular-nums;
 }
@@ -116,13 +127,13 @@ h2 {
 .hand {
   display: flex;
   justify-content: center;
-  width: 100%;
+  width: var(--room);
   height: var(--h);
 }
 
 /* 配る前は、カードを置く場所だけを見せる */
 .hand:empty {
-  gap: 8px;
+  gap: var(--gap);
 }
 
 .hand:empty::before,
@@ -139,7 +150,7 @@ h2 {
 }
 
 .hand .card + .card {
-  margin-left: min(8px, (100cqw - 24px - var(--w) * var(--n)) / (var(--n) - 1));
+  margin-left: min(var(--gap), (var(--room) - var(--w) * var(--n)) / (var(--n) - 1));
 }
 
 .hand .card.turned {
@@ -148,7 +159,7 @@ h2 {
 
 @keyframes dealt {
   from {
-    translate: 60px -40px;
+    translate: 30px -30px;
     rotate: 12deg;
     opacity: 0;
   }
@@ -160,68 +171,182 @@ h2 {
   }
 }
 
-.middle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
+/* ---- 席 ---- */
 
-#bet {
-  --chip: 38px;
-
-  position: relative;
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
-}
-
-#notice {
-  display: grid;
-  justify-items: center;
-  padding: 6px 18px;
-  border: 3px solid #b87900;
+.seat {
+  border: 3px solid transparent;
   border-radius: 14px;
-  color: #5c3a00;
-  font-size: 1.25rem;
-  line-height: 1.25;
-  white-space: nowrap;
+  background: rgb(255 255 255 / 0.55);
+}
+
+.seat.turn {
+  border-color: #e08a00;
+  background: #fff6d6;
+}
+
+.seat[data-outcome='win'],
+.seat[data-outcome='blackjack'] {
+  border-color: #e0a100;
   background: #ffe48a;
-  animation: pop 220ms ease-out;
 }
 
-#notice span {
-  font-weight: 800;
+.seat[data-outcome='lose'] {
+  background: #dfe6ee;
 }
 
-#notice[data-outcome='lose'] {
-  border-color: #7d8ba3;
-  color: #38455e;
-  background: #e3e9f2;
-}
-
-#notice[data-outcome='draw'] {
-  border-color: #2f6fc4;
-  color: #1d4f94;
+.seat[data-outcome='draw'] {
+  border-color: #7fa9dd;
   background: #dcebfd;
 }
 
-/* 幅の狭いスマホでも、長い「ブラックジャック！」と、何種類ものチップが並ぶように小さくする */
-#notice[data-outcome='blackjack'] {
-  padding-inline: 8px;
-  font-size: 1rem;
+.seat.resting {
+  opacity: 0.6;
 }
 
-.middle:has(#notice:not([hidden])) {
-  gap: 8px;
+.cards {
+  position: relative;
 }
 
-/* 受け取る額は「+100」で伝わるので、チップの絵だけを見せる */
-.middle:has(#notice:not([hidden])) #bet {
-  --chip: 28px;
+.bet,
+.pile {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.middle:has(#notice:not([hidden])) #bet b {
-  display: none;
+.bet .sign,
+.pile .sign {
+  align-items: flex-end;
+}
+
+/* ほかの3人 */
+#rivals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#rivals .seat {
+  --h: clamp(44px, 12cqh, 72px);
+  --room: 84px;
+  --gap: 4px;
+
+  gap: 3px;
+  padding: 2px 0 4px;
+}
+
+#rivals h2 {
+  height: 22px;
+  font-size: 0.8125rem;
+}
+
+#rivals .toy {
+  width: 18px;
+  height: 18px;
+}
+
+/* 合計は、カードの下の端に重ねる */
+#rivals .total {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  translate: -50%;
+  min-width: 30px;
+  padding: 0 7px;
+  font-size: 0.875rem;
+  line-height: 20px;
+}
+
+#rivals .bet {
+  --chip: 16px;
+
+  height: 24px;
+  margin-top: 5px;
+  font-size: 0.9375rem;
+  line-height: 20px;
+}
+
+#rivals .pile {
+  --chip: 15px;
+
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+#rivals .pile .sign {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  height: 46px;
+}
+
+/* あなた。左に持っているチップ、右にカードを置く */
+#you {
+  --h: clamp(72px, 21cqh, 130px);
+  --room: min(260px, 100cqw - 176px);
+  --gap: 6px;
+
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  padding: 2px 8px 6px;
+  background: #fffaf0;
+}
+
+#you h2 {
+  justify-self: start;
+}
+
+#you .bet {
+  --chip: 24px;
+
+  grid-area: 1 / 2;
+  place-self: center end;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+#you .bet .sign {
+  align-items: center;
+}
+
+#you[data-outcome]:not([data-outcome='']) .bet {
+  font-size: 1.125rem;
+  font-weight: 800;
+  animation: pop 220ms ease-out;
+}
+
+/* 長い「ブラックジャック！」も、名前と合計の横に収める */
+#you[data-outcome='blackjack'] .bet span {
+  font-size: 0.8125rem;
+}
+
+#you .cards {
+  grid-area: 2 / 2;
+  justify-self: center;
+}
+
+#you .hand:empty::before,
+#you .hand:empty::after {
+  border-color: #d9cba6;
+}
+
+#you .pile {
+  --chip: 24px;
+
+  grid-area: 2 / 1;
+  /* チップの種類が変わっても、カードの場所が動かないようにする */
+  min-width: 132px;
+  font-size: 1.25rem;
+  line-height: 26px;
+}
+
+#you .pile .sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 
 @keyframes pop {
@@ -248,17 +373,15 @@ h2 {
 
 #actions {
   display: flex;
-  flex-wrap: wrap;
-  align-content: end;
-  gap: 8px;
+  gap: 6px;
   /* 出るものが変わっても、台の大きさが変わらないようにする */
-  height: 130px;
+  height: 60px;
 }
 
 #actions > button {
   flex: 1;
-  height: 56px;
-  padding: 0 8px;
+  min-width: 0;
+  padding: 0 4px;
   border: 0;
   border-radius: 12px;
   color: #fff;
@@ -271,8 +394,7 @@ h2 {
 }
 
 #actions > .quiet {
-  flex-basis: 100%;
-  order: -1;
+  font-size: 1rem;
   color: var(--accent);
   background: var(--surface);
   box-shadow: inset 0 0 0 2px var(--accent);
@@ -286,17 +408,17 @@ button:disabled {
 .bets {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  flex-basis: 100%;
-  gap: 8px;
+  flex: 4;
+  gap: 6px;
 }
 
 .bets button {
-  --chip: 28px;
+  --chip: 24px;
 
   display: grid;
   place-content: center;
   justify-items: center;
-  height: 66px;
+  min-width: 0;
   padding: 0;
   border: 2px solid var(--border);
   border-radius: 12px;
@@ -312,6 +434,20 @@ button:disabled {
   background: #fff6d6;
 }
 
+/* ---- 終わった画面 ---- */
+
+#panel-toy {
+  display: grid;
+  justify-items: center;
+  color: #e0a100;
+  font-size: 1.75rem;
+}
+
+#panel-toy .toy {
+  width: 56px;
+  height: 56px;
+}
+
 /* 遊び方 */
 .items b.total {
   line-height: 28px;
@@ -325,7 +461,7 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .hand .card,
   .hand .card.turned,
-  #notice {
+  #you .bet {
     animation: none;
   }
 }
@@ -334,8 +470,8 @@ button:disabled {
 @media (orientation: landscape) and (max-height: 500px) {
   main {
     display: grid;
-    grid-template-columns: 314px minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     column-gap: 16px;
     width: min(100% - 24px, 900px);
     min-height: 0;
@@ -350,17 +486,65 @@ button:disabled {
     gap: 4px;
   }
 
+  /* ほかの3人を、右に縦に並べる */
   .stage {
     grid-area: 1 / 2 / -1 / 3;
-    grid-template-rows: 1fr 60px 1fr;
-    padding-block: 2px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 128px;
+    grid-template-rows: auto 1fr;
   }
 
-  .side {
-    --h: min(140px, (100cqh - 142px) / 2);
+  #rivals {
+    grid-area: 1 / 2 / -1 / 3;
+    grid-template-columns: none;
+    align-content: space-between;
   }
 
-  #bet {
-    --chip: 28px;
+  #rivals .seat {
+    --h: 38px;
+
+    gap: 1px;
+    padding: 0;
+  }
+
+  /* 左上の回数と重ならないようにする */
+  .dealer h2 {
+    padding-left: 72px;
+  }
+
+  #rivals .pile {
+    display: none;
+  }
+
+  #you {
+    --room: calc(100cqw - 264px);
+
+    align-self: end;
+  }
+
+  #you .pile {
+    --chip: 16px;
+
+    min-width: 88px;
+  }
+
+  #you[data-outcome]:not([data-outcome='']) .bet {
+    font-size: 0.875rem;
+  }
+
+  #you[data-outcome='blackjack'] .bet {
+    line-height: 1.2;
+    text-align: right;
+  }
+}
+
+/* 小さいスマホでは、ほかの3人のチップを数だけにする */
+@media (max-height: 620px) {
+  #rivals .pile .chips {
+    display: none;
+  }
+
+  #rivals .pile .sign {
+    height: auto;
   }
 }
