@@ -23,6 +23,8 @@ export const SOUNDS: Record<Sound, Note[]> = {
     { frequency: 440, to: 110, seconds: 1, type: 'square' },
     { frequency: 294, to: 98, at: 0.06, seconds: 1.3 },
   ],
+  // 光線が光った瞬間
+  beam: [{ frequency: 740, to: 370, seconds: 0.22, type: 'square' }],
   power: [
     { frequency: 659, seconds: 0.09 },
     { frequency: 988, at: 0.08, seconds: 0.16 },
@@ -64,7 +66,7 @@ export function soundsFor(events: readonly GameEvent[]): Sound[] {
   const sounds = events.map((event): Sound => {
     if (event.type !== 'kill') return event.type
     if (event.kind === 'boss') return 'finale'
-    return event.kind === 'scout' || event.kind === 'diver' ? 'small' : 'large'
+    return ['scout', 'diver', 'pebble'].includes(event.kind) ? 'small' : 'large'
   })
   return [...new Set(sounds)].filter((sound) => sound !== 'small' || !sounds.includes('large'))
 }

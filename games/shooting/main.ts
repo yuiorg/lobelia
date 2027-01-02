@@ -5,8 +5,7 @@ import type { RecordBook } from '../../src/records.ts'
 import { setUpRecords } from '../../src/recordsView.ts'
 import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
-import { DIFFICULTIES, bestKey } from './difficulty.ts'
-import type { Difficulty } from './difficulty.ts'
+import { BEST_KEY, RECORDS_KEY, inheritRecords } from './best.ts'
 import { draw } from './draw.ts'
 import { addEffects, advanceEffects, createEffects } from './effects.ts'
 import { FIELD, STEP } from './field.ts'
@@ -14,6 +13,7 @@ import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } fr
 import type { GameEvent } from './game.ts'
 import { messageFor, titleDelay } from './message.ts'
 import type { State } from './message.ts'
+import { boostOf, travelOf } from './travel.ts'
 import { keyMove } from './player.ts'
 import { playSound, soundsFor } from './sound.ts'
 import { STAGES } from './stages.ts'
@@ -25,14 +25,12 @@ fillIcons()
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!
 const context = canvas.getContext('2d')!
-const choices = document.querySelector('fieldset')!
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
 const guide = document.querySelector<HTMLElement>('#guide')!
 const guideText = guide.querySelector('span')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 
 const SOUND_KEY = 'shooting-sound'
-const DIFFICULTY_KEY = 'shooting-difficulty'
 
 /** 「ゲームオーバー」や「全面クリア！」を見せてから、結果を出すまでの時間（ミリ秒）。 */
 const TITLE_MS = 1600
@@ -42,10 +40,9 @@ const ending = setUpEnding(document.querySelector<HTMLElement>('#panel')!, { sou
 
 let state: State = 'ready'
 
-const saved = load(DIFFICULTY_KEY)
-let difficulty: Difficulty = saved && Object.hasOwn(DIFFICULTIES, saved) ? (saved as Difficulty) : 'normal'
-let game = createGame(difficulty)
-let best = parseBest(load(bestKey(difficulty)))
+inheritRecords()
+let game = createGame()
+let best = parseBest(load(BEST_KEY))
 /** 今のゲームを始めたときの最高得点。 */
 let bestBefore = best
 let effects = createEffects()
@@ -80,7 +77,6 @@ for (const type of ['keydown', 'pointerdown', 'pointerup']) {
 function setState(next: State) {
   state = next
   const inGame = state === 'playing' || state === 'paused'
-  choices.disabled = inGame
   pauseButton.disabled = !inGame
   showButton(pauseButton, icon(state === 'paused' ? 'play' : 'pause'), state === 'paused' ? '再開' : '一時停止')
   document.documentElement.classList.toggle('playing', state === 'playing')
@@ -89,10 +85,10 @@ function setState(next: State) {
 }
 
 function reset() {
-  game = createGame(difficulty)
+  game = createGame()
   effects = createEffects()
   // 保存できないブラウザでも、開いている間の最高得点は残す
-  best = Math.max(best, parseBest(load(bestKey(difficulty))))
+  best = Math.max(best, parseBest(load(BEST_KEY)))
   ending.close()
   bestBefore = best
   setState('ready')
@@ -121,26 +117,19 @@ function showEnding() {
     label: '今回の得点',
     score: game.score,
     details: cleared ? [[`残りの機体 ${game.lives}機`, `+${BONUS_PER_LIFE * game.lives}`]] : [],
-    group: LEVELS.find(([of]) => of === difficulty)![1],
-    ...recordPlay(recordBook(difficulty), game.score),
+    ...recordPlay(recordBook(), game.score),
     speak: (score) => `${score}点`,
   })
 }
 
-const LEVELS: [Difficulty, string][] = [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'むずかしい']]
-
-/** 今の難しさでは、遊んでいる間に最高得点を書き換えるので、始めたときの最高得点を渡す。 */
-const recordBook = (of: Difficulty): RecordBook => ({
-  key: `shooting-records-${of}`,
-  oldBest: of === difficulty ? bestBefore : parseBest(load(bestKey(of))),
-})
+/** 遊んでいる間に最高得点を書き換えるので、始めたときの最高得点を渡す。 */
+const recordBook = (): RecordBook => ({ key: RECORDS_KEY, oldBest: bestBefore })
 
 function updateBest() {
   if (game.score <= best) return
   best = game.score
   // 途中で閉じても残るように、更新するたびに保存する。別のタブで出した、より高い得点は消さない
-  const key = bestKey(difficulty)
-  if (best > parseBest(load(key))) save(key, String(best))
+  if (best > parseBest(load(BEST_KEY))) save(BEST_KEY, String(best))
 }
 
 /** スペースキー、クリック、タップ。始める、再開する。終わったあとは、結果の画面のボタンで次へ進む。 */
@@ -174,34 +163,11 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseIfPlaying()
 })
 setUpHelp({ onOpen: pauseIfPlaying })
-setUpRecords(
-  () => LEVELS.map(([of, name]) => ({ book: recordBook(of), name })),
-  { speak: (score) => `${score}点` },
-  { onOpen: pauseIfPlaying },
-)
+setUpRecords(() => [{ book: recordBook() }], { speak: (score) => `${score}点` }, { onOpen: pauseIfPlaying })
 window.addEventListener('blur', () => {
   // キーを押したまま移ると keyup が届かないので、離したことにする
   keys.clear()
   pauseIfPlaying()
-})
-
-function choose(input: HTMLInputElement) {
-  if (input.value === difficulty) return
-  difficulty = input.value as Difficulty
-  save(DIFFICULTY_KEY, difficulty)
-  best = parseBest(load(bestKey(difficulty)))
-  reset()
-}
-const showDifficulty = () => {
-  choices.querySelector<HTMLInputElement>(`[value=${difficulty}]`)!.checked = true
-}
-showDifficulty()
-// 戻る操作で、ブラウザが前の選択を復元したときも、今の難しさに合わせる
-window.addEventListener('pageshow', showDifficulty)
-choices.addEventListener('change', (event) => choose(event.target as HTMLInputElement))
-choices.addEventListener('click', (event) => {
-  // 指やマウスで選んだ部品に焦点が残ると、矢印キーで選択が変わってしまう
-  if (event.detail > 0) (document.activeElement as HTMLElement | null)?.blur()
 })
 
 pauseButton.addEventListener('click', (event) => {
@@ -216,18 +182,14 @@ window.addEventListener('keydown', (event) => {
   // Alt+← の「戻る」など、ブラウザの操作は妨げない
   if (event.altKey || event.ctrlKey || event.metaKey) return
   if (event.key === 'Shift') return void keys.add('Shift')
-  const { target } = event
-  // 難しさを選んでいる間は、矢印キーを選ぶ操作に使う
-  const isChoosing = target instanceof HTMLInputElement
   if (event.key.startsWith('Arrow')) {
-    if (isChoosing) return
     // ページが動かないようにする
     event.preventDefault()
     keys.add(event.key)
     usesTouch = false
   } else if (event.key === ' ') {
     // ボタンの上では、ボタンを押す操作に任せる
-    if (target instanceof HTMLButtonElement) return
+    if (event.target instanceof HTMLButtonElement) return
     event.preventDefault()
     if (event.repeat) return
     usesTouch = false
@@ -270,7 +232,7 @@ let finger: { id: number; startX: number; startY: number; x: number; y: number; 
 
 // 機体が指で隠れないように、画面の外の余白でも操作できるようにする
 window.addEventListener('pointerdown', (event) => {
-  if (event.pointerType !== 'touch' || finger || (event.target as Element).closest('a, button, fieldset, dialog')) return
+  if (event.pointerType !== 'touch' || finger || (event.target as Element).closest('a, button, dialog')) return
   usesTouch = true
   const { pointerId: id, clientX: x, clientY: y } = event
   finger = { id, startX: x, startY: y, x, y, tap: true, state }
@@ -318,7 +280,9 @@ function describe(): string {
     : state === 'paused' ? '一時停止中'
     : phase === 'over' ? 'ゲームオーバー'
     : phase === 'completed' ? '全面クリア'
-    : message()?.title ?? 'プレイ中'
+    : phase === 'cleared' ? `${stage + 2}面へ移動中`
+    : game.boss ? 'ボスと対戦中'
+    : 'プレイ中'
   return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボム ${bombs}`
 }
 
@@ -379,7 +343,8 @@ function frame(now: number) {
   }
   if (state === 'ended') endedFor += seconds
   if (state !== 'paused') {
-    if (!reducedMotion.matches) sky += seconds
+    // 次の面へ飛ぶ間は、景色も速く流す
+    if (!reducedMotion.matches) sky += seconds * (1 + 7 * boostOf(travelOf(game)))
     advanceEffects(effects, seconds)
   }
   draw(context, { game, best, effects, sky, still: reducedMotion.matches, message: message() })

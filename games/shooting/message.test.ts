@@ -10,27 +10,27 @@ const messageOf = (game: Game, endedFor = 0) => {
   return messageFor({ state, game, endedFor, usesTouch: true })
 }
 
-/** ボスを出して倒し、それぞれの場面で出た知らせを、出た順に集める。 */
+/** ボスを出して倒し、その間に出た知らせを、出た順に集める。 */
 function titlesAround(stage: number) {
-  const game = createGame('normal', stage)
+  const game = createGame(stage)
   game.time = 1000
   const titles = new Set<string>()
   for (let seconds = 0; seconds < 9 && game.stage === stage; seconds += STEP) {
     step(game)
     if (game.boss && game.boss.age > 2.5) game.boss.hp = 0
     const message = messageOf(game, 2)
-    if (message) titles.add([message.title, message.note].filter(Boolean).join(' '))
+    if (message) titles.add(message.title)
   }
   return [...titles]
 }
 
-it('ボスが来たときと倒したときに、何が起きたかを言葉で知らせる', () => {
-  expect(titlesAround(0)).toEqual(['ボスが来た！', 'ボスを倒した！ 次は2面'])
-  expect(titlesAround(STAGES.length - 1)).toEqual(['ボスが来た！', '全面クリア！'])
+it('ボスの登場と撃破は、見ればわかるので知らせず、全面クリアだけを知らせる', () => {
+  expect(titlesAround(0)).toEqual([])
+  expect(titlesAround(STAGES.length - 1)).toEqual(['全面クリア！'])
 })
 
 it('次にする操作を、使っている道具に合わせて言葉で出す', () => {
   const at = (state: 'ready' | 'paused', usesTouch: boolean) =>
-    messageFor({ state, game: createGame('normal'), endedFor: 0, usesTouch })?.prompt
+    messageFor({ state, game: createGame(), endedFor: 0, usesTouch })?.prompt
   expect([at('ready', true), at('ready', false), at('paused', true)]).toEqual(['タップでスタート', 'クリックでスタート', 'タップで再開'])
 })

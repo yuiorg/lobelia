@@ -54,7 +54,7 @@ test('スペースキーで始まり、矢印キーとマウスで動く', async
   expect(center.y).toBeCloseTo(FIELD.height / 2, 0)
 })
 
-test('敵を倒すと得点が入り、最高得点が難しさごとに残る', async ({ page }) => {
+test('敵を倒すと得点が入り、最高得点が残る', async ({ page }) => {
   await page.keyboard.press('Space')
   // 最初の群れが通る場所の下へ動く
   await page.keyboard.down('ArrowLeft')
@@ -67,11 +67,19 @@ test('敵を倒すと得点が入り、最高得点が難しさごとに残る',
 
   await reload(page)
   expect(await described(page)).toEqual(expect.arrayContaining(['得点 0', `最高 ${score}`]))
-  await page.locator('fieldset label', { hasText: 'むずかしい' }).click()
-  await page.clock.runFor(50)
-  expect(await described(page)).toContain('最高 0')
+})
+
+test('難しさごとに残っていた記録を、1つにまとめて引き継ぐ', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('shooting-records-easy', JSON.stringify({ best: [4000], recent: [4000] }))
+    localStorage.setItem('shooting-best-easy', '4000')
+    localStorage.setItem('shooting-records-hard', JSON.stringify({ best: [9000, 2000], recent: [2000, 9000] }))
+    localStorage.setItem('shooting-best-hard', '9000')
+    localStorage.setItem('shooting-difficulty', 'hard')
+  })
   await reload(page)
-  await expect(page.locator('[value=hard]')).toBeChecked()
+  expect(await described(page)).toContain('最高 9000')
+  expect(await readRecords(page)).toEqual(['最高記録: 1位 9000点、2位 4000点、3位 2000点。直近3回: 前回 2000点、2回前 9000点'])
 })
 
 test('ボムは使うたびに減り、なくなると使えない', async ({ page }) => {
@@ -85,14 +93,11 @@ test('ボムは使うたびに減り、なくなると使えない', async ({ pa
 
 test('当たり続けるとゲームオーバーになり、もう一度遊べる', async ({ page }) => {
   await page.keyboard.press('Space')
-  await expect(page.locator('[value=easy]')).toBeDisabled()
   await lose(page)
   expect(await described(page)).toContain('残り 0')
   expect(await drawnTexts(page)).toEqual(expect.arrayContaining(['ゲームオーバー']))
   const score = scoreOf(await described(page))
-  const none = '最高記録: なし。直近3回: なし'
-  expect(await readRecords(page)).toEqual([none, `最高記録: 1位 ${score}点。直近3回: 前回 ${score}点`, none])
-  await expect(page.locator('[value=easy]')).toBeEnabled()
+  expect(await readRecords(page)).toEqual([`最高記録: 1位 ${score}点。直近3回: 前回 ${score}点`])
 
   // 動かしている勢いで押しても、結果までは飛ばない
   await page.clock.runFor(ENDING_MS)

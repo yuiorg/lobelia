@@ -1,5 +1,7 @@
 import { drawBadge, drawIcon } from '../../src/icons.ts'
 import type { Icon } from '../../src/icons.ts'
+import { BEAM_HALF_WIDTH, BEAM_LIT_SECONDS, BEAM_WARN_SECONDS, isLit } from './beam.ts'
+import type { Beam } from './beam.ts'
 import { drawBoss } from './bossArt.ts'
 import { ENEMIES } from './enemies.ts'
 import type { Enemy, Kind } from './enemies.ts'
@@ -9,7 +11,9 @@ import type { Point } from './field.ts'
 import type { Game, Item } from './game.ts'
 import { BULLET_RADIUS } from './pattern.ts'
 import { PLAYER } from './player.ts'
+import { SKIES, drawScenery } from './scenery.ts'
 import { STAGES } from './stages.ts'
+import { boostOf, travelOf } from './travel.ts'
 
 const FONT = "-apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif"
 const TEXT = '#f2f6ff'
@@ -18,21 +22,23 @@ const GOOD = '#a8f0c0'
 const GOLD = '#f2c14e'
 const LINE = '#0d1630'
 
-/** 面ごとの、空の上と下の色。 */
-const SKIES = [
-  ['#16244a', '#2a4478'],
-  ['#2a1b4a', '#523a78'],
-  ['#10303c', '#245a62'],
-]
-
 const COLORS: Record<Kind, string> = {
   scout: '#f0a35c',
   diver: '#f2766b',
   gunner: '#d991e8',
   spinner: '#f2cf5b',
   heavy: '#9fb0cf',
+  rock: '#a98b72',
+  pebble: '#a98b72',
   boss: '#e2738f',
 }
+
+/** 岩の形。角ごとに、中心からの距離を変える。 */
+const stone = (reaches: readonly number[]) =>
+  reaches.map((r, i) => {
+    const angle = (i * Math.PI * 2) / reaches.length
+    return [Math.cos(angle) * r, Math.sin(angle) * r] as const
+  })
 
 /** 機体の形。半径を 1 としたときの頂点で、下が前。 */
 const SHAPES: Record<Exclude<Kind, 'boss'>, readonly (readonly [number, number])[]> = {
@@ -44,22 +50,15 @@ const SHAPES: Record<Exclude<Kind, 'boss'>, readonly (readonly [number, number])
     return [Math.cos(angle) * r, Math.sin(angle) * r] as const
   }),
   heavy: [[0.45, 1], [1, 0.45], [1, -0.55], [0.55, -1], [-0.55, -1], [-1, -0.55], [-1, 0.45], [-0.45, 1]],
+  rock: stone([1.1, 0.9, 1.08, 0.86, 1.1, 0.98, 0.84, 1.08, 0.92]),
+  pebble: stone([1.15, 0.85, 1.1, 0.9, 1.15, 0.85]),
 }
-
-/** 流れる星。位置は決まった計算で散らす。 */
-const STARS = Array.from({ length: 50 }, (_, i) => ({
-  x: (i * 197.3) % FIELD.width,
-  y: (i * 311.7) % FIELD.height,
-  depth: 1 + (i % 3),
-}))
 
 /** 画面の中央に出す知らせ。 */
 export type Message = {
   sign: Icon
   /** 何が起きたかを伝える短い言葉。 */
   title: string
-  /** title を補う、小さな文。 */
-  note?: string
   /** 次にする操作。 */
   prompt?: string
 }
@@ -80,7 +79,9 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
   context.setTransform(width / FIELD.width, 0, 0, height / FIELD.height, 0, 0)
   context.clearRect(0, 0, FIELD.width, FIELD.height)
 
-  drawSky(context, game.stage, sky)
+  const travel = travelOf(game)
+  const boost = boostOf(travel)
+  drawScenery(context, game.stage, sky, { travel, boost, still })
   drawShots(context, game.shots)
   for (const item of game.items) drawItem(context, item)
   for (const enemy of game.enemies) {
@@ -88,25 +89,13 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
     else drawEnemy(context, enemy)
   }
   drawEffects(context, effects)
-  if (game.phase !== 'over') drawPlayer(context, game)
+  for (const beam of game.beams) drawBeam(context, beam, still)
+  if (game.phase !== 'over') drawPlayer(context, game, boost)
   // よけるための物なので、ほかの何よりも手前に描く
   drawBullets(context, game.bullets)
+  if (travel > 0) drawRoute(context, game.stage, travel, still)
   drawStatus(context, game, best)
   if (message) drawMessage(context, message)
-}
-
-function drawSky(context: CanvasRenderingContext2D, stage: number, seconds: number) {
-  const sky = context.createLinearGradient(0, 0, 0, FIELD.height)
-  sky.addColorStop(0, SKIES[stage][0])
-  sky.addColorStop(1, SKIES[stage][1])
-  context.fillStyle = sky
-  context.fillRect(0, 0, FIELD.width, FIELD.height)
-  context.fillStyle = '#ffffff'
-  for (const { x, y, depth } of STARS) {
-    context.globalAlpha = 0.12 * depth
-    context.fillRect(x, (y + seconds * 35 * depth) % FIELD.height, depth, depth * 2)
-  }
-  context.globalAlpha = 1
 }
 
 /** 同じ色の丸は、まとめて1回で塗る。弾が増えても重くならない。 */
@@ -125,6 +114,69 @@ function drawBullets(context: CanvasRenderingContext2D, bullets: readonly Point[
   fillCircles(context, bullets, BULLET_RADIUS - 1.5, '#ffffff')
 }
 
+/** 予告の間は細い線を出し、光る時刻に向けて幅を広げる。光ると、弾と同じ赤と白で塗る。 */
+function drawBeam(context: CanvasRenderingContext2D, beam: Beam, still: boolean) {
+  const strip = (half: number, color: string, alpha: number) => {
+    context.globalAlpha = alpha
+    context.fillStyle = color
+    context.fillRect(beam.x - half, 0, half * 2, FIELD.height)
+  }
+  if (isLit(beam)) {
+    // 消える前に細くなる
+    const rest = Math.min((BEAM_WARN_SECONDS + BEAM_LIT_SECONDS - beam.age) / 0.15, 1)
+    strip(BEAM_HALF_WIDTH * 1.5 * rest, '#ff4d6d', 0.35)
+    strip(BEAM_HALF_WIDTH * rest, '#ff4d6d', 1)
+    strip(BEAM_HALF_WIDTH * 0.55 * rest, '#ffffff', 1)
+  } else {
+    strip(BEAM_HALF_WIDTH * (beam.age / BEAM_WARN_SECONDS), '#ff4d6d', 0.28)
+    strip(1.5, '#ff8fa3', still ? 0.9 : 0.6 + 0.4 * Math.sin(beam.age * 22))
+  }
+  context.globalAlpha = 1
+}
+
+/** 面の並びの地図。自機の絵が、終えた面から次の面へ進む。 */
+function drawRoute(context: CanvasRenderingContext2D, stage: number, travel: number, still: boolean) {
+  const [gap, y] = [78, 270]
+  const xOf = (place: number) => FIELD.width / 2 + (place - (STAGES.length - 1) / 2) * gap
+  const moved = still ? Math.round(travel) : Math.min(Math.max((travel - 0.2) / 0.5, 0), 1)
+  const place = stage + moved ** 2 * (3 - 2 * moved)
+  context.save()
+  context.globalAlpha = Math.min(travel / 0.1, (1 - travel) / 0.1, 1)
+  context.fillStyle = 'rgb(13 22 48 / 0.82)'
+  context.beginPath()
+  context.roundRect(20, y - 78, FIELD.width - 40, 124, 18)
+  context.fill()
+  context.lineCap = 'round'
+  for (const [end, color] of [[STAGES.length - 1, '#4a5a80'], [place, '#8fd3ff']] as const) {
+    context.strokeStyle = color
+    context.lineWidth = 6
+    context.beginPath()
+    context.moveTo(xOf(0), y)
+    context.lineTo(xOf(end), y)
+    context.stroke()
+  }
+  STAGES.forEach((_, i) => {
+    const x = xOf(i)
+    const isReached = i <= place + 0.01
+    const isNext = i === stage + 1
+    const radius = isNext ? 20 + moved * 6 : 20
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    // その面の空の色で塗る
+    context.fillStyle = SKIES[i][1]
+    context.fill()
+    context.strokeStyle = isReached ? '#8fd3ff' : '#4a5a80'
+    context.lineWidth = 4
+    context.stroke()
+    drawText(context, String(i + 1), x, y + 8, '700 22px', isReached || isNext ? TEXT : TEXT_MUTED, 'center')
+  })
+  // 右を向いて進む
+  context.translate(xOf(place), y - 48)
+  context.rotate(Math.PI / 2)
+  drawIcon(context, 'ship', 0, 0, TEXT, 1.5)
+  context.restore()
+}
+
 function drawShots(context: CanvasRenderingContext2D, shots: readonly Point[]) {
   context.fillStyle = '#7cc8ff'
   context.globalAlpha = 0.75
@@ -132,7 +184,18 @@ function drawShots(context: CanvasRenderingContext2D, shots: readonly Point[]) {
   context.globalAlpha = 1
 }
 
-function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe }: Game) {
+function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe }: Game, boost: number) {
+  if (boost > 0) {
+    // 次の面へ飛ぶときの炎
+    for (const [width, length, color] of [[9, 70, '#ff9d4d'], [5, 42, '#fff1c9']] as const) {
+      context.fillStyle = color
+      context.beginPath()
+      context.moveTo(x - width, y + 12)
+      context.lineTo(x, y + 12 + length * boost)
+      context.lineTo(x + width, y + 12)
+      context.fill()
+    }
+  }
   const shape = [[0, -20], [5, -6], [17, 9], [17, 14], [5, 11], [0, 16], [-5, 11], [-17, 14], [-17, 9], [-5, -6]]
   context.beginPath()
   for (const [dx, dy] of shape) context.lineTo(x + dx, y + dy)
@@ -159,7 +222,8 @@ function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe 
 function drawEnemy(context: CanvasRenderingContext2D, { kind, x, y, age, flash }: Enemy) {
   if (kind === 'boss') return
   const { radius } = ENEMIES[kind]
-  const angle = kind === 'spinner' ? age * 1.5 : 0
+  const isStone = kind === 'rock' || kind === 'pebble'
+  const angle = kind === 'spinner' || isStone ? age * 1.5 : 0
   const [cos, sin] = [Math.cos(angle) * radius, Math.sin(angle) * radius]
   context.beginPath()
   for (const [dx, dy] of SHAPES[kind]) context.lineTo(x + dx * cos - dy * sin, y + dx * sin + dy * cos)
@@ -169,7 +233,12 @@ function drawEnemy(context: CanvasRenderingContext2D, { kind, x, y, age, flash }
   context.strokeStyle = LINE
   context.lineWidth = 2
   context.stroke()
-  fillCircles(context, [{ x, y }], radius * 0.28, LINE)
+  if (!isStone) return fillCircles(context, [{ x, y }], radius * 0.28, LINE)
+  // くぼみ
+  for (const [dx, dy, size] of [[-0.35, -0.25, 0.24], [0.35, 0.1, 0.17], [-0.1, 0.45, 0.13]]) {
+    const at = { x: x + dx * cos - dy * sin, y: y + dx * sin + dy * cos }
+    fillCircles(context, [at], radius * size, '#7d6350')
+  }
 }
 
 /** 倒されたボスの震え。だんだん激しくなる。 */
@@ -279,21 +348,20 @@ function drawCount(context: CanvasRenderingContext2D, icon: Icon, count: number,
   context.globalAlpha = 1
 }
 
-const SIGN_COLORS: Partial<Record<Icon, string>> = { ship: '#2f6fc4', check: '#17804f', trophy: '#c98a06', skull: '#b8323f', dizzy: '#b8323f' }
+const SIGN_COLORS: Partial<Record<Icon, string>> = { ship: '#2f6fc4', trophy: '#c98a06', dizzy: '#b8323f' }
 
-function drawMessage(context: CanvasRenderingContext2D, { sign, title, note, prompt }: Message) {
+function drawMessage(context: CanvasRenderingContext2D, { sign, title, prompt }: Message) {
   const x = FIELD.width / 2
   let y = 270
   // 後ろの敵や弾と重なっても読めるように、板を敷く
   context.fillStyle = 'rgb(13 22 48 / 0.82)'
   context.beginPath()
-  context.roundRect(x - 150, y - 64, 300, 176 + (note ? 34 : 0) + (prompt ? 48 : 0), 16)
+  context.roundRect(x - 150, y - 64, 300, 176 + (prompt ? 48 : 0), 16)
   context.fill()
   if (sign === 'dizzy') drawIcon(context, sign, x, y, SIGN_COLORS.dizzy!, 3.8)
   else drawBadge(context, sign, x, y, SIGN_COLORS[sign] ?? '#5b6b86', 42)
   y += 86
   drawText(context, title, x, y, '700 32px', TEXT, 'center')
-  if (note) drawText(context, note, x, (y += 34), '600 20px', TEXT_MUTED, 'center')
   y += 34
   if (prompt) drawText(context, prompt, x, y + 16, '700 24px', GOOD, 'center')
 }

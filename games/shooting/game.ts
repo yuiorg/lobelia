@@ -1,5 +1,5 @@
-import { DIFFICULTIES, adjust } from './difficulty.ts'
-import type { Difficulty } from './difficulty.ts'
+import { beamsAt, isInBeam, isJustLit, isOver } from './beam.ts'
+import type { Beam } from './beam.ts'
 import { BOSS_ENTER_SECONDS, ENEMIES, canFire, createEnemy, moveEnemy, timersFor } from './enemies.ts'
 import type { Enemy, Kind } from './enemies.ts'
 import { FIELD, STEP, isNear, isOutside, move } from './field.ts'
@@ -8,6 +8,8 @@ import { BULLET_RADIUS, bulletsOf } from './pattern.ts'
 import { MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
 import { STAGES } from './stages.ts'
 
+/** 始めたときの残りの数。 */
+export const LIVES = 3
 /** 始めたときに持っているボムの数。 */
 export const BOMBS = 1
 /** ボムが、画面のすべての敵に与える傷。 */
@@ -40,12 +42,11 @@ export type Phase = 'playing' | 'dying' | 'cleared' | 'completed' | 'over'
 /** 音や演出を付けるきっかけ。 */
 export type GameEvent =
   | { type: 'kill'; kind: Kind; x: number; y: number }
-  | { type: ItemKind | 'hurt' | 'bombed' | 'warning' | 'change' | 'beaten' | 'blast' | 'cleared' | 'completed' | 'over'; x: number; y: number }
+  | { type: ItemKind | 'hurt' | 'bombed' | 'warning' | 'change' | 'beaten' | 'blast' | 'beam' | 'cleared' | 'completed' | 'over'; x: number; y: number }
 
 /** 弾が多いので、作り直さずに中身を書き換える。 */
 export type Game = {
   phase: Phase
-  difficulty: Difficulty
   /** 何面目か。0 から数える。 */
   stage: number
   /** 今の phase か面に入ってからの秒数。 */
@@ -62,6 +63,7 @@ export type Game = {
   reload: number
   shots: Moving[]
   bullets: Moving[]
+  beams: Beam[]
   enemies: Enemy[]
   items: Item[]
   boss: Enemy | null
@@ -69,20 +71,20 @@ export type Game = {
   kills: number
 }
 
-export function createGame(difficulty: Difficulty, stage = 0): Game {
+export function createGame(stage = 0): Game {
   return {
     phase: 'playing',
-    difficulty,
     stage,
     time: 0,
     player: { ...START },
-    lives: DIFFICULTIES[difficulty].lives,
+    lives: LIVES,
     bombs: BOMBS,
     power: 1,
     safe: 0,
     reload: 0,
     shots: [],
     bullets: [],
+    beams: [],
     enemies: [],
     items: [],
     boss: null,
@@ -99,11 +101,17 @@ export function movePlayer(game: Game, by: Point) {
   placePlayer(game, { x: game.player.x + by.x, y: game.player.y + by.y })
 }
 
+/** 弾と光線を、すべて消す。 */
+function clearShots(game: Game) {
+  game.bullets = []
+  game.beams = []
+}
+
 /** ボムを使う。敵の弾をすべて消し、敵を傷つけ、しばらく当たらなくなる。 */
 export function useBomb(game: Game): GameEvent[] {
   if (game.phase !== 'playing' || game.bombs === 0) return []
   game.bombs--
-  game.bullets = []
+  clearShots(game)
   game.safe = Math.max(game.safe, BOMB_SECONDS)
   const events: GameEvent[] = [{ type: 'bombed', ...game.player }]
   for (const enemy of game.enemies) damage(enemy, BOMB_DAMAGE)
@@ -139,6 +147,7 @@ export function step(game: Game): GameEvent[] {
     fire(game, enemy)
   }
   for (const bullet of game.bullets) move(bullet)
+  shineBeams(game, events)
   game.bullets = game.bullets.filter((bullet) => !isOutside(bullet, BULLET_RADIUS))
   hitEnemies(game, events)
   // 上から現れる前の敵は残し、下や横へ去った敵を除く
@@ -171,11 +180,12 @@ function dropItems(game: Game, events: GameEvent[]) {
 
 /** その面で敵が現れ終わる時刻。 */
 function lastSpawn(stage: number): number {
-  return Math.max(...STAGES[stage].waves.map(({ at, xs, gap }) => at + gap * (xs.length - 1)))
+  const { waves, beams = [] } = STAGES[stage]
+  return Math.max(...[...waves, ...beams].map(({ at, xs, gap }) => at + gap * (xs.length - 1)))
 }
 
 function spawn(game: Game, events: GameEvent[]) {
-  const { waves, boss } = STAGES[game.stage]
+  const { waves, beams = [], boss } = STAGES[game.stage]
   const before = game.time - STEP
   for (const { at, kind, xs, gap, side } of waves) {
     xs.forEach((x, i) => {
@@ -184,7 +194,13 @@ function spawn(game: Game, events: GameEvent[]) {
       if (before < time && time <= game.time) game.enemies.push(createEnemy(kind, x, side, 130 + (i % 2) * 60))
     })
   }
-  if (game.boss || game.enemies.length > 0 || game.time < lastSpawn(game.stage) + 1) return
+  for (const { at, xs, gap } of beams) {
+    xs.forEach((x, i) => {
+      const time = at + gap * i
+      if (before < time && time <= game.time) game.beams.push({ x, age: 0 })
+    })
+  }
+  if (game.boss || game.enemies.length > 0 || game.beams.length > 0 || game.time < lastSpawn(game.stage) + 1) return
 
   game.boss = createEnemy('boss', FIELD.width / 2, 1, 150)
   game.boss.hp = game.boss.maxHp = boss.hp
@@ -194,14 +210,35 @@ function spawn(game: Game, events: GameEvent[]) {
   events.push({ type: 'warning', x: FIELD.width / 2, y: 0 })
 }
 
+/** 光線を進め、終わったものを消す。 */
+function shineBeams(game: Game, events: GameEvent[]) {
+  for (const beam of game.beams) {
+    beam.age += STEP
+    if (isJustLit(beam)) events.push({ type: 'beam', x: beam.x, y: 0 })
+  }
+  game.beams = game.beams.filter((beam) => !isOver(beam))
+}
+
+/** 岩を、enemy の左右から count 個落とす。 */
+function throwRocks(game: Game, { x, y }: Point, count: number) {
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 ? -1 : 1
+    game.enemies.push({ ...createEnemy('rock', x + side * 45, side, 0), y })
+  }
+}
+
 function fire(game: Game, enemy: Enemy) {
   if (!canFire(enemy)) return
-  enemy.patterns.forEach((base, i) => {
+  enemy.patterns.forEach((pattern, i) => {
     const timer = enemy.timers[i]
     timer.wait -= STEP
     if (timer.wait > 0) return
-    const pattern = adjust(base, game.difficulty)
     timer.wait += pattern.every
+    if (!('speed' in pattern)) {
+      if (pattern.shape === 'beam') game.beams.push(...beamsAt(game.player, pattern.count))
+      else throwRocks(game, enemy, pattern.count)
+      return
+    }
     // すぐ近くからは、よけられないので撃たない
     if (isNear(enemy, game.player, 100)) return
     game.bullets.push(...bulletsOf(pattern, enemy, game.player, timer.turn++))
@@ -234,6 +271,10 @@ function removeDead(game: Game, events: GameEvent[]) {
     game.score += ENEMIES[kind].score
     game.kills++
     events.push({ type: 'kill', kind, x, y })
+    // 岩は、左右へ飛ぶ2つのかけらに割れる
+    if (kind === 'rock') {
+      for (const side of [1, -1] as const) game.enemies.push({ ...createEnemy('pebble', x + side * 12, side, 0), y })
+    }
     if (game.kills % KILLS_PER_ITEM === 0) {
       // 5回に1回はボムにする
       game.items.push({ kind: game.kills % (KILLS_PER_ITEM * 5) === 0 ? 'bomb' : 'power', x, y })
@@ -245,7 +286,9 @@ function removeDead(game: Game, events: GameEvent[]) {
   boss.flash = 0
   game.phase = 'dying'
   game.time = 0
-  game.bullets = []
+  clearShots(game)
+  // ボスが落とした岩も、一緒に消す
+  game.enemies = [boss]
   events.push({ type: 'beaten', x: boss.x, y: boss.y })
 }
 
@@ -256,6 +299,8 @@ function collapse(game: Game, events: GameEvent[]) {
     game.score += ENEMIES.boss.score
     game.kills++
     events.push({ type: 'kill', kind: 'boss', x, y })
+    // 次の面へ進むときは、ボスがボムを1つ落とす
+    if (game.stage < STAGES.length - 1) game.items.push({ kind: 'bomb', x, y })
     return finishStage(game, events)
   }
   const count = Math.floor(game.time / BLAST_SECONDS)
@@ -268,7 +313,7 @@ function collapse(game: Game, events: GameEvent[]) {
 function finishStage(game: Game, events: GameEvent[]) {
   game.boss = null
   game.enemies = []
-  game.bullets = []
+  clearShots(game)
   game.time = 0
   game.phase = game.stage < STAGES.length - 1 ? 'cleared' : 'completed'
   if (game.phase === 'completed') game.score += game.lives * BONUS_PER_LIFE
@@ -283,7 +328,7 @@ function changeBossPhase(game: Game, boss: Enemy, events: GameEvent[]) {
   boss.patterns = patterns
   // 弾を消して間を置き、変わったことに気づけるようにする
   boss.timers = timersFor(patterns, 1.2)
-  game.bullets = []
+  clearShots(game)
   events.push({ type: 'change', x: boss.x, y: boss.y })
 }
 
@@ -291,6 +336,7 @@ function hitPlayer(game: Game, events: GameEvent[]) {
   if (game.safe > 0) return
   const { player } = game
   const isHit =
+    game.beams.some((beam) => isInBeam(beam, player)) ||
     game.bullets.some((bullet) => isNear(bullet, player, BULLET_RADIUS + PLAYER.radius)) ||
     // 機体どうしは、角がかすっただけでは当たらないようにする
     game.enemies.some((enemy) => isNear(enemy, player, ENEMIES[enemy.kind].radius * 0.8 + PLAYER.radius))
@@ -299,7 +345,7 @@ function hitPlayer(game: Game, events: GameEvent[]) {
   if (game.bombs > 0) return void events.push(...useBomb(game))
 
   game.lives--
-  game.bullets = []
+  clearShots(game)
   events.push({ type: 'hurt', ...player })
   if (game.lives === 0) {
     game.phase = 'over'

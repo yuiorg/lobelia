@@ -102,7 +102,29 @@ function beetle(scene: Scene) {
   core(scene, 0, 18, 15, '#ffd27a')
 }
 
-/** 2面: 回る輪の要塞。輪は渦の弾に合わせて回る。 */
+/** 2面: 岩の殻をかぶった蟹。はさみを開け閉めする。 */
+function crab(scene: Scene) {
+  const { age } = scene
+  const snap = 0.18 + 0.18 * Math.sin(age * 2.4)
+  // 足
+  for (const i of [0, 1, 2]) {
+    const swing = 0.1 * Math.sin(age * 4 + i * 1.6)
+    pair(scene, [[0, -4], [26, -10], [44, 6], [40, 10], [24, -2], [0, 5]], '#8a5a3c', [26, -14 + i * 15], swing - 0.25 + i * 0.3)
+  }
+  // 腕と、上下に開くはさみ
+  pair(scene, [[0, -6], [30, -2], [32, 8], [0, 8]], '#b5734a', [28, 20], 0.45)
+  pair(scene, [[0, 0], [16, -14], [36, -6], [40, 6], [20, 2]], '#e0935a', [52, 38], 0.9 - snap)
+  pair(scene, [[0, 0], [14, 14], [34, 10], [40, 0], [20, 2]], '#c97b46', [52, 38], 0.9 + snap)
+  // 岩の殻
+  plate(scene, [[-44, 6], [-50, -18], [-32, -42], [-8, -52], [18, -48], [42, -32], [50, -8], [42, 12], [0, 22]], '#8b7565')
+  plate(scene, [[-32, -42], [-8, -52], [-4, -26], [-26, -16]], '#a8917f')
+  plate(scene, [[18, -48], [42, -32], [26, -12], [6, -24]], '#9a8372')
+  plate(scene, [[-26, -16], [-4, -26], [6, -24], [26, -12], [10, 4], [-14, 4]], '#77624f')
+  plate(scene, [[-36, 8], [0, -2], [36, 8], [28, 32], [0, 42], [-28, 32]], '#d9824e')
+  core(scene, 0, 20, 14, '#8ff0a8')
+}
+
+/** 3面: 回る輪の要塞。輪は渦の弾に合わせて回る。 */
 function fortress(scene: Scene) {
   const { context, age } = scene
   const turning = (count: number, speed: number, paint: () => void) => {
@@ -140,7 +162,35 @@ function fortress(scene: Scene) {
   core(scene, 0, 0, 17, '#8ff0ff')
 }
 
-/** 3面: 翼を広げた竜のような機体。翼と尾がゆっくり波打つ。 */
+/** 4面: 光線を撃つ大砲を3つ並べた基地の番人。両側の板がゆっくり羽ばたく。 */
+function sentinel(scene: Scene) {
+  const { context, age } = scene
+  const sway = 0.08 * Math.sin(age * 1.8)
+  // 光を集める板
+  for (const [y, color] of [[-24, '#1f6f86'], [6, '#2b8ca3']] as const) {
+    pair(scene, [[0, -11], [50, -15], [54, 11], [0, 11]], color, [32, y], sway)
+    pair(scene, [[14, -12], [17, -12], [17, 11], [14, 11]], '#8ff0ff', [32, y], sway)
+    pair(scene, [[34, -13], [37, -13], [37, 11], [34, 11]], '#8ff0ff', [32, y], sway)
+  }
+  // 下向きの砲身。先が明滅する
+  const glow = 0.5 + 0.5 * Math.sin(age * 5)
+  for (const [x, length] of [[-26, 46], [26, 46], [0, 60]]) {
+    plate(scene, [[x - 9, 10], [x + 9, 10], [x + 7, length], [x - 7, length]], '#53617c')
+    plate(scene, [[x - 10, length - 8], [x + 10, length - 8], [x + 10, length], [x - 10, length]], '#8795b3')
+    context.globalAlpha = 0.4 + glow * 0.6
+    disc(scene, x, length, 5, '#ff4d6d', false)
+    context.globalAlpha = 1
+  }
+  plate(scene, [[-20, -52], [20, -52], [40, -30], [40, 12], [24, 28], [-24, 28], [-40, 12], [-40, -30]], '#3c97a8')
+  plate(scene, [[-16, -46], [16, -46], [28, -32], [-28, -32]], '#8be3ea')
+  pair(scene, [[22, -24], [34, -24], [34, 8], [22, 18]], '#2a7485')
+  // 頭の上の輪
+  plate(scene, [[-3, -66], [3, -66], [3, -52], [-3, -52]], '#8795b3')
+  disc(scene, 0, -68, 5, '#ffd27a')
+  core(scene, 0, -6, 17, '#ff8fa3')
+}
+
+/** 5面: 翼を広げた竜のような機体。翼と尾がゆっくり波打つ。 */
 function dragon(scene: Scene) {
   const { context, age } = scene
   // 後ろへ伸びる尾
@@ -172,7 +222,7 @@ function dragon(scene: Scene) {
   context.stroke()
 }
 
-const ART = [beetle, fortress, dragon]
+const ART = [beetle, crab, fortress, sentinel, dragon]
 
 /** 体力が減るほど増える傷。 */
 const CRACKS: readonly (readonly Corner[])[] = [

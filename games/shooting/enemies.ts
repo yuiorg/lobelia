@@ -2,8 +2,8 @@ import { FIELD, STEP, move } from './field.ts'
 import type { Moving, Point } from './field.ts'
 import type { Pattern } from './pattern.ts'
 
-/** scout: 群れで飛ぶ、diver: 自機へ突っ込む、gunner: 止まってねらい撃つ、spinner: 全方向へ撃つ、heavy: 硬くてゆっくり、boss: 面の最後 */
-export type Kind = 'scout' | 'diver' | 'gunner' | 'spinner' | 'heavy' | 'boss'
+/** scout: 群れで飛ぶ、diver: 自機へ突っ込む、gunner: 止まってねらい撃つ、spinner: 全方向へ撃つ、heavy: 硬くてゆっくり、rock: 壊すと2つに割れる岩、pebble: 割れた岩のかけら、boss: 面の最後 */
+export type Kind = 'scout' | 'diver' | 'gunner' | 'spinner' | 'heavy' | 'rock' | 'pebble' | 'boss'
 
 type Spec = { hp: number; radius: number; score: number; patterns: readonly Pattern[] }
 
@@ -13,6 +13,8 @@ export const ENEMIES: Record<Kind, Spec> = {
   gunner: { hp: 10, radius: 19, score: 400, patterns: [{ shape: 'fan', count: 3, every: 1.5, speed: 190 }] },
   spinner: { hp: 18, radius: 21, score: 600, patterns: [{ shape: 'ring', count: 16, every: 1.4, speed: 140 }] },
   heavy: { hp: 45, radius: 30, score: 1200, patterns: [{ shape: 'fan', count: 5, every: 1.5, speed: 170 }] },
+  rock: { hp: 10, radius: 27, score: 300, patterns: [] },
+  pebble: { hp: 2, radius: 13, score: 50, patterns: [] },
   // 体力と撃ち方は、面ごとに stages.ts で決める
   boss: { hp: 1, radius: 52, score: 5000, patterns: [] },
 }
@@ -47,8 +49,9 @@ export function createEnemy(kind: Kind, x: number, side: 1 | -1, stopY: number):
     kind,
     x,
     y: -radius,
-    vx: 0,
-    vy: 0,
+    // 岩とかけらは、決まった向きへまっすぐ落ちる
+    vx: kind === 'rock' ? side * 22 : kind === 'pebble' ? side * 95 : 0,
+    vy: kind === 'rock' ? 115 : kind === 'pebble' ? 130 : 0,
     hp,
     maxHp: hp,
     age: 0,
@@ -75,6 +78,8 @@ export function moveEnemy(enemy: Enemy, target: Point) {
   if (kind === 'scout') {
     enemy.x = startX + side * 60 * Math.sin(age * 2.2)
     enemy.y = top + 160 * age
+  } else if (kind === 'rock' || kind === 'pebble') {
+    move(enemy)
   } else if (kind === 'heavy') {
     enemy.y = top + 48 * age
   } else if (kind === 'boss') {
