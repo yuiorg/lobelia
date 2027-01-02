@@ -23,6 +23,7 @@ const notice = element('notice')
 const messageText = element('message')
 const diceElement = element('dice')
 const soundButton = element<HTMLButtonElement>('sound')
+const fastButton = element<HTMLButtonElement>('fast')
 
 /** 進み方の速さ（ミリ秒）。1マス進む時間は、style.css の駒の動きより長くする。 */
 const ROLL_MS = 600
@@ -33,6 +34,8 @@ const CHOOSE_MS = 800
 /** 止まったマスの知らせを読む時間と、そのあと駒が動く時間。 */
 const NOTICE_MS = 1100
 const SLIDE_MS = 500
+/** 早送りの速さ。何が起きたかは、ちらっと見える。 */
+const FAST = 5
 /** ゴールした駒が跳ねるのを見せてから、結果を出すまでの時間。 */
 const LOOK_MS = 1800
 
@@ -85,6 +88,8 @@ const ending = setUpEnding(element('panel'), { sound: () => soundOn })
 let waiting: { ms: number; run: () => void } | null = null
 let timer = 0
 let paused = false
+/** 相手の番を早送りしているか。自分の番が来たら、もとの速さに戻る。 */
+let fast = false
 
 function later(ms: number, run: () => void) {
   waiting = { ms, run }
@@ -97,8 +102,22 @@ function startTimer() {
     const { run } = waiting!
     waiting = null
     run()
-  }, waiting.ms)
+  }, waiting.ms / (fast ? FAST : 1))
 }
+
+function setFast(on: boolean) {
+  fast = on
+  board.classList.toggle('fast', on)
+  fastButton.setAttribute('aria-pressed', String(on))
+}
+
+fastButton.addEventListener('click', () => {
+  if (fast || paused) return
+  setFast(true)
+  // 今待っている分も縮める
+  clearTimeout(timer)
+  startTimer()
+})
 
 const dialogEvents = {
   onOpen() {
@@ -253,6 +272,9 @@ function proceed() {
   shown = [...game.positions]
   notice.hidden = true
   showPieces()
+  const theirs = winnerOf(game) < 0 && game.turn !== YOU
+  fastButton.hidden = !theirs
+  if (!theirs) setFast(false)
   if (winnerOf(game) >= 0) return showResult()
   if (game.turn !== YOU) {
     say(`${toy(acting)}の番`, `${TOYS[acting].name}の番`)
@@ -279,7 +301,8 @@ function rollDice() {
   const rolling = (value: number) => `<div class="choice rolling" aria-hidden="true"><span class="faces">${dieOf(value)}</span></div>`
   diceElement.innerHTML = rolling(5) + rolling(3)
   update(roll(game, Math.random))
-  sound('roll')
+  // 早送りの間は、続けて鳴るとうるさいので、止まったマスの音だけにする
+  if (!fast) sound('roll')
   later(ROLL_MS, () => {
     moving = false
     if (game.turn === YOU) askSteps()
@@ -320,7 +343,7 @@ function go(steps: number) {
   const hop = () => {
     if (shown[player] === landed) return happen()
     shown[player]++
-    sound('step')
+    if (!fast) sound('step')
     showPieces()
     later(HOP_MS, hop)
   }

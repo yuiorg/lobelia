@@ -101,6 +101,35 @@ test('相手が先にゴールすると、残りのマスが直近の記録に�
   expect(await readRecords(page)).toEqual(['最高記録: なし。直近3回: 前回 負け、あと12マス'])
 })
 
+test('相手の番に早送りを押すと、自分の番まで速く進み、次からはもとの速さに戻る', async ({ page }) => {
+  const fast = page.getByRole('button', { name: '早送り' })
+  await expect(page.locator('#roll')).toBeVisible()
+  await expect(fast).toBeHidden()
+  await openWith(page, {}, { turn: 1 })
+  await expect(fast).toHaveAttribute('aria-pressed', 'false')
+  // 早送りしなければ、相手2人で5秒より長くかかる
+  await page.clock.runFor(2500)
+  await expect(page.locator('#roll')).toBeHidden()
+  await openWith(page, {}, { turn: 1 })
+  await fast.click()
+  await expect(fast).toHaveAttribute('aria-pressed', 'true')
+  await page.clock.runFor(2500)
+  await expect(page.locator('#roll')).toBeVisible()
+  await expect(fast).toBeHidden()
+  const { positions, turn } = await current(page)
+  expect(turn).toBe(0)
+  expect(Math.min(positions[1], positions[2])).toBeGreaterThan(0)
+
+  await page.locator('#roll').click()
+  await page.clock.runFor(ROLL_MS)
+  await page.locator('button.choice').first().click()
+  await expect(async () => {
+    await page.clock.runFor(200)
+    await expect(fast).toBeVisible({ timeout: 10 })
+  }).toPass({ intervals: [10] })
+  await expect(fast).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('遊び方を開いている間は相手が待ち、閉じると続く', async ({ page }) => {
   await openWith(page, {}, { turn: 1 })
   await page.locator('#help-button').click()

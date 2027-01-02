@@ -241,6 +241,12 @@ img {
   z-index: 3;
 }
 
+/* 早送りの間は、次の1マスに進むまでに動き終える */
+.fast .piece,
+.fast .piece img {
+  transition-duration: 35ms;
+}
+
 /* 同じマスに重なったら、小さくして並べる */
 .piece:not([data-corner='']) img {
   width: 46%;
@@ -332,6 +338,7 @@ img {
 /* ---- サイコロ ---- */
 
 .controls {
+  position: relative;
   display: grid;
   gap: 6px;
   margin-top: 8px;
@@ -372,6 +379,48 @@ img {
   font-weight: 700;
   background: var(--accent);
   cursor: pointer;
+}
+
+/* 相手の番だけ、右の端に出す。サイコロは、重ならないように左へ寄せる */
+#fast {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 72px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  cursor: pointer;
+}
+
+#fast .icon {
+  width: 26px;
+  height: 26px;
+}
+
+#fast[aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+}
+
+#fast[hidden] {
+  display: none;
+}
+
+.controls:has(#fast:not([hidden])) #dice {
+  padding-right: 80px;
 }
 
 #roll {
@@ -509,6 +558,16 @@ button.choice {
 
   .controls {
     align-content: start;
+  }
+
+  #fast {
+    top: 48px;
+    bottom: auto;
+  }
+
+  div.choice {
+    min-width: 76px;
+    padding-inline: 4px;
   }
 
   #players p {
