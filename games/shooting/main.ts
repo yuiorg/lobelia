@@ -7,7 +7,7 @@ import { unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { BEST_KEY, RECORDS_KEY, inheritRecords } from './best.ts'
 import { draw } from './draw.ts'
-import { addEffects, advanceEffects, createEffects } from './effects.ts'
+import { BOMB_HOLD_SECONDS, addEffects, advanceEffects, createEffects, showBomb } from './effects.ts'
 import { FIELD, STEP } from './field.ts'
 import { BONUS_PER_LIFE, createGame, movePlayer, placePlayer, step, useBomb } from './game.ts'
 import type { GameEvent } from './game.ts'
@@ -43,6 +43,8 @@ let best = parseBest(load(BEST_KEY))
 /** 今のゲームを始めたときの最高得点。 */
 let bestBefore = best
 let effects = createEffects()
+/** ボムが使われたことに気づけるように、ゲームを止めておく残りの秒数。 */
+let hold = 0
 /** 終わってからの秒数。 */
 let endedFor = 0
 /** 星が流れた秒数。 */
@@ -79,6 +81,7 @@ function setState(next: State) {
 function reset() {
   game = createGame()
   effects = createEffects()
+  hold = 0
   // 保存できないブラウザでも、開いている間の最高得点は残す
   best = Math.max(best, parseBest(load(BEST_KEY)))
   ending.close()
@@ -92,6 +95,11 @@ function react(events: readonly GameEvent[]) {
   if (soundOn) soundsFor(events).forEach(playSound)
   // 動きを減らす設定の人には、飛び散る演出を出さない
   if (!reducedMotion.matches) for (const event of events) addEffects(effects, event, Math.random)
+  for (const event of events) {
+    if (event.type !== 'bombed') continue
+    showBomb(effects, event)
+    hold = BOMB_HOLD_SECONDS
+  }
   updateBest()
   if (game.phase === 'over' || game.phase === 'completed') {
     endedFor = 0
@@ -308,9 +316,10 @@ function frame(now: number) {
   previous = now
   // 60Hzの画面でのわずかなずれは無視し、1回の描画でちょうど1回ずつ進めて、動きをなめらかにする
   if (Math.abs(seconds - STEP) < 0.002) seconds = STEP
-  if (canMove() && !isWaitingForFinger()) {
+  if (hold > 0 && state === 'playing') hold -= seconds
+  else if (canMove() && !isWaitingForFinger()) {
     rest += seconds
-    while (canMove() && rest >= STEP - 1e-9) {
+    while (canMove() && hold <= 0 && rest >= STEP - 1e-9) {
       rest -= STEP
       moveByKeys()
       if (state === 'playing') react(step(game))

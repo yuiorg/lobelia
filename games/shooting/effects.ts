@@ -7,9 +7,21 @@ export type Spark = Moving & { size: number; life: number; color: string; /** �
 /** 広がる輪。 */
 export type Wave = Point & { life: number; reach: number; color: string; /** 消えるまでの秒数。 */ seconds: number }
 
-export type Effects = { sparks: Spark[]; waves: Wave[] }
+/** flash: 画面全体の光。bomb: 使ったボムの絵と言葉。どちらも life は 1 から 0 へ減る。 */
+export type Effects = { sparks: Spark[]; waves: Wave[]; flash: number; bomb: (Point & { life: number }) | null }
 
-export const createEffects = (): Effects => ({ sparks: [], waves: [] })
+export const createEffects = (): Effects => ({ sparks: [], waves: [], flash: 0, bomb: null })
+
+/** ボムが使われた瞬間に、ゲームを止めて見せる秒数。 */
+export const BOMB_HOLD_SECONDS = 0.45
+/** 使ったボムの絵と言葉を出しておく秒数。 */
+const BOMB_SIGN_SECONDS = 1.3
+const FLASH_SECONDS = 0.5
+
+/** 使ったボムの絵と言葉を出す。動きを減らす設定でも出す。 */
+export function showBomb(effects: Effects, { x, y }: Point) {
+  effects.bomb = { x, y, life: 1 }
+}
 
 /** 一度に多くの敵を倒しても、重くならないようにする。 */
 export const MAX_SPARKS = 240
@@ -26,7 +38,13 @@ export function addEffects(effects: Effects, event: GameEvent, random: () => num
     burst(effects, { x, y }, 24, 200, '#8fd3ff', random)
     effects.waves.push({ x, y, life: 1, reach: 90, color: '#8fd3ff', seconds: 0.5 })
   } else if (event.type === 'bombed') {
-    effects.waves.push({ x, y, life: 1, reach: 700, color: '#8fd3ff', seconds: 0.5 })
+    effects.flash = 1
+    for (const [reach, seconds] of [[260, 0.7], [520, 0.9], [800, 1.1]]) {
+      effects.waves.push({ x, y, life: 1, reach, color: '#8fd3ff', seconds })
+    }
+    // 消えた弾を、その場で弾けさせる
+    for (const bullet of event.bullets) burst(effects, bullet, 3, 90, '#ffd9e0', random)
+    burst(effects, { x, y }, 40, 420, '#8fd3ff', random, 0.9)
   } else if (event.type === 'beaten') {
     effects.waves.push({ x, y, life: 1, reach: 130, color: '#ffffff', seconds: 0.8 })
   } else if (event.type === 'blast') {
@@ -63,6 +81,11 @@ export function advanceEffects(effects: Effects, seconds: number) {
     spark.life -= seconds / spark.seconds
   }
   for (const wave of effects.waves) wave.life -= seconds / wave.seconds
+  effects.flash = Math.max(effects.flash - seconds / FLASH_SECONDS, 0)
+  if (effects.bomb) {
+    effects.bomb.life -= seconds / BOMB_SIGN_SECONDS
+    if (effects.bomb.life <= 0) effects.bomb = null
+  }
   effects.sparks = effects.sparks.filter(({ life }) => life > 0)
   effects.waves = effects.waves.filter(({ life }) => life > 0)
 }

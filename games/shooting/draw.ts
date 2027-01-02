@@ -90,6 +90,7 @@ export function draw(context: CanvasRenderingContext2D, { game, best, effects, s
   if (game.phase !== 'over') drawPlayer(context, game, boost)
   // よけるための物なので、ほかの何よりも手前に描く
   drawBullets(context, game.bullets)
+  if (effects.bomb) drawBombSign(context, effects.bomb, still)
   if (travel > 0) drawRoute(context, game.stage, travel, still)
   drawStatus(context, game, best)
   if (message) drawMessage(context, message)
@@ -259,7 +260,33 @@ function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
   context.stroke()
 }
 
-function drawEffects(context: CanvasRenderingContext2D, { sparks, waves }: Effects) {
+/** 使ったボムの絵と言葉。機体のすぐ上に、弾むように出す。 */
+function drawBombSign(context: CanvasRenderingContext2D, { x, y, life }: { x: number; y: number; life: number }, still: boolean) {
+  const shown = 1 - life
+  const size = still || shown > 0.22 ? 1 : 1 + 0.5 * Math.sin((shown / 0.22) * Math.PI)
+  context.save()
+  context.globalAlpha = Math.min(life / 0.25, 1)
+  // 左右の端でも、上の端でも、はみ出さないようにする
+  context.translate(Math.min(Math.max(x, 90), FIELD.width - 90), Math.max(y - 62, 130))
+  context.scale(size, size)
+  context.fillStyle = '#2f6fc4'
+  context.strokeStyle = '#ffffff'
+  context.lineWidth = 3
+  context.beginPath()
+  context.roundRect(-74, -24, 148, 48, 24)
+  context.fill()
+  context.stroke()
+  drawIcon(context, 'bomb', -44, 0, '#ffffff', 1.3)
+  drawText(context, 'ボム！', 18, 10, '800 28px', '#ffffff', 'center')
+  context.restore()
+}
+
+function drawEffects(context: CanvasRenderingContext2D, { sparks, waves, flash }: Effects) {
+  if (flash > 0) {
+    context.globalAlpha = flash * 0.55
+    context.fillStyle = '#bfe6ff'
+    context.fillRect(0, 0, FIELD.width, FIELD.height)
+  }
   for (const { x, y, size, life, color } of sparks) {
     context.globalAlpha = life
     context.fillStyle = color

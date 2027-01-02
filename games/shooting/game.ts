@@ -42,7 +42,9 @@ export type Phase = 'playing' | 'dying' | 'cleared' | 'completed' | 'over'
 /** 音や演出を付けるきっかけ。 */
 export type GameEvent =
   | { type: 'kill'; kind: Kind; x: number; y: number }
-  | { type: ItemKind | 'hurt' | 'bombed' | 'warning' | 'change' | 'beaten' | 'blast' | 'beam' | 'cleared' | 'completed' | 'over'; x: number; y: number }
+  /** bullets: ボムで消えた弾の場所 */
+  | { type: 'bombed'; x: number; y: number; bullets: readonly Point[] }
+  | { type: ItemKind | 'hurt' | 'warning' | 'change' | 'beaten' | 'blast' | 'beam' | 'cleared' | 'completed' | 'over'; x: number; y: number }
 
 /** 弾が多いので、作り直さずに中身を書き換える。 */
 export type Game = {
@@ -110,10 +112,10 @@ function clearShots(game: Game) {
 /** ボムを使う。敵の弾をすべて消し、敵を傷つけ、しばらく当たらなくなる。 */
 export function useBomb(game: Game): GameEvent[] {
   if (game.phase !== 'playing' || game.bombs === 0) return []
+  const events: GameEvent[] = [{ type: 'bombed', ...game.player, bullets: game.bullets }]
   game.bombs--
   clearShots(game)
   game.safe = Math.max(game.safe, BOMB_SECONDS)
-  const events: GameEvent[] = [{ type: 'bombed', ...game.player }]
   for (const enemy of game.enemies) damage(enemy, BOMB_DAMAGE)
   removeDead(game, events)
   return events

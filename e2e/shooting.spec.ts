@@ -215,5 +215,8 @@ test.describe('スマホ', () => {
       .poll(async () => (await page.clock.runFor(200), described(page)), { intervals: [0] })
       .toContain('ボム 0')
     expect(await described(page)).toContain('残り 3')
+    expect(await drawnTexts(page), '使われたことを、言葉でも見せる').toContain('ボム！')
+    await page.clock.runFor(3000)
+    expect(await drawnTexts(page)).not.toContain('ボム！')
   })
 })
