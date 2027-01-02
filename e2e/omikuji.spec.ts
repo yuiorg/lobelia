@@ -35,6 +35,23 @@ test('引いたあとはボタンが消え、開き直しても同じ結果が�
   expect(await result(page)).toBe(first)
 })
 
+test('ラッキータイムを時と分で出す。数字を出していたころに引いた日も、結果を変えずに時刻を出す', async ({ page }) => {
+  await draw(page)
+  const first = await result(page)
+  await expect(page.locator('#time')).toHaveText(/^\d{1,2}:\d\d$/)
+  await page.evaluate(() => {
+    const [{ time: _, ...rest }] = JSON.parse(localStorage.getItem('omikuji-drawn')!)
+    localStorage.setItem('omikuji-drawn', JSON.stringify([{ ...rest, number: 41 }]))
+  })
+  const withoutTime = (text: string) => text.replace(/\d{1,2}:\d\d/, '')
+  await reload(page)
+  await expect(page.locator('#time')).toHaveText(/^\d{1,2}:\d\d$/)
+  const old = await result(page)
+  expect(withoutTime(old)).toBe(withoutTime(first))
+  await reload(page)
+  expect(await result(page)).toBe(old)
+})
+
 test('振っている間は結果を見せず、途中で閉じても、引いたことになる', async ({ page }) => {
   await page.locator('#box').click()
   await page.clock.runFor(500)

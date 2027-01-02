@@ -22,7 +22,9 @@ it('運勢は、決めた割合で出る。ひとことは全部出る', () => {
   }
   expect(RANKS.reduce((sum, { weight }) => sum + weight, 0)).toBe(100)
   expect(new Set(all.map(({ game }) => game))).toEqual(new Set(Object.keys(GAMES)))
-  expect(all.every(({ number }) => number >= 1 && number <= 99)).toBe(true)
+  // 7:00から22:59まで、どの時も出る
+  expect(all.every(({ time }) => /^([7-9]|1\d|2[0-2]):[0-5]\d$/.test(time))).toBe(true)
+  expect(new Set(all.map(({ time }) => time.split(':')[0])).size).toBe(16)
 })
 
 it('今日のゲームは、一覧にあるものだけで、名前もそろっている', () => {
@@ -49,4 +51,13 @@ it('保存した結果を読み戻す。壊れた分は捨てる', () => {
   const fortune = fortuneOf('2027-01-01', 'a')
   expect(parseDrawn(JSON.stringify([fortune, null, { date: '2027-01-02' }]))).toEqual([fortune])
   for (const broken of [null, '', '{}', 'null', '[']) expect(parseDrawn(broken)).toEqual([])
+})
+
+it('数字を出していたころの結果は、ほかを変えずに、数字をいつも同じ時刻に替えて読む', () => {
+  const { time: _, ...rest } = fortuneOf('2027-01-02', 'a')
+  const old = JSON.stringify([{ ...rest, number: 41 }])
+  const [read] = parseDrawn(old)
+  expect(read).toEqual({ ...rest, time: expect.stringMatching(/^\d{1,2}:\d\d$/) })
+  expect(parseDrawn(old)).toEqual([read])
+  expect(parseDrawn(JSON.stringify([read]))).toEqual([read])
 })

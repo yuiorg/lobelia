@@ -86,7 +86,7 @@ function showBox() {
   element('message').textContent = ''
 }
 
-function showSlip({ date, rank, message, color, number, game }: Fortune) {
+function showSlip({ date, rank, message, color, time, game }: Fortune) {
   // 引き直しても同じ結果なので、次の日まで引くボタンは出さない
   box.hidden = true
   drawButton.hidden = true
@@ -97,7 +97,7 @@ function showSlip({ date, rank, message, color, number, game }: Fortune) {
   element('words').textContent = message
   element('color').textContent = color
   element('swatch').style.background = COLORS[color] ?? 'none'
-  element('number').textContent = String(number)
+  element('time').textContent = time
   // 引いたあとで一覧から消えたゲームは出さない
   element('game-row').hidden = !(game in GAMES)
   const link = element<HTMLAnchorElement>('game')

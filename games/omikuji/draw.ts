@@ -1,8 +1,8 @@
 import { dateKey } from '../../src/date.ts'
 import { COLORS, GAMES, RANKS } from './fortunes.ts'
 
-/** 1日ぶんの結果。あとで文を直しても、引いた日の結果が変わらないように、番号ではなく文のまま残す。 */
-export type Fortune = { date: string; rank: string; message: string; color: string; number: number; game: string }
+/** 1日ぶんの結果。time はラッキータイムで、「15:24」の形。あとで文を直しても、引いた日の結果が変わらないように、番号ではなく文のまま残す。 */
+export type Fortune = { date: string; rank: string; message: string; color: string; time: string; game: string }
 
 /** 結果を見せる日数。今日を含む。 */
 export const KEPT_DAYS = 3
@@ -23,6 +23,12 @@ function randomFrom(text: string): () => number {
   }
 }
 
+/** ラッキータイム。寝ている人が多い時間は避けて、7:00から22:59までにする。 */
+function luckyTime(random: () => number): string {
+  const minutes = (7 + random() * 16) * 60
+  return `${Math.floor(minutes / 60)}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`
+}
+
 /** その日の結果。日付と、端末ごとに違う seed だけで決まるので、何回引いても同じになる。 */
 export function fortuneOf(date: string, seed: string): Fortune {
   const random = randomFrom(`${date} ${seed}`)
@@ -35,9 +41,17 @@ export function fortuneOf(date: string, seed: string): Fortune {
     rank: rank.name,
     message: pick<string>(rank.messages),
     color: pick(Object.keys(COLORS)),
-    number: 1 + Math.floor(random() * 99),
+    time: luckyTime(random),
     game: pick(Object.keys(GAMES)),
   }
+}
+
+/** ラッキータイムの代わりに数字を出していたころの結果に、時刻を付ける。同じ結果からは、いつも同じ時刻になる。 */
+function addTime(value: unknown): unknown {
+  const old = value as (Partial<Fortune> & { number?: unknown }) | null
+  if (typeof old?.number !== 'number' || old.time !== undefined) return value
+  const { number, ...rest } = old
+  return { ...rest, time: luckyTime(randomFrom(`${old.date} ${number}`)) }
 }
 
 const isFortune = (value: unknown): value is Fortune => {
@@ -45,8 +59,7 @@ const isFortune = (value: unknown): value is Fortune => {
   return (
     typeof fortune === 'object' &&
     fortune !== null &&
-    [fortune.date, fortune.rank, fortune.message, fortune.color, fortune.game].every((text) => typeof text === 'string') &&
-    Number.isSafeInteger(fortune.number)
+    [fortune.date, fortune.rank, fortune.message, fortune.color, fortune.time, fortune.game].every((text) => typeof text === 'string')
   )
 }
 
@@ -54,7 +67,7 @@ const isFortune = (value: unknown): value is Fortune => {
 export function parseDrawn(saved: string | null): Fortune[] {
   try {
     const all: unknown = JSON.parse(saved ?? '')
-    return Array.isArray(all) ? all.filter(isFortune) : []
+    return Array.isArray(all) ? all.map(addTime).filter(isFortune) : []
   } catch {
     return []
   }
