@@ -100,7 +100,7 @@ test('置ける場所がないと、知らせてからパスになる', async ({
   // 盤面の上にも大きく出し、相手が置いたら消す
   await page.clock.runFor(REPLY_MS)
   await expect(page.locator('#pass')).toBeVisible()
-  await expect(page.locator('#pass')).toHaveText('あなたはパス置ける場所がありません')
+  await expect(page.locator('#pass')).toHaveText('パス')
   expect((await current(page)).game.moves).toHaveLength(8)
   await page.clock.runFor(PASS_MS - REPLY_MS)
   expect((await current(page)).game.moves).toHaveLength(9)
@@ -110,9 +110,9 @@ test('置ける場所がないと、知らせてからパスになる', async ({
 test('相手がパスしたときも盤面の上に出し、出ている間も置ける', async ({ page }) => {
   await openMatch(page, 'normal white e6f6g6g7d3h6h8f8')
   await expect(spoken(page, '#message')).toHaveText('相手はパス。あなたの番です')
-  await expect(page.locator('#message .sign'), '画面にも言葉で出す').toHaveText('相手はパス。あなたの番です')
+  await expect(page.locator('#message .sign'), '画面には「パス」だけを出す').toHaveText('パス')
   await page.clock.runFor(REPLY_MS)
-  await expect(page.locator('#pass')).toHaveText('相手はパス置ける場所がありません')
+  await expect(page.locator('#pass')).toHaveText('パス')
   const { game } = await current(page)
   await cell(page, placeable(game.board, -1)[0]).click()
   expect((await current(page)).game.moves).toHaveLength(9)

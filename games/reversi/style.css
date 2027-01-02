@@ -98,11 +98,6 @@ p {
   background: #ffd766;
 }
 
-/* パスの文が長く、狭い画面では成績が途中で切れるので、その間は隠す */
-#message.passed + #record {
-  display: none;
-}
-
 #record {
   overflow: hidden;
   color: var(--text-muted);
@@ -289,18 +284,13 @@ button:disabled {
 #pass {
   position: absolute;
   z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  align-items: center;
-  justify-content: center;
-  gap: 4px 8px;
-  padding: 14px 20px;
+  padding: 12px 32px;
   border: 3px solid #b87900;
   border-radius: 14px;
   color: #5c3a00;
-  font-size: 1.625rem;
+  font-size: 2.5rem;
+  font-weight: 700;
   line-height: 1.3;
-  white-space: nowrap;
   background: #ffd766;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
   /* 知らせの下のマスも押せるようにする */
@@ -310,17 +300,6 @@ button:disabled {
 
 #pass[hidden] {
   display: none;
-}
-
-#pass .stone {
-  width: 28px;
-  height: 28px;
-}
-
-#pass small {
-  grid-column: 1 / -1;
-  font-size: 0.875rem;
-  text-align: center;
 }
 
 @keyframes pass {
@@ -372,10 +351,6 @@ h2 {
 
 #message .icon {
   color: var(--accent);
-}
-
-#message.passed .icon {
-  color: inherit;
 }
 
 .actions {

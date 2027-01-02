@@ -164,11 +164,11 @@ const differenceView = {
   format: (difference: number) => (difference === 0 ? '△ 0' : difference > 0 ? `○ +${difference}` : `× −${-difference}`),
 }
 
-/** 今の番の人と、その人がすること。パスのときは、記号では伝わりにくいので言葉で見せる。 */
+/** 今の番の人と、その人がすること。パスのときは、記号では伝わりにくいので「パス」の文字だけを見せる。 */
 function pictureOfTurn(match: Match): string {
   const { color, game: { turn, passed, board } } = match
   if (!turn) return resultOf(color, board).picture
-  if (passed) return describeTurn(match)
+  if (passed) return 'パス'
   return turn === color ? icon('person') + icon('tap') : icon('robot') + icon('dots')
 }
 
@@ -228,17 +228,11 @@ function show(game: Game) {
   replyTimer = window.setTimeout(reply, game.passed ? PASS_MS : REPLY_MS)
 }
 
-/** パスになったら、どちらがパスかを盤面の上に大きく出し、しばらくしたら消す。出ている間も石は置ける。 */
+/** パスになったら、盤面の上に「パス」と大きく出し、しばらくしたら消す。出ている間も石は置ける。 */
 function announcePass() {
-  const { color, game } = match
   clearTimeout(passTimer)
   pass.hidden = true
-  if (!game.passed) return
-  const side = -game.turn! as Color
-  pass.dataset.disc = side === BLACK ? 'black' : 'white'
-  // 記号だけでは伝わらなかったので、どちらがパスかを言葉で出す
-  const [picture, name] = side === color ? [icon('person'), 'あなた'] : [icon('robot'), '相手']
-  pass.innerHTML = `<span class="stone"></span>${picture}<b>${name}はパス</b><small>置ける場所がありません</small>`
+  if (!match.game.passed) return
   passTimer = window.setTimeout(() => {
     pass.hidden = false
     passTimer = window.setTimeout(() => (pass.hidden = true), PASS_MS - PASS_SHOW_MS)
