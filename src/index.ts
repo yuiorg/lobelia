@@ -1,27 +1,9 @@
 import { setUpChosen } from './chosen.ts'
+import { setUpDrawer } from './drawer.ts'
 import { load, save } from './storage.ts'
 
 setUpChosen([...document.querySelectorAll<HTMLAnchorElement>('li a, .desk a')])
-
-// ---- 引き出しの開け閉め。開けておいたかを読むのは index.html ----
-
-const front = document.querySelector<HTMLButtonElement>('.front')
-if (front) {
-  const root = document.documentElement
-  const tell = () => front.setAttribute('aria-expanded', String(root.classList.contains('open')))
-  tell()
-  const drawer = document.querySelector<HTMLElement>('.drawer')!
-  const heightNow = () => `${drawer.getBoundingClientRect().height}px`
-  front.addEventListener('click', () => {
-    // 動いている途中で押されても、今の高さから続ける
-    const from = heightNow()
-    drawer.getAnimations().forEach((animation) => animation.cancel())
-    save('drawer', root.classList.toggle('open') ? 'open' : 'closed')
-    tell()
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    drawer.animate({ height: [from, heightNow()] }, { duration: 450, easing: 'cubic-bezier(0.3, 0.1, 0.2, 1)' })
-  })
-}
+setUpDrawer()
 
 // ---- お気に入り。開いたときに上へ移すのは index.html ----
 

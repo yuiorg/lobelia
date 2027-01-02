@@ -62,6 +62,11 @@ main {
   visibility: visible;
 }
 
+/* スワイプで引いている途中。高さは drawer.ts が指に合わせる */
+.pulling .drawer {
+  visibility: visible;
+}
+
 .bottom {
   position: relative;
 }
