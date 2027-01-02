@@ -38,6 +38,15 @@ export const SOUNDS: Record<Sound, Note[]> = {
     { frequency: 659, at: 0.08, seconds: 0.09 },
     { frequency: 1047, at: 0.16, seconds: 0.2 },
   ],
+  shield: [
+    { frequency: 440, seconds: 0.09 },
+    { frequency: 880, at: 0.08, seconds: 0.18 },
+  ],
+  helper: [
+    { frequency: 523, seconds: 0.09 },
+    { frequency: 784, at: 0.08, seconds: 0.16 },
+  ],
+  guarded: [{ frequency: 988, to: 392, seconds: 0.3 }],
   // 何秒かおきに鳴るので、短く低い音にする
   bombed: [{ frequency: 294, to: 110, seconds: 0.3 }],
   hurt: [{ frequency: 440, to: 147, seconds: 0.4 }],

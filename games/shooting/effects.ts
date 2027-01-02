@@ -40,7 +40,11 @@ export function addEffects(effects: Effects, event: GameEvent, random: () => num
   } else if (event.type === 'blast') {
     burst(effects, { x, y }, 12, 170, '#ffb06b', random)
     effects.waves.push({ x, y, life: 1, reach: 34, color: '#ffe3a1', seconds: 0.4 })
-  } else if (event.type === 'power' || event.type === 'bomb' || event.type === 'life') {
+  } else if (event.type === 'guarded') {
+    // バリアの割れたかけら
+    burst(effects, { x, y }, 30, 260, '#7fe9f2', random)
+    effects.waves.push({ x, y, life: 1, reach: 110, color: '#7fe9f2', seconds: 0.5 })
+  } else if (['power', 'bomb', 'shield', 'helper', 'life'].includes(event.type)) {
     effects.waves.push({ x, y, life: 1, reach: 44, color: '#a8f0c0', seconds: 0.5 })
   }
 }

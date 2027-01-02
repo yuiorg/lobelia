@@ -6,7 +6,7 @@ import { createEnemy } from './enemies.ts'
 import { FIELD, STEP } from './field.ts'
 import { BONUS_PER_LIFE, CLEARED_SECONDS, DYING_SECONDS, LIVES, createGame, movePlayer, placePlayer, step } from './game.ts'
 import type { Game, GameEvent } from './game.ts'
-import { MAX_POWER, PLAYER } from './player.ts'
+import { MAX_HELPERS, MAX_POWER, PLAYER, shotsFrom } from './player.ts'
 import { STAGES } from './stages.ts'
 
 function run(game: Game, seconds: number): GameEvent[] {
@@ -69,7 +69,7 @@ describe('敵とアイテム', () => {
     expect(game.score).toBe(400)
   })
 
-  it('10機倒すごとにアイテムが落ち、50機目はボムになる', () => {
+  it('10機倒すごとに、決まった順でアイテムが落ち、効き目のないものは飛ばす', () => {
     const game = createGame()
     const drop = (kills: number) => {
       game.kills = kills
@@ -80,7 +80,42 @@ describe('敵とアイテム', () => {
       step(game)
       return game.items.map(({ kind }) => kind)
     }
-    expect([drop(8), drop(9), drop(39), drop(49)]).toEqual([[], ['power'], ['power'], ['bomb']])
+    expect(drop(8)).toEqual([])
+    expect([9, 19, 29, 39, 49].flatMap(drop)).toEqual(['power', 'shield', 'power', 'helper', 'bomb'])
+    game.power = MAX_POWER
+    game.shield = true
+    expect([59, 69, 79].flatMap(drop)).toEqual(['helper', 'bomb', 'helper'])
+    Object.assign(game, { helpers: MAX_HELPERS, bombLevel: MAX_BOMB_LEVEL })
+    expect(drop(89)).toHaveLength(1)
+  })
+
+  it('バリアは1回だけ代わりに壊れ、周りの弾を消す。光線からも守る', () => {
+    const game = createGame()
+    game.items = [{ kind: 'shield', ...game.player }]
+    step(game)
+    expect(game.shield).toBe(true)
+    game.power = 3
+    const far = bulletAt({ x: 20, y: 20 })
+    game.bullets = [bulletAt(game.player), bulletAt({ x: game.player.x + 40, y: game.player.y }), far]
+    expect(step(game).map(({ type }) => type)).toEqual(['guarded'])
+    expect(game).toMatchObject({ shield: false, lives: LIVES, power: 3, bullets: [far] })
+    expect(game.safe).toBeGreaterThan(1)
+
+    Object.assign(game, { shield: true, safe: 0, bullets: [], beams: [{ x: game.player.x, age: BEAM_WARN_SECONDS }] })
+    expect(step(game).map(({ type }) => type)).toContain('guarded')
+  })
+
+  it('子機は2機まで付いて一緒に撃ち、残りが減ると1機減る', () => {
+    const game = createGame()
+    for (const count of [1, 2, 2]) {
+      game.items = [{ kind: 'helper', ...game.player }]
+      step(game)
+      expect(game.helpers).toBe(count)
+    }
+    expect(shotsFrom(game.player, 1, 2)).toHaveLength(shotsFrom(game.player, 1).length + 2)
+    game.bullets = [bulletAt(game.player)]
+    step(game)
+    expect(game).toMatchObject({ helpers: 1, lives: LIVES - 1 })
   })
 
   it('強化アイテムを取ると弾が強くなり、最大なら得点になる', () => {

@@ -265,7 +265,7 @@ function resize() {
 
 /** 画面は絵で伝えるので、画面を読み上げる人のために、同じことを文でも持たせる。 */
 function describe(): string {
-  const { score, stage, lives, bombLevel, phase } = game
+  const { score, stage, lives, bombLevel, shield, helpers, phase } = game
   const now =
     state === 'ready' ? '開始待ち'
     : state === 'paused' ? '一時停止中'
@@ -274,7 +274,7 @@ function describe(): string {
     : phase === 'cleared' ? `${stage + 2}面へ移動中`
     : game.boss ? 'ボスと対戦中'
     : 'プレイ中'
-  return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボムの強さ ${bombLevel}`
+  return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボムの強さ ${bombLevel}、子機 ${helpers}${shield ? '、バリアあり' : ''}`
 }
 
 /**

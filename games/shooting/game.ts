@@ -7,13 +7,16 @@ import type { Enemy, Kind } from './enemies.ts'
 import { FIELD, STEP, isNear, isOutside, move } from './field.ts'
 import type { Moving, Point } from './field.ts'
 import { BULLET_RADIUS, bulletsOf } from './pattern.ts'
-import { MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
+import { MAX_HELPERS, MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
 import { STAGES } from './stages.ts'
 
 /** 始めたときの残りの数。 */
 export const LIVES = 4
 /** 撃たれたあと、当たらない秒数。 */
 const REVIVE_SECONDS = 2.5
+/** バリアが壊れたあと、当たらない秒数と、弾が消える半径。 */
+const GUARDED_SECONDS = 1.5
+const GUARDED_REACH = 110
 /** 面を終えてから、次の面が始まるまでの秒数。 */
 export const CLEARED_SECONDS = 4
 /** 倒されたボスが、爆発しながら崩れていく秒数。 */
@@ -24,14 +27,17 @@ const BLAST_SECONDS = 0.2
 const KILLS_PER_ITEM = 10
 /** 自機とアイテムの中心がこれより近いと取れる。 */
 const CATCH_DISTANCE = 36
-/** 強さが最大のときに、power か bomb を取ると入る得点。 */
-const FULL_POWER_SCORE = 500
+/** もう効き目のないアイテムを取ったときに入る得点。 */
+const SPARE_ITEM_SCORE = 500
 /** 全面クリアしたとき、残り1機につき足す得点。 */
 export const BONUS_PER_LIFE = 3000
 
-/** power: 弾が強くなる、bomb: ボムの爆発が大きくなる、life: 残りが1つ増える */
-export type ItemKind = 'power' | 'bomb' | 'life'
+/** power: 弾が強くなる、bomb: ボムの爆発が大きくなる、shield: 1回だけ守るバリアが付く、helper: 一緒に撃つ子機が付く、life: 残りが1つ増える */
+export type ItemKind = 'power' | 'bomb' | 'shield' | 'helper' | 'life'
 export type Item = Point & { kind: ItemKind }
+
+/** 敵が落とすアイテムの順番。強くなるものを先に出し、守りと攻めを交互にする。 */
+const DROPS: readonly Exclude<ItemKind, 'life'>[] = ['power', 'shield', 'power', 'helper', 'bomb']
 
 /** playing: 戦っている、dying: 倒したボスが崩れている、cleared: ボスが消え、次の面を待っている、completed: 全部の面を終えた、over: 残りがなくなった */
 export type Phase = 'playing' | 'dying' | 'cleared' | 'completed' | 'over'
@@ -41,7 +47,7 @@ export type GameEvent =
   | { type: 'kill'; kind: Kind; x: number; y: number }
   /** reach: 爆発の半径、bullets: 爆発で消えた弾の場所 */
   | { type: 'bombed'; x: number; y: number; reach: number; bullets: readonly Point[] }
-  | { type: ItemKind | 'hurt' | 'warning' | 'change' | 'beaten' | 'blast' | 'beam' | 'cleared' | 'completed' | 'over'; x: number; y: number }
+  | { type: ItemKind | 'hurt' | 'guarded' | 'warning' | 'change' | 'beaten' | 'blast' | 'beam' | 'cleared' | 'completed' | 'over'; x: number; y: number }
 
 /** 弾が多いので、作り直さずに中身を書き換える。 */
 export type Game = {
@@ -61,6 +67,12 @@ export type Game = {
   bombs: Bomb[]
   /** 弾の強さ。1 から MAX_POWER まで。 */
   power: number
+  /** バリアが付いているか。 */
+  shield: boolean
+  /** 子機の数。 */
+  helpers: number
+  /** 落としたアイテムの数。次に落とすものを決める。 */
+  drops: number
   /** 当たらない残りの秒数。 */
   safe: number
   /** 次の弾を撃つまでの秒数。 */
@@ -86,6 +98,9 @@ export function createGame(stage = 0): Game {
     fuse: BOMB_SECONDS,
     bombs: [],
     power: 1,
+    shield: false,
+    helpers: 0,
+    drops: 0,
     safe: 0,
     reload: 0,
     shots: [],
@@ -158,17 +173,45 @@ function shoot(game: Game) {
   game.reload -= STEP
   if (game.reload > 0) return
   game.reload += SHOT_SECONDS
-  game.shots.push(...shotsFrom(game.player, game.power))
+  game.shots.push(...shotsFrom(game.player, game.power, game.helpers))
+}
+
+/** 取ると、今より強くなるか。 */
+function isUseful({ power, bombLevel, shield, helpers }: Game, kind: ItemKind): boolean {
+  return {
+    power: power < MAX_POWER,
+    bomb: bombLevel < MAX_BOMB_LEVEL,
+    shield: !shield,
+    helper: helpers < MAX_HELPERS,
+    life: true,
+  }[kind]
+}
+
+function take(game: Game, kind: ItemKind) {
+  if (kind === 'power') game.power++
+  else if (kind === 'bomb') game.bombLevel++
+  else if (kind === 'shield') game.shield = true
+  else if (kind === 'helper') game.helpers++
+  else game.lives++
+}
+
+/**
+ * 次に落とすアイテム。もう効き目のないものは飛ばす。全部そろっていれば、得点になるものを落とす。
+ * ただしバリアは、守りすぎにならないように、順番が来たときにだけ落とす。
+ */
+function nextDrop(game: Game): ItemKind {
+  const order = DROPS.map((_, i) => DROPS[(game.drops + i) % DROPS.length])
+  const kind = order.find((kind, i) => isUseful(game, kind) && (kind !== 'shield' || i === 0)) ?? order[0]
+  game.drops += order.indexOf(kind) + 1
+  return kind
 }
 
 function dropItems(game: Game, events: GameEvent[]) {
   game.items = game.items.filter((item) => {
     item.y += 95 * STEP
     if (!isNear(item, game.player, CATCH_DISTANCE)) return item.y < FIELD.height + 20
-    if (item.kind === 'life') game.lives++
-    else if (item.kind === 'bomb' && game.bombLevel < MAX_BOMB_LEVEL) game.bombLevel++
-    else if (item.kind === 'power' && game.power < MAX_POWER) game.power++
-    else game.score += FULL_POWER_SCORE
+    if (isUseful(game, item.kind)) take(game, item.kind)
+    else game.score += SPARE_ITEM_SCORE
     events.push({ type: item.kind, x: item.x, y: item.y })
     return false
   })
@@ -301,8 +344,7 @@ function removeDead(game: Game, events: GameEvent[]) {
       for (const side of [1, -1] as const) game.enemies.push({ ...createEnemy('pebble', x + side * 12, side, 0), y })
     }
     if (game.kills % KILLS_PER_ITEM === 0) {
-      // 5回に1回はボムにする
-      game.items.push({ kind: game.kills % (KILLS_PER_ITEM * 5) === 0 ? 'bomb' : 'power', x, y })
+      game.items.push({ kind: nextDrop(game), x, y })
     }
   }
   if (!boss) return
@@ -367,6 +409,14 @@ function hitPlayer(game: Game, events: GameEvent[]) {
     // 機体どうしは、角がかすっただけでは当たらないようにする
     game.enemies.some((enemy) => isNear(enemy, player, ENEMIES[enemy.kind].radius * 0.8 + PLAYER.radius))
   if (!isHit) return
+  if (game.shield) {
+    // バリアが代わりに壊れ、周りの弾も消す
+    game.shield = false
+    game.safe = GUARDED_SECONDS
+    game.bullets = game.bullets.filter((bullet) => !isNear(bullet, player, GUARDED_REACH))
+    events.push({ type: 'guarded', ...player })
+    return
+  }
   game.lives--
   clearShots(game)
   events.push({ type: 'hurt', ...player })
@@ -377,5 +427,6 @@ function hitPlayer(game: Game, events: GameEvent[]) {
     return
   }
   game.power = Math.max(game.power - 1, 1)
+  game.helpers = Math.max(game.helpers - 1, 0)
   game.safe = REVIVE_SECONDS
 }

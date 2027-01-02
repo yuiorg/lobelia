@@ -11,7 +11,7 @@ import { FIELD } from './field.ts'
 import type { Point } from './field.ts'
 import type { Game, Item, ItemKind } from './game.ts'
 import { BULLET_RADIUS } from './pattern.ts'
-import { PLAYER } from './player.ts'
+import { PLAYER, helpersAt } from './player.ts'
 import { SKIES, drawScenery } from './scenery.ts'
 import { STAGES } from './stages.ts'
 import { boostOf, travelOf } from './travel.ts'
@@ -183,7 +183,7 @@ function drawShots(context: CanvasRenderingContext2D, shots: readonly Point[]) {
   context.globalAlpha = 1
 }
 
-function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe }: Game, boost: number) {
+function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe, shield, helpers }: Game, boost: number) {
   if (boost > 0) {
     // 次の面へ飛ぶときの炎
     for (const [width, length, color] of [[9, 70, '#ff9d4d'], [5, 42, '#fff1c9']] as const) {
@@ -194,6 +194,16 @@ function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe 
       context.lineTo(x + width, y + 12)
       context.fill()
     }
+  }
+  for (const at of helpersAt({ x, y }, helpers)) {
+    context.beginPath()
+    for (const [dx, dy] of [[0, -11], [8, 7], [0, 3], [-8, 7]]) context.lineTo(at.x + dx, at.y + dy)
+    context.closePath()
+    context.fillStyle = '#d9c8ff'
+    context.fill()
+    context.strokeStyle = '#7a4fc4'
+    context.lineWidth = 2
+    context.stroke()
   }
   const shape = [[0, -20], [5, -6], [17, 9], [17, 14], [5, 11], [0, 16], [-5, 11], [-17, 14], [-17, 9], [-5, -6]]
   context.beginPath()
@@ -207,6 +217,16 @@ function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe 
   // 当たり判定の場所
   fillCircles(context, [{ x, y }], PLAYER.radius + 2, '#1c3a70')
   fillCircles(context, [{ x, y }], PLAYER.radius, '#5cffb0')
+  if (shield) {
+    // バリア。当たらない間の輪と見分けられるように、中も塗る
+    context.fillStyle = 'rgb(127 233 242 / 0.2)'
+    context.strokeStyle = '#7fe9f2'
+    context.lineWidth = 3
+    context.beginPath()
+    context.arc(x, y, 25, 0, Math.PI * 2)
+    context.fill()
+    context.stroke()
+  }
   if (safe === 0) return
   // 当たらない間は、輪で囲む。終わりが近づくと薄くなる
   context.globalAlpha = Math.min(safe, 1)
@@ -246,7 +266,7 @@ function shake({ phase, time }: Game, still: boolean): Point {
   return { x: Math.sin(time * 47) * (1 + time * 1.5), y: Math.cos(time * 39) * (1 + time) }
 }
 
-const ITEM_COLORS: Record<ItemKind, string> = { power: '#17804f', bomb: '#2f6fc4', life: '#c2501f' }
+const ITEM_COLORS: Record<ItemKind, string> = { power: '#17804f', bomb: '#2f6fc4', shield: '#0e7f8c', helper: '#7a4fc4', life: '#c2501f' }
 
 /** 飛んでいるボム。自機の弾と同じ青で、敵の弾と見まちがえないようにする。 */
 function drawBomb(context: CanvasRenderingContext2D, x: number, y: number, age: number) {
@@ -261,7 +281,7 @@ function drawBomb(context: CanvasRenderingContext2D, x: number, y: number, age: 
 function drawItem(context: CanvasRenderingContext2D, { kind, x, y }: Item) {
   fillCircles(context, [{ x, y }], 15, '#ffffff')
   fillCircles(context, [{ x, y }], 13, ITEM_COLORS[kind])
-  if (kind !== 'power') return drawIcon(context, kind === 'bomb' ? 'bomb' : 'ship', x, y, '#ffffff', 0.8)
+  if (kind !== 'power') return drawIcon(context, kind === 'life' ? 'ship' : kind, x, y, '#ffffff', 0.8)
   context.strokeStyle = '#ffffff'
   context.lineWidth = 3
   context.beginPath()

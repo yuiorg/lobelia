@@ -107,6 +107,14 @@ canvas {
   background: #17804f;
 }
 
+.items .item.shield {
+  background: #0e7f8c;
+}
+
+.items .item.helper {
+  background: #7a4fc4;
+}
+
 .items .item.life {
   background: #c2501f;
 }

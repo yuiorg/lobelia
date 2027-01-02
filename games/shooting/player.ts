@@ -30,11 +30,20 @@ const SHOTS = [
 /** いちばん強い状態。1 から数える。 */
 export const MAX_POWER = SHOTS.length
 
-export function shotsFrom({ x, y }: Point, power: number): Moving[] {
-  return SHOTS[power - 1].map((shot) => {
+/** 子機の数の上限。1機目は右、2機目は左に付く。 */
+export const MAX_HELPERS = 2
+
+/** 子機の場所。 */
+export const helpersAt = ({ x, y }: Point, count: number): Point[] =>
+  [1, -1].slice(0, count).map((side) => ({ x: x + side * 32, y: y + 8 }))
+
+/** 子機は、まっすぐ前へ1発ずつ撃つ。 */
+export function shotsFrom({ x, y }: Point, power: number, helpers = 0): Moving[] {
+  const extra = helpersAt({ x, y }, helpers).map((at) => ({ x: at.x, y: at.y - 10, vx: 0, vy: -SHOT.speed }))
+  return [...SHOTS[power - 1].map((shot) => {
     const angle = (shot.angle * Math.PI) / 180
     return { x: x + shot.x, y: y - 16, vx: Math.sin(angle) * SHOT.speed, vy: -Math.cos(angle) * SHOT.speed }
-  })
+  }), ...extra]
 }
 
 /** 画面からはみ出さない位置に直す。 */
