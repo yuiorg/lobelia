@@ -52,8 +52,8 @@ test('一覧でゲームを押すと反応が見え、戻ってきたときに�
   await expect(page.locator('li a.chosen')).toHaveCount(0)
 })
 
-test('更新情報との行き来のリンクは、押すと弾み、下線は出ない', async ({ page }) => {
-  for (const [path, name] of [['', '更新情報'], ['updates.html', 'ゲーム一覧']]) {
+test('更新情報と記録との行き来のリンクは、押すと弾み、下線は出ない', async ({ page }) => {
+  for (const [path, name] of [['', '更新情報'], ['updates.html', 'ゲーム一覧'], ['', '記録'], ['history.html', 'ゲーム一覧']]) {
     await page.goto(path)
     await page.evaluate(() => addEventListener('click', (event) => event.preventDefault()))
     const link = page.getByRole('link', { name })
@@ -102,7 +102,7 @@ test('お気に入りの保存が読めない値でも、一覧はもとの順�
 })
 
 test('タブのアイコンが、一覧とゲームのページで表示できる', async ({ page }) => {
-  for (const path of ['index.html', 'updates.html', ...games.map((game) => `games/${game}/index.html`)]) {
+  for (const path of ['index.html', 'updates.html', 'history.html', ...games.map((game) => `games/${game}/index.html`)]) {
     await page.goto(path)
     const drawn = await page.locator('link[rel=icon], link[rel=apple-touch-icon]').evaluateAll((all) =>
       Promise.all(all.map(async (link) => {
@@ -159,6 +159,19 @@ for (const game of games) {
     await expect(button).toHaveAccessibleName('音 オフ')
     await button.click()
     await expect(button).toHaveAccessibleName('音 オン')
+  })
+}
+
+for (const game of games) {
+  test(`${game}: 開いただけでは遊んだことにならず、画面を押すと、最近遊んだゲームに載る`, async ({ page }) => {
+    await page.goto(`games/${game}/index.html`)
+    await page.getByRole('heading', { level: 1 }).click()
+    const played = () => page.evaluate(() => localStorage.getItem('played-games'))
+    expect(await played()).toBeNull()
+    await page.locator('main').dispatchEvent('pointerdown')
+    expect(Object.keys(JSON.parse((await played())!))).toEqual([game])
+    await page.goto('history.html')
+    await expect(page.locator('#played a')).toHaveAttribute('href', new RegExp(`/${game}/`))
   })
 }
 
@@ -277,7 +290,7 @@ test.describe('スマホ', () => {
     await expect(page.locator('li .name').first()).toHaveText('今日のおみくじ')
   })
 
-  for (const path of ['index.html', 'updates.html']) {
+  for (const path of ['index.html', 'updates.html', 'history.html']) {
     test(`${path}: 横にはみ出さない`, async ({ page }) => {
       await page.goto(path)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width)
@@ -285,7 +298,7 @@ test.describe('スマホ', () => {
   }
 
   // 実際の再読み込みはスマホのChromeの機能で、ここでは起きないので、止める指定がページに効いているかを調べる
-  for (const [path, expected] of [['index.html', 'auto'], ['updates.html', 'auto'], ...games.map((game) => [`games/${game}/index.html`, 'none'])]) {
+  for (const [path, expected] of [['index.html', 'auto'], ['updates.html', 'auto'], ['history.html', 'auto'], ...games.map((game) => [`games/${game}/index.html`, 'none'])]) {
     test(`${path}: 下に引いたときの再読み込みを、${expected === 'none' ? '止める' : '止めない'}`, async ({ page }) => {
       await page.goto(path)
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe(expected)

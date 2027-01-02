@@ -44,6 +44,12 @@ function addToList(html: string, updates: readonly Update[]): string {
   })
 }
 
+/** 記録のページで使う、アイコンと名前の付いたリンク。どれを出すかは、端末の記録を読んで src/historyPage.ts が決める。 */
+const gameLinks = () =>
+  `<template id="games">${Object.entries(readNames())
+    .map(([game, name]) => `<a href="./games/${game}/index.html" data-game="${game}">${iconTag(game, 56)}<span class="name">${breakable(name)}</span></a>`)
+    .join('')}</template>`
+
 /** 多いときは3件だけ出しておき、残りは「ほか○件」を押すと出す。1件だけは隠さない。 */
 const shownCount = (all: number) => (all > 4 ? 3 : all)
 
@@ -72,7 +78,7 @@ function updatesHtml(updates: readonly Update[]): string {
   return [...Map.groupBy(updates, ({ at }) => at.slice(0, 10))].map(([date, items]) => day(date, items)).join('')
 }
 
-/** 一覧と更新情報のページを、updates.json から作る。 */
+/** 一覧、更新情報、記録のページの、ゲームごとの中身を作る。 */
 export function gameList(): Plugin {
   return {
     name: 'game-list',
@@ -85,6 +91,9 @@ export function gameList(): Plugin {
         if (game) return markHelp(html, game)
         const updates = readUpdates().filter(({ hidden }) => !hidden)
         if (path === '/index.html') return addToList(html, updates).replace('<!-- clutter -->', clutter)
+        if (path === '/history.html') {
+          return html.replace('<!-- games -->', gameLinks).replace('data-icon="home">', `data-icon="home">${icon('home')}`)
+        }
         if (path === '/updates.html') {
           return html.replace('<!-- updates -->', () => updatesHtml(updates)).replace('data-icon="home">', `data-icon="home">${icon('home')}`)
         }

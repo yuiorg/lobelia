@@ -1,5 +1,6 @@
 import { setUpDialog } from './dialog.ts'
 import type { DialogEvents } from './dialog.ts'
+import { setUpPlayed } from './played.ts'
 import { load, save } from './storage.ts'
 
 /**
@@ -24,6 +25,8 @@ export function setUpHelp({ onOpen, onClose }: DialogEvents = {}) {
     else button.removeAttribute('aria-description')
   }
   showUnread(load(key) !== version)
+  // 遊び方はどのゲームにもあるので、遊んだことを残す用意もここで済ませる
+  setUpPlayed(dialog.dataset.game!)
 
   setUpDialog(button, dialog, {
     onOpen() {

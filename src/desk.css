@@ -1,7 +1,7 @@
 @import './base.css';
 
 @font-face {
-  /* ひらがな、数字、「更新情報年月日」だけを抜き出した Yusei Magic。許諾は site/title-font-license.txt */
+  /* ひらがな、数字、「更新情報年月日」「最近遊んだゲームの新記録」だけを抜き出した Yusei Magic。許諾は site/title-font-license.txt */
   font-family: 'Title';
   src: url('./site/title.woff2') format('woff2');
   font-display: swap;
@@ -18,7 +18,7 @@
   --inside: #dca364;
 }
 
-/* ---- 机の天板。一覧と更新情報で使う ---- */
+/* ---- 机の天板。一覧、更新情報、記録で使う ---- */
 
 .desk {
   position: relative;

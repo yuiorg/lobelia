@@ -16,7 +16,7 @@ export default defineConfig({
   test: { include: ['{src,games,shelved}/**/*.test.ts'] },
   build: {
     rolldownOptions: {
-      input: { index: page('./index.html'), updates: page('./updates.html'), ...games },
+      input: { index: page('./index.html'), updates: page('./updates.html'), history: page('./history.html'), ...games },
     },
   },
 })

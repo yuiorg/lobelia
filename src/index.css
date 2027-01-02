@@ -24,13 +24,30 @@ main {
   box-shadow: 0 7px 12px rgb(90 48 14 / 0.5);
 }
 
-.desk p {
-  margin: 0;
+.desk nav {
+  display: flex;
+  gap: 14px;
 }
 
-.desk p a {
+.desk nav a {
   padding: 9px 14px;
   font-weight: 600;
+}
+
+.desk nav a:first-child {
+  rotate: -2deg;
+}
+
+/* 付箋が名前の下に並ぶ幅では、その分だけ余白を減らし、天板の高さを変えない */
+@media (max-width: 519px) {
+  .desk {
+    padding-block: 38px 32px;
+  }
+
+  .desk nav {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 /* ---- 引き出しの中 ---- */

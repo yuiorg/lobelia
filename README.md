@@ -40,6 +40,7 @@ pnpm dev
 
 - `index.html`: ゲームの一覧
 - `updates.html`: 更新情報
+- `history.html`: 最近遊んだゲームと、最近の新記録
 - `updates.json`: 更新情報と、一覧の更新日の元のデータ。ページへは、ビルドのときに`gameList.ts`が入れる
 - `games/<ゲーム名>/`: ゲーム1本ごとのページ、処理、テスト、アイコン（`icon.svg`）
 - `src/`: 全体で使う見た目と処理

@@ -44,8 +44,10 @@ test('お気に入りを付けても、引き出しは閉まらない', async ({
 test('キーボードでも開け閉めでき、閉まっている間は中のゲームを選ばない', async ({ page }) => {
   await page.goto('')
   const front = page.getByRole('button', { name: '引き出し' })
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: '更新情報' })).toBeFocused()
+  for (const name of ['記録', '更新情報']) {
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name })).toBeFocused()
+  }
   await page.keyboard.press('Tab')
   await expect(front).toBeFocused()
   await page.keyboard.press('Enter')
