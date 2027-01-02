@@ -3,9 +3,10 @@ import { autoplay } from './autopilot.ts'
 import { BEAM_LIT_SECONDS, BEAM_WARN_SECONDS } from './beam.ts'
 import { BOMB_DAMAGE, BOMB_SECONDS, MAX_BOMB_LEVEL, reachOf } from './bomb.ts'
 import { createEnemy } from './enemies.ts'
-import { FIELD, STEP } from './field.ts'
+import { FIELD, STEP, isNear } from './field.ts'
 import { BONUS_PER_LIFE, CLEARED_SECONDS, DYING_SECONDS, LIVES, createGame, movePlayer, placePlayer, step } from './game.ts'
 import type { Game, GameEvent } from './game.ts'
+import { HELPER_SPEED, moveHelper } from './helper.ts'
 import { MAX_POWER, PLAYER } from './player.ts'
 import { STAGES } from './stages.ts'
 
@@ -85,7 +86,7 @@ describe('敵とアイテム', () => {
     game.power = MAX_POWER
     game.shield = true
     expect([59, 69, 79].flatMap(drop)).toEqual(['helper', 'bomb', 'helper'])
-    Object.assign(game, { helpers: [1, -1].map((side) => ({ ...game.player, side, turn: 0, wait: 1 })), bombLevel: MAX_BOMB_LEVEL })
+    Object.assign(game, { helpers: [1, -1].map((side) => ({ ...game.player, side, turn: 0, vx: 0, vy: 0 })), bombLevel: MAX_BOMB_LEVEL })
     expect(drop(89)).toHaveLength(1)
   })
 
@@ -105,22 +106,38 @@ describe('敵とアイテム', () => {
     expect(step(game).map(({ type }) => type)).toContain('guarded')
   })
 
-  it('子機は2機まで付き、自機の周りを動き回りながら撃つ', () => {
+  it('子機は2機まで付き、自機に付いてこずに、ゆっくり画面を動き回りながら撃つ', () => {
     const game = createGame()
     for (const count of [1, 2, 2]) {
       game.items = [{ kind: 'helper', ...game.player }]
       step(game)
       expect(game.helpers).toHaveLength(count)
     }
-    const seen = new Set<string>()
-    for (let i = 0; i < 240; i++) {
-      step(game)
+    const { player } = game
+    let [near, mirrored] = [0, 0]
+    for (let i = 0; i < 3600; i++) {
+      const before = game.helpers.map(({ x, y }) => ({ x, y }))
+      for (const helper of game.helpers) moveHelper(helper, player)
+      game.helpers.forEach(({ x, y }, n) => {
+        expect(Math.hypot(x - before[n].x, y - before[n].y)).toBeLessThanOrEqual(HELPER_SPEED * STEP * 1.01)
+        expect(x > 20 && x < FIELD.width - 20 && y > 300 && y < FIELD.height - 20).toBe(true)
+        if (isNear({ x, y }, player, 50)) near++
+      })
       const [a, b] = game.helpers
-      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(i < 20 ? 0 : 12)
-      for (const { x, y } of [a, b]) expect(Math.hypot(x - game.player.x, y - game.player.y)).toBeLessThan(80)
-      seen.add(`${Math.round(a.x / 15)},${Math.round(a.y / 15)}`)
+      if (isNear(a, { x: FIELD.width - b.x, y: b.y }, 15)) mirrored++
     }
-    expect(seen.size).toBeGreaterThan(10)
+    // 同時に飛び出した直後のほかは、左右対称に動き続けない
+    expect(mirrored / 3600).toBeLessThan(0.2)
+    // 自機のそばにいるのは、飛び出した直後くらい
+    expect(near / 7200).toBeLessThan(0.05)
+
+    // 途中で自機が動いても、動きは変わらない
+    const [helper] = game.helpers
+    const other = { ...helper }
+    moveHelper(helper, player)
+    moveHelper(other, { x: 30, y: 700 })
+    expect(other).toEqual(helper)
+
     game.shots = []
     game.reload = 0
     step(game)
@@ -131,7 +148,7 @@ describe('敵とアイテム', () => {
     const helpersOf = () => {
       const game = createGame()
       game.player = { x: 200, y: 296 }
-      game.helpers = [{ x: 240, y: 300, side: 1, turn: 0, wait: 1 }, { x: 160, y: 300, side: -1, turn: 0, wait: 1 }]
+      game.helpers = [{ x: 240, y: 300, side: 1, turn: 0, vx: 0, vy: 0 }, { x: 160, y: 300, side: -1, turn: 0, vx: 0, vy: 0 }]
       return game
     }
     const shot = helpersOf()
