@@ -175,13 +175,164 @@ body {
   position: absolute;
   inset: 70px 0 0;
   --s: min((100svh - 260px) * 0.42, 46vw, 230px);
-  background:
-    url('./site/under/satchel.svg') left 3% top 3% / auto var(--s),
-    url('./site/under/books.svg') right 4% top 8% / auto calc(var(--s) * 0.76),
-    url('./site/under/ball.svg') left 20% bottom 9% / auto calc(var(--s) * 0.48),
-    url('./site/under/bag.svg') right 9% bottom 5% / auto calc(var(--s) * 0.76),
-    url('./site/under/rug.svg') center 58% / min(96%, 440px, (100svh - 290px) * 0.9) auto;
-  background-repeat: no-repeat;
+}
+
+.under i {
+  position: absolute;
+  background: center / 100% 100% no-repeat;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.under .rug {
+  top: 58%;
+  left: 50%;
+  width: min(96%, 440px, (100svh - 290px) * 0.9);
+  aspect-ratio: 400 / 404;
+  border-radius: 50%;
+  background-image: url('./site/under/rug.svg');
+  translate: -50% -58%;
+}
+
+.under .satchel {
+  top: 3%;
+  left: 3%;
+  height: var(--s);
+  aspect-ratio: 240 / 264;
+  background-image: url('./site/under/satchel.svg');
+}
+
+/* いちばん上の本だけ、別に動かす */
+.under .books {
+  top: 8%;
+  right: 4%;
+  height: calc(var(--s) * 0.76);
+  aspect-ratio: 200 / 196;
+  background-image: url('./site/under/books.svg');
+}
+
+.under .books::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('./site/under/book.svg') center / 100% 100%;
+}
+
+.under .bag {
+  right: 9%;
+  bottom: 5%;
+  height: calc(var(--s) * 0.76);
+  aspect-ratio: 190 / 200;
+  background-image: url('./site/under/bag.svg');
+}
+
+/* 転がるとき、影と丸みは回さず、模様だけを回す */
+.under .ball {
+  bottom: 10%;
+  left: 20%;
+  height: calc(var(--s) * 0.4);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 5px 6px 0 rgb(107 58 16 / 0.24);
+}
+
+.under .ball::before,
+.under .ball::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.under .ball::before {
+  background: url('./site/under/ball.svg') center / 100% 100%;
+}
+
+.under .ball::after {
+  box-shadow: inset -5px -6px 8px rgb(34 84 120 / 0.16);
+}
+
+/* ---- 床に置いてある物を押したときの動き。.poked は index.ts が付ける ---- */
+
+.rug.poked {
+  animation: ripple 500ms ease-out;
+}
+
+.satchel.poked {
+  animation: hop-up 600ms ease-out;
+}
+
+.books.poked::after {
+  animation: slip 800ms ease-in-out;
+}
+
+.bag.poked {
+  animation: squash 600ms ease-out;
+}
+
+.ball.poked {
+  animation: roll 1100ms ease-in-out;
+}
+
+.ball.poked::before {
+  animation: spin 1100ms ease-in-out;
+}
+
+@keyframes ripple {
+  30% {
+    transform: scale(0.97);
+  }
+
+  65% {
+    transform: scale(1.015);
+  }
+}
+
+@keyframes hop-up {
+  25% {
+    transform: scale(1.1) rotate(-7deg);
+  }
+
+  50% {
+    transform: scale(1.06) rotate(6deg);
+  }
+
+  75% {
+    transform: scale(0.98) rotate(-2deg);
+  }
+}
+
+@keyframes slip {
+  35%,
+  55% {
+    transform: translate(-16%, 12%) rotate(-22deg);
+  }
+}
+
+@keyframes squash {
+  20% {
+    transform: scale(1.14, 0.84);
+  }
+
+  45% {
+    transform: scale(0.92, 1.1);
+  }
+
+  70% {
+    transform: scale(1.05, 0.96);
+  }
+}
+
+@keyframes roll {
+  50% {
+    transform: translate(95%, -70%);
+  }
+}
+
+@keyframes spin {
+  50% {
+    rotate: 210deg;
+  }
 }
 
 /* 目を引く色を使っているので、ゲームを選ぶ間は隠す。引き出しが出きる頃に消え、閉め始めると戻る */
@@ -432,6 +583,12 @@ li a.chosen img {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .under i,
+  .under i::before,
+  .under i::after {
+    animation: none !important;
+  }
+
   .open .under,
   .drawer,
   .front::before,

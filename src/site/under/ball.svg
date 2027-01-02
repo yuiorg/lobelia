@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112">
-  <ellipse cx="57" cy="60" rx="48" ry="46" fill="#6b3a10" opacity=".24"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 5 94 94">
   <clipPath id="c"><circle cx="50" cy="52" r="47"/></clipPath>
   <circle cx="50" cy="52" r="47" fill="#fff"/>
   <g clip-path="url(#c)">
     <path d="M50 34l17 12.500-6.500 20h-21L33 46.500zM38 2h24L50 14zM92 30l12 24-16-4-6-14zM8 30l-12 24 16-4 6-14zM76 78l14 4-18 20-6-12zM24 78l-14 4 18 20 6-12z" fill="#3c5a78"/>
     <path d="M50 34V14M67 46.500L82 36M60.500 66.500L72 82M39.500 66.500L28 82M33 46.500L18 36" stroke="#3c5a78" stroke-width="2.500"/>
-    <path d="M100 30A60 60 0 0 1 20 100h80z" fill="#225478" opacity=".12"/>
   </g>
   <circle cx="50" cy="52" r="46" fill="none" stroke="#8fa6ba" stroke-width="2"/>
 </svg>

@@ -69,6 +69,31 @@ test('机の下の物は、引き出しを開けると見えなくなり、閉�
 test.describe('スマホ', () => {
   test.use(PHONE)
 
+  test('床に置いてある物は、押すとそれぞれ動いて元に戻り、引き出しは開かない', async ({ page }) => {
+    await page.goto('')
+    for (const name of ['satchel', 'books', 'ball', 'bag', 'rug']) {
+      const thing = page.locator(`.under .${name}`)
+      await thing.tap()
+      const moving = () => thing.evaluate((element) => element.getAnimations({ subtree: true }).length)
+      expect(await moving(), name).toBeGreaterThan(0)
+      await expect.poll(moving).toBe(0)
+      await expect(thing).not.toHaveClass(/poked/)
+    }
+    await expect(page.getByRole('button', { name: '引き出し' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('床に置いてある物の上からスワイプしても、引き出しが開く', async ({ page }) => {
+    for (const name of ['satchel', 'ball']) {
+      await page.goto('')
+      await page.evaluate(() => localStorage.removeItem('drawer'))
+      await page.reload()
+      const box = (await page.locator(`.under .${name}`).boundingBox())!
+      await swipe(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 0, 120)
+      expect(await state(page), name).toBe('true')
+      await expect(page.locator(`.under .${name}`)).not.toHaveClass(/poked/)
+    }
+  })
+
   test('指で開け閉めでき、閉めると、閉まった引き出しが見えている', async ({ page }) => {
     await page.goto('')
     const front = page.getByRole('button', { name: '引き出し' })

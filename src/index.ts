@@ -5,6 +5,13 @@ import { load, save } from './storage.ts'
 setUpChosen([...document.querySelectorAll<HTMLAnchorElement>('li a, .desk a')])
 setUpDrawer()
 
+// ---- 床に置いてある物。押すと、物ごとに少し動く。動きは index.css ----
+
+for (const thing of document.querySelectorAll('.under i')) {
+  thing.addEventListener('click', () => thing.classList.add('poked'))
+  thing.addEventListener('animationend', () => thing.classList.remove('poked'))
+}
+
 // ---- お気に入り。開いたときに上へ移すのは index.html ----
 
 const list = document.querySelector('ul')!
