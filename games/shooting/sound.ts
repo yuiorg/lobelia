@@ -46,6 +46,7 @@ export const SOUNDS: Record<Sound, Note[]> = {
     { frequency: 523, seconds: 0.09 },
     { frequency: 784, at: 0.08, seconds: 0.16 },
   ],
+  lost: [{ frequency: 660, to: 220, seconds: 0.2 }],
   guarded: [{ frequency: 988, to: 392, seconds: 0.3 }],
   // 何秒かおきに鳴るので、短く低い音にする
   bombed: [{ frequency: 294, to: 110, seconds: 0.3 }],

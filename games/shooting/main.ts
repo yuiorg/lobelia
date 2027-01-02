@@ -274,7 +274,7 @@ function describe(): string {
     : phase === 'cleared' ? `${stage + 2}面へ移動中`
     : game.boss ? 'ボスと対戦中'
     : 'プレイ中'
-  return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボムの強さ ${bombLevel}、子機 ${helpers}${shield ? '、バリアあり' : ''}`
+  return `シューティングの画面。${now}、${stage + 1} / ${STAGES.length} 面、得点 ${score}、最高 ${best}、残り ${lives}、ボムの強さ ${bombLevel}、子機 ${helpers.length}${shield ? '、バリアあり' : ''}`
 }
 
 /**

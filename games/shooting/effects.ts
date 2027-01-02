@@ -44,6 +44,9 @@ export function addEffects(effects: Effects, event: GameEvent, random: () => num
     // バリアの割れたかけら
     burst(effects, { x, y }, 30, 260, '#7fe9f2', random)
     effects.waves.push({ x, y, life: 1, reach: 110, color: '#7fe9f2', seconds: 0.5 })
+  } else if (event.type === 'lost') {
+    burst(effects, { x, y }, 16, 180, '#d9c8ff', random)
+    effects.waves.push({ x, y, life: 1, reach: 40, color: '#d9c8ff', seconds: 0.4 })
   } else if (['power', 'bomb', 'shield', 'helper', 'life'].includes(event.type)) {
     effects.waves.push({ x, y, life: 1, reach: 44, color: '#a8f0c0', seconds: 0.5 })
   }

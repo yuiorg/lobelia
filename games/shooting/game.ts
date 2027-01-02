@@ -6,8 +6,10 @@ import { BOSS_ENTER_SECONDS, ENEMIES, canFire, createEnemy, moveEnemy, timersFor
 import type { Enemy, Kind } from './enemies.ts'
 import { FIELD, STEP, isNear, isOutside, move } from './field.ts'
 import type { Moving, Point } from './field.ts'
+import { MAX_HELPERS, addHelper, bulletOn, helperShot, isCrushed, moveHelper } from './helper.ts'
+import type { Helper } from './helper.ts'
 import { BULLET_RADIUS, bulletsOf } from './pattern.ts'
-import { MAX_HELPERS, MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
+import { MAX_POWER, PLAYER, SHOT, SHOT_SECONDS, START, clampToField, shotsFrom } from './player.ts'
 import { STAGES } from './stages.ts'
 
 /** 始めたときの残りの数。 */
@@ -47,7 +49,7 @@ export type GameEvent =
   | { type: 'kill'; kind: Kind; x: number; y: number }
   /** reach: 爆発の半径、bullets: 爆発で消えた弾の場所 */
   | { type: 'bombed'; x: number; y: number; reach: number; bullets: readonly Point[] }
-  | { type: ItemKind | 'hurt' | 'guarded' | 'warning' | 'change' | 'beaten' | 'blast' | 'beam' | 'cleared' | 'completed' | 'over'; x: number; y: number }
+  | { type: ItemKind | 'hurt' | 'guarded' | 'lost' | 'warning' | 'change' | 'beaten' | 'blast' | 'beam' | 'cleared' | 'completed' | 'over'; x: number; y: number }
 
 /** 弾が多いので、作り直さずに中身を書き換える。 */
 export type Game = {
@@ -69,8 +71,7 @@ export type Game = {
   power: number
   /** バリアが付いているか。 */
   shield: boolean
-  /** 子機の数。 */
-  helpers: number
+  helpers: Helper[]
   /** 落としたアイテムの数。次に落とすものを決める。 */
   drops: number
   /** 当たらない残りの秒数。 */
@@ -99,7 +100,7 @@ export function createGame(stage = 0): Game {
     bombs: [],
     power: 1,
     shield: false,
-    helpers: 0,
+    helpers: [],
     drops: 0,
     safe: 0,
     reload: 0,
@@ -135,6 +136,7 @@ export function step(game: Game): GameEvent[] {
   game.time += STEP
   game.safe = Math.max(game.safe - STEP, 0)
 
+  for (const helper of game.helpers) moveHelper(helper, game.player)
   shoot(game)
   dropItems(game, events)
   if (game.phase === 'dying') {
@@ -162,7 +164,10 @@ export function step(game: Game): GameEvent[] {
   throwBombs(game, events)
   // 上から現れる前の敵は残し、下や横へ去った敵を除く
   game.enemies = game.enemies.filter((enemy) => enemy.age < 1 || !isOutside(enemy, ENEMIES[enemy.kind].radius))
-  if (game.phase === 'playing') hitPlayer(game, events)
+  if (game.phase === 'playing') {
+    hitHelpers(game, events)
+    hitPlayer(game, events)
+  }
   return events
 }
 
@@ -173,7 +178,7 @@ function shoot(game: Game) {
   game.reload -= STEP
   if (game.reload > 0) return
   game.reload += SHOT_SECONDS
-  game.shots.push(...shotsFrom(game.player, game.power, game.helpers))
+  game.shots.push(...shotsFrom(game.player, game.power), ...game.helpers.map(helperShot))
 }
 
 /** 取ると、今より強くなるか。 */
@@ -182,7 +187,7 @@ function isUseful({ power, bombLevel, shield, helpers }: Game, kind: ItemKind): 
     power: power < MAX_POWER,
     bomb: bombLevel < MAX_BOMB_LEVEL,
     shield: !shield,
-    helper: helpers < MAX_HELPERS,
+    helper: helpers.length < MAX_HELPERS,
     life: true,
   }[kind]
 }
@@ -191,7 +196,7 @@ function take(game: Game, kind: ItemKind) {
   if (kind === 'power') game.power++
   else if (kind === 'bomb') game.bombLevel++
   else if (kind === 'shield') game.shield = true
-  else if (kind === 'helper') game.helpers++
+  else if (kind === 'helper') addHelper(game.helpers, game.player)
   else game.lives++
 }
 
@@ -400,6 +405,18 @@ function changeBossPhase(game: Game, boss: Enemy, events: GameEvent[]) {
   events.push({ type: 'change', x: boss.x, y: boss.y })
 }
 
+/** 当たった子機だけが壊れ、当たった弾も消える。自機に当たらない間は、子機にも当たらない。 */
+function hitHelpers(game: Game, events: GameEvent[]) {
+  if (game.safe > 0) return
+  game.helpers = game.helpers.filter((helper) => {
+    const bullet = bulletOn(helper, game.bullets)
+    if (!bullet && !isCrushed(helper, game.beams, game.enemies)) return true
+    game.bullets = game.bullets.filter((other) => other !== bullet)
+    events.push({ type: 'lost', x: helper.x, y: helper.y })
+    return false
+  })
+}
+
 function hitPlayer(game: Game, events: GameEvent[]) {
   if (game.safe > 0) return
   const { player } = game
@@ -427,6 +444,5 @@ function hitPlayer(game: Game, events: GameEvent[]) {
     return
   }
   game.power = Math.max(game.power - 1, 1)
-  game.helpers = Math.max(game.helpers - 1, 0)
   game.safe = REVIVE_SECONDS
 }

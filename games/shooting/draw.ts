@@ -11,7 +11,7 @@ import { FIELD } from './field.ts'
 import type { Point } from './field.ts'
 import type { Game, Item, ItemKind } from './game.ts'
 import { BULLET_RADIUS } from './pattern.ts'
-import { PLAYER, helpersAt } from './player.ts'
+import { PLAYER } from './player.ts'
 import { SKIES, drawScenery } from './scenery.ts'
 import { STAGES } from './stages.ts'
 import { boostOf, travelOf } from './travel.ts'
@@ -195,7 +195,7 @@ function drawPlayer(context: CanvasRenderingContext2D, { player: { x, y }, safe,
       context.fill()
     }
   }
-  for (const at of helpersAt({ x, y }, helpers)) {
+  for (const at of helpers) {
     context.beginPath()
     for (const [dx, dy] of [[0, -11], [8, 7], [0, 3], [-8, 7]]) context.lineTo(at.x + dx, at.y + dy)
     context.closePath()
