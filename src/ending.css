@@ -25,6 +25,11 @@
   visibility: visible;
 }
 
+/* その画面を開いている間は、結果のほうを隠す。重なったままだと、選ぶ画面が見えず、押しても何も変わらないように見える */
+:has(> [role='dialog']:not(.ending, [hidden])) > .ending {
+  visibility: hidden;
+}
+
 .ending[hidden],
 .ending [hidden] {
   display: none;

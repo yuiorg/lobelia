@@ -59,6 +59,9 @@ test('矢印キーで荷物を押し、クリアすると次の面へ進める',
   expect(await endingOf(page)).toEqual({ score: '3手', record: false, ranking: ['1位 今回 3手', '2位 なし', '3位 なし'] })
   expect(await resultRows(page)).toEqual(['いちばん短い手数 3手'])
   expect(await readRecords(page)).toEqual(['最高記録: 1位 3手。直近3回: 前回 3手'])
+  await page.locator('#other').click()
+  await expect(page.locator('#panel')).toBeHidden()
+  await page.locator('#close').click()
   await page.locator('#next').focus()
   // クリアしたあとは動かない
   await page.keyboard.press('ArrowLeft')

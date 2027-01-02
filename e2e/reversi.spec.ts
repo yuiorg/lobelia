@@ -85,6 +85,9 @@ test('最後まで対局でき、結果と成績が出て、もう一度遊べ�
   const records = `最高記録: ${Number(mine) > Number(theirs) ? `1位 ${played} 戻した回数0` : 'なし'}。直近3回: 前回 ${played} 戻した回数0`
   const none = '最高記録: なし。直近3回: なし'
   expect(await readRecords(page)).toEqual([records, none, none])
+  await page.locator('#change').click()
+  await expect(page.locator('#panel')).toBeHidden()
+  await page.locator('#close').click()
   await page.locator('#look').click()
   await expect(page.locator('#panel')).toBeHidden()
   await page.locator('#new').click()

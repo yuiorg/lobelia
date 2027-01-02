@@ -225,6 +225,8 @@ test.describe('スマホ', () => {
     await page.clock.runFor(60_000 + RESULT_MS)
     await expect(page.locator('#result .ending-best h3')).toHaveText('最高記録フリック ふつう')
     await page.locator('#change').click()
+    // 選ぶ画面の上に、結果が重なったまま残らない
+    await expect(page.locator('#result')).toBeHidden()
     await expect(page.locator('#levels .best .spoken')).toHaveText(`最高 ${points}点`)
     await page.locator('#methods label', { hasText: 'QWERTY' }).click()
     await expect(page.locator('#levels .best').nth(1)).toHaveText('')

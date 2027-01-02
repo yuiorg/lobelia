@@ -68,6 +68,17 @@ test('まちがえると終わり、最高記録と直近の記録に載る', as
   expect(await readRecords(page)).toEqual(['最高記録: 1位 1問。直近3回: 前回 0問、2回前 1問', NO_RECORD, NO_RECORD])
 })
 
+test('結果の画面から、難しさを変えて始められる', async ({ page }) => {
+  await start(page)
+  await answer(page, (await watch(page)) + 1)
+  await page.clock.runFor(MISSED_MS + COUNT_MS)
+  await page.locator('#change').click()
+  await expect(page.locator('#result')).toBeHidden()
+  await start(page, 'むずかしい')
+  await page.clock.runFor(2900)
+  await expect(page.locator('#number')).toHaveText(/^\d{3}$/)
+})
+
 test('見ている途中で別のタブへ移ると止まり、別の問題で続けられる', async ({ page }) => {
   await start(page, 'むずかしい')
   await page.clock.runFor(2900)
