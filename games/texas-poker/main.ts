@@ -370,7 +370,6 @@ function showGame() {
       ['勝った勝負', `${game.wins}回 / ${game.hand}回`],
       ['いちばん強い役', game.best ? handName(game.best) : 'なし'],
     ],
-    heading: '最高記録',
     records,
     rank: rank ?? (stack > 0 ? rankOfLast(records) : -1),
     celebrate: place === 1,

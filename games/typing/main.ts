@@ -245,7 +245,7 @@ function finish() {
       ['速さ', `1秒に${perSecond}打`],
       ['正確さ', `${accuracy}%`],
     ],
-    heading: `最高得点 ${nameOf(level, game.method)}`,
+    group: nameOf(level, game.method),
     speak: (score) => `${score}点`,
     ...played,
   })

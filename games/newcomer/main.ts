@@ -125,7 +125,6 @@ function outcomeOf(rank?: number): Outcome {
     label: '見つけた数',
     score: scoreOf(game),
     details: cleared || wrong === null ? [] : [['新入り', face(newcomerOf(game))], ['選んだ子', face(wrong)]],
-    heading: '最高記録',
     records,
     rank: rank ?? rankOfLast(records),
     celebrate: cleared,

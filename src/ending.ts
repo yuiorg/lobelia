@@ -62,8 +62,8 @@ export type Outcome = ScoreView & {
   score: number
   /** ほかの成績。見出しと値を1組ずつ並べる。 */
   details?: readonly (readonly [label: string, value: string])[]
-  /** 最高記録の見出し。難しさで分けているゲームでは、難しさも入れる。 */
-  heading: string
+  /** 記録を難しさや面で分けているゲームの、今回の分け方。「最高記録」の横に添える。 */
+  group?: string
   records: Records
   /** 今回が最高記録の何番目か。0 が1位で、入らなければ -1。 */
   rank: number
@@ -129,6 +129,19 @@ function swallowClick() {
   }, options)
 }
 
+/** 結果の画面の中身。どのゲームでも、得点、新記録、ほかの成績、順位の順に並べる。 */
+export function outcomeHtml({ label, score, details = [], group, records, rank, isRecord = rank === 0, ...view }: Outcome): string {
+  const rankText = isRecord ? '新記録！' : rank >= 0 ? `${rank + 1}位` : ''
+  return `
+    <p class="ending-score"><small>${label}</small>${sign(`<b>${(view.format ?? String)(score)}</b>`, view.speak(score))}</p>
+    <p class="ending-record${isRecord ? '' : ' spoken'}">${rankText}</p>
+    <dl class="ending-details"${details.length === 0 ? ' hidden' : ''}>${details.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <div class="ending-best">
+      <h3>${icon('crown')}最高記録${group ? `<small>${group}</small>` : ''}</h3>
+      <ol class="ranking">${rankingRows(records, rank, view)}</ol>
+    </div>`
+}
+
 /**
  * 終わった瞬間の余韻から、結果の画面までを受け持つ。
  * panel は、中に .ending-result と、ボタンを入れた .actions を置いた .ending の要素。最初のボタンに焦点を移す。
@@ -144,23 +157,18 @@ export function setUpEnding(panel: HTMLElement, { sound, stage = panel.parentEle
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
   })
 
+  // 結果の余白を押しても、焦点をボタンに残して、キーボードで次へ進めるようにする
+  panel.addEventListener('mousedown', (event) => {
+    if (!(event.target as Element).closest('button')) event.preventDefault()
+  })
+
   function setPart(part: 'look' | 'count' | 'done') {
     stage.dataset.ending = part
     panel.dataset.ending = part
     panel.hidden = part === 'look'
   }
 
-  function fill({ label, score, details = [], heading, records, rank, isRecord = rank === 0, ...view }: Outcome) {
-    const rankText = isRecord ? '新記録！' : rank >= 0 ? `${rank + 1}位` : ''
-    result.innerHTML = `
-      <p class="ending-score"><small>${label}</small>${sign(`<b>${(view.format ?? String)(score)}</b>`, view.speak(score))}</p>
-      <p class="ending-record${isRecord ? '' : ' spoken'}">${rankText}</p>
-      <dl id="result-rows"${details.length === 0 ? ' hidden' : ''}>${details.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-      <div class="ending-best">
-        <h3>${icon('crown')}${heading}</h3>
-        <ol class="ranking">${rankingRows(records, rank, view)}</ol>
-      </div>`
-  }
+  const fill = (outcome: Outcome) => (result.innerHTML = outcomeHtml(outcome))
 
   function count(outcome: Outcome) {
     fill(outcome)

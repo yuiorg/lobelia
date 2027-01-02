@@ -379,7 +379,6 @@ function showResult() {
   const outcome = {
     label: won ? 'サイコロを振った回数' : 'ゴールまで',
     score,
-    heading: '少ない回数',
     records,
     rank: rank ?? (won ? rankOfLast(records) : -1),
     celebrate: won,

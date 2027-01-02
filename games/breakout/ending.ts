@@ -1,5 +1,4 @@
 import { BONUS_PER_LIFE } from './game.ts'
-import { RECORD_COUNT } from '../../src/records.ts'
 
 /** 「全面クリア！」だけを見せておく秒数。 */
 const INTRO_SECONDS = 1.3
@@ -11,8 +10,6 @@ const TOTAL_SECONDS = 1.3
 const OVER_SECONDS = 1.1
 /** 1個ぶんの得点を数え上げる秒数。 */
 const COUNT_SECONDS = 0.25
-/** 結果の画面が出てから、次へ進めるようになるまでの秒数。続けて押したときに、見ないまま次が始まらないようにする。 */
-const REST_SECONDS = 0.7
 
 /** intro: 終わったことを知らせる、bonus: ボールを得点に変える、total: ボーナスの合計を見せる、result: 結果の画面 */
 export type EndingPart = 'intro' | 'bonus' | 'total' | 'result'
@@ -28,8 +25,6 @@ export type Ending = {
   arrived: number
   /** ここまでに数え上げたボーナス。 */
   counted: number
-  /** 次のゲームに進めるか。 */
-  ready: boolean
 }
 
 /** 残りが多くても長くならないように、間隔を詰める。 */
@@ -62,12 +57,5 @@ export function endingAt(balls: number, seconds: number): Ending {
     launched,
     arrived,
     counted: Math.round((counted * BONUS_PER_LIFE) / 10) * 10,
-    ready: seconds >= end + REST_SECONDS,
   }
-}
-
-/** 今回の順位を、画面を読み上げる人に伝える文。画面では、表の色で見せる。rank は 0 が1位で、入らなければ -1。 */
-export function rankText(rank: number): string {
-  if (rank === 0) return '新記録！'
-  return rank > 0 ? `${rank + 1}位` : `${RECORD_COUNT}位までに入らず`
 }

@@ -223,7 +223,7 @@ test.describe('スマホ', () => {
     expect(await page.locator('#flick').boundingBox()).toEqual(board)
 
     await page.clock.runFor(60_000 + RESULT_MS)
-    await expect(page.locator('#result .ending-best h3')).toHaveText('最高得点 フリック ふつう')
+    await expect(page.locator('#result .ending-best h3')).toHaveText('最高記録フリック ふつう')
     await page.locator('#change').click()
     await expect(page.locator('#levels .best .spoken')).toHaveText(`最高 ${points}点`)
     await page.locator('#methods label', { hasText: 'QWERTY' }).click()

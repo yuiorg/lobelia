@@ -285,7 +285,7 @@ function outcomeOf(rank: number): Outcome {
       ['戻した回数', `${undos}回`],
       ['通算', describeRecord(recordOf(level))],
     ],
-    heading: `最高記録 ${LEVEL_NAMES[level]}`,
+    group: LEVEL_NAMES[level],
     records: loadRecords(recordBook(level)),
     rank,
     celebrate: field === 'wins',

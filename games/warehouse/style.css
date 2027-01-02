@@ -64,7 +64,6 @@ button {
 
 #restart,
 #choose,
-#again,
 #close {
   color: var(--accent);
   background: var(--surface);

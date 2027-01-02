@@ -356,6 +356,15 @@ fieldset label:has(:focus-visible) {
 
 /* 背の低いスマホでは、キーを詰めて1画面に収める */
 @media (orientation: portrait) and (max-height: 620px) {
+  #result .actions {
+    flex-wrap: nowrap;
+  }
+
+  #result .actions button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
   #screen {
     min-height: 150px;
   }

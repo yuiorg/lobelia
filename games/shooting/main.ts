@@ -121,7 +121,7 @@ function showEnding() {
     label: '今回の得点',
     score: game.score,
     details: cleared ? [[`残りの機体 ${game.lives}機`, `+${BONUS_PER_LIFE * game.lives}`]] : [],
-    heading: `最高得点 ${LEVELS.find(([of]) => of === difficulty)![1]}`,
+    group: LEVELS.find(([of]) => of === difficulty)![1],
     ...recordPlay(recordBook(difficulty), game.score),
     speak: (score) => `${score}点`,
   })

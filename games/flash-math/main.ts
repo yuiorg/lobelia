@@ -179,7 +179,7 @@ function finish() {
   ending.start(MISSED_MS, {
     label: '正解した数',
     score: cleared,
-    heading: `最高記録 ${LEVEL_NAMES[level]}`,
+    group: LEVEL_NAMES[level],
     ...recordPlay(bookOf(level), cleared),
     ...countView,
   })

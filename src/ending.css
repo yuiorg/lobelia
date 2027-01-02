@@ -3,20 +3,26 @@
 .ending {
   position: absolute;
   z-index: 300;
-  /* 中身が入りきらなければ、下へ伸ばす */
+  /* どのゲームでも、盤面の上の端から、中身に合わせた高さで出す */
   inset: 0 0 auto;
   display: grid;
-  align-content: center;
   justify-items: center;
   gap: 10px;
-  min-height: 100%;
   padding: 16px 12px;
   border-radius: 12px;
   color: var(--text);
   text-align: center;
-  /* 後ろの盤面が文字に重ならないように、透かさない */
   background: var(--surface);
   box-shadow: 0 6px 24px rgb(34 48 74 / 0.18);
+}
+
+/* 結果が出ている間は、盤面を隠す。結果から開く、難しさなどを選ぶ画面は見せる */
+:has(> .ending:not([hidden], .beside)) {
+  visibility: hidden;
+}
+
+:has(> .ending:not([hidden], .beside)) > :is([role='dialog'], .confetti) {
+  visibility: visible;
 }
 
 .ending[hidden],
@@ -74,34 +80,29 @@
 }
 
 /* ほかの成績は、得点より小さく、見出しを上にして横に並べる */
-.ending #result-rows {
+.ending-details {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 6px 20px;
-  width: auto;
-  border: 0;
-  background: none;
+  margin: 0;
 }
 
-.ending #result-rows[hidden] {
-  display: none;
-}
-
-.ending #result-rows div {
+.ending-details div {
   display: grid;
   justify-items: center;
-  gap: 0;
-  padding: 0;
-  border: 0;
 }
 
-.ending #result-rows dt {
+.ending-details dt {
+  color: var(--text-muted);
   font-size: 0.8125rem;
 }
 
-.ending #result-rows dd {
+.ending-details dd {
+  margin: 0;
   font-size: 1.0625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .ending-best {
@@ -119,6 +120,14 @@
   color: var(--text);
   font-size: 0.875rem;
   font-weight: 700;
+}
+
+.ending-best h3 small {
+  padding: 1px 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  background: #e3eefc;
 }
 
 .ending-best h3 .icon {
@@ -186,32 +195,60 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 次へ進むボタンは、いちばん上の行いっぱいの青。ほかは、その下に白で並べる */
 .ending .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
+  width: min(100%, 300px);
   min-height: 0;
-  margin: 6px 0 0;
+  margin: 4px 0 0;
+}
+
+.ending .actions button {
+  flex: 1 0 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--accent);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.ending .actions button.sub {
+  flex: 1 0 auto;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 600;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* 盤面に重ねずに、下に並べて出すとき */
 .ending.beside {
   position: static;
-  min-height: 0;
   padding: 0;
   background: none;
   box-shadow: none;
 }
 
 /* 数え終わるまでは、場所だけ空けておく */
-.ending[data-ending='count'] :is(.ending-record, #result-rows, .ending-best, .actions, .ending-later) {
+.ending[data-ending='count'] :is(.ending-record, .ending-details, .ending-best, .actions, .ending-later) {
   visibility: hidden;
 }
 
-/* 結果の画面に同じ働きのボタンがあるので、上のボタンは場所だけ空けて隠す */
+/* 結果の画面に同じ働きのボタンがあるので、上のボタンは隠す */
 main:has(.ending:not([hidden])) .ending-hides {
-  visibility: hidden;
+  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -321,6 +358,15 @@ main:has(.ending:not([hidden])) .ending-hides {
   }
 
   .ending .actions {
+    flex-wrap: nowrap;
+    width: min(100%, 460px);
     margin-top: 2px;
+  }
+
+  .ending .actions button,
+  .ending .actions button.sub {
+    flex: 1 1 auto;
+    min-height: 42px;
+    padding-inline: 8px;
   }
 }

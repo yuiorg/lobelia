@@ -75,13 +75,6 @@ main {
   margin: 0 auto;
 }
 
-/* 横向きのスマホでは、盤面が画面より長いので、結果を上に寄せる */
-@media (orientation: landscape) and (max-height: 500px) {
-  #panel {
-    align-content: start;
-  }
-}
-
 #board {
   --closed: #a9c6ea;
 
@@ -287,8 +280,7 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-#restart,
-#again {
+#restart {
   padding: 6px 20px;
   border: 0;
   border-radius: 8px;

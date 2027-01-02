@@ -30,35 +30,26 @@
           <label><input type="radio" name="size" value="4" autocomplete="off" checked />4×4</label>
           <label><input type="radio" name="size" value="5" autocomplete="off" />5×5</label>
         </fieldset>
-        <button id="undo" type="button" aria-label="1手戻す" data-icon="undo"></button>
-        <button id="restart" type="button" aria-label="はじめから" data-icon="retry"></button>
+        <button id="undo" class="ending-hides" type="button" aria-label="1手戻す" data-icon="undo"></button>
+        <button id="restart" class="ending-hides" type="button" aria-label="はじめから" data-icon="retry"></button>
       </div>
       <div class="stage">
         <div id="board" role="img"></div>
-        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-best result-rows final" hidden>
+        <div id="panel" role="dialog" aria-labelledby="panel-title" aria-describedby="panel-best result-rows" hidden>
           <h2 id="panel-title"></h2>
           <p id="panel-best"><span data-icon="crown"></span>最高得点！</p>
           <dl id="result-rows"></dl>
-          <div id="final">
-            <div class="final-score">
-              <dl>
-                <dt>最大の数字</dt>
-                <dd id="final-tile" class="tile"></dd>
-              </dl>
-              <dl>
-                <dt>今回の得点</dt>
-                <dd id="final-score"></dd>
-                <dd id="final-undos"></dd>
-              </dl>
-            </div>
-            <p id="final-rank"></p>
-            <h3><span data-icon="crown"></span>最高得点</h3>
-            <ol id="ranking" class="ranking"></ol>
-          </div>
           <div class="actions">
             <button id="continue" type="button">続ける</button>
-            <button id="panel-undo" type="button">1手戻す</button>
-            <button id="again" type="button">はじめから</button>
+            <button id="fresh" type="button">はじめから</button>
+          </div>
+        </div>
+        <div id="result" class="ending" role="dialog" aria-labelledby="result-title" hidden>
+          <h2 id="result-title" class="spoken">もう動かせません</h2>
+          <div class="ending-result"></div>
+          <div class="actions">
+            <button id="again" type="button">もう一度</button>
+            <button id="panel-undo" type="button" class="sub">1手戻す</button>
           </div>
         </div>
       </div>

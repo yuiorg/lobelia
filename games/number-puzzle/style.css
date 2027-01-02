@@ -354,8 +354,7 @@ button:disabled {
 }
 
 /* 並んだときは、続けるほうを目立たせる */
-#continue:not([hidden]) ~ #again,
-#panel-undo:not([hidden]) {
+#fresh {
   color: var(--accent);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -397,32 +396,6 @@ button:disabled {
   }
 }
 
-/* 順位まで入るように、盤面より低くはせず、足りなければ下へ伸ばす */
-#panel[data-state='over'] {
-  bottom: auto;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 100%;
-  gap: 12px;
-  padding: 16px 12px;
-  /* 後ろの数字と文字が重ならないように、透かさない */
-  background: #fff;
-  box-shadow: 0 6px 24px rgb(34 48 74 / 0.18);
-  animation: panel 300ms ease-out both;
-}
-
-@keyframes panel {
-  from {
-    opacity: 0;
-    translate: 0 12px;
-  }
-}
-
-/* 結果の画面に同じボタンがあるので、上のボタンは場所だけ空けて隠す */
-main:has(#panel[data-state='over']:not([hidden])) .controls button {
-  visibility: hidden;
-}
-
 #panel[data-state='reached'] h2 {
   animation: pop 500ms ease-out both;
 }
@@ -439,90 +412,12 @@ main:has(#panel[data-state='over']:not([hidden])) .controls button {
   }
 }
 
-#final {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  width: min(100%, 300px);
-}
-
-#final[hidden] {
-  display: none;
-}
-
-.final-score {
-  display: flex;
-  gap: 20px;
-}
-
-.final-score dl {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-}
-
-.final-score dl,
-.final-score dd {
-  margin: 0;
-}
-
-.final-score dt,
-#final-undos {
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-#final-score {
-  color: var(--text);
-  font-size: 2.5rem;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* いちばん大きい数字。盤面の数字と同じ色にする */
-#final-tile {
-  --cell: 72px;
+/* 結果に出す、いちばん大きい数字。盤面の数字と同じ色にする */
+.ending .tile {
+  --cell: 44px;
 
   position: static;
-  flex: none;
   translate: none;
-  box-shadow: 0 0 0 3px #ffd86b;
-}
-
-#final-rank {
-  margin: 0;
-  color: #a36d00;
-  font-size: 1.625rem;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
-#final h3 {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  color: var(--text);
-  font-size: 0.875rem;
-}
-
-#final h3 .icon {
-  color: #c98a06;
-}
-
-/* 数え終わるまでは、場所だけ空けておく */
-#panel[data-ending='count'] :is(#final-rank, #final h3, .ranking, .actions) {
-  visibility: hidden;
-}
-
-#panel[data-ending='done'] #final-rank {
-  animation: pop 500ms ease-out both;
-}
-
-#panel[data-ending='done'] .ranking li {
-  animation: panel 250ms ease-out calc(var(--i) * 120ms) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -569,23 +464,6 @@ p {
   header nav #sound,
   header nav [data-icon] {
     width: 34px;
-  }
-
-  #panel[data-state='over'] {
-    gap: 4px;
-    padding: 8px;
-  }
-
-  #final {
-    gap: 6px;
-  }
-
-  #final-tile {
-    --cell: 64px;
-  }
-
-  .ranking .sign {
-    padding-block: 0;
   }
 }
 

@@ -3,7 +3,7 @@ import { loadRanked, recordPlay, scoreOf, toEntry, undosOf } from '../../src/rec
 import type { Entry, RecordBook } from '../../src/records.ts'
 import { setUpRecords, undosPicture } from '../../src/recordsView.ts'
 import { hideConfetti, showConfetti } from '../../src/confetti.ts'
-import { COUNT_MS, ENDING_NOTES, countedScore, rankingRows } from '../../src/ending.ts'
+import { COUNT_MS, ENDING_NOTES, countedScore, outcomeHtml } from '../../src/ending.ts'
 import { playNotes, unlockSound } from '../../src/sound.ts'
 import { load, save } from '../../src/storage.ts'
 import { swipeDirection } from '../../src/swipe.ts'
@@ -12,7 +12,7 @@ import { GOALS, hasReachedGoal, isStuck, slide } from './board.ts'
 import type { Size, Tile } from './board.ts'
 import { createGame, play, undo } from './game.ts'
 import type { Game } from './game.ts'
-import { LOOK_MS, rankText } from './ending.ts'
+import { LOOK_MS } from './ending.ts'
 import { formatGame, parseGame } from './saved.ts'
 import { playSound } from './sound.ts'
 import type { SoundEvent } from './sound.ts'
@@ -40,16 +40,12 @@ const undosText = document.querySelector<HTMLElement>('#undos')!
 const bestText = document.querySelector<HTMLElement>('#best')!
 const soundButton = document.querySelector<HTMLButtonElement>('#sound')!
 const stage = document.querySelector<HTMLElement>('.stage')!
-const finalResult = document.querySelector<HTMLElement>('#final')!
-const finalTile = document.querySelector<HTMLElement>('#final-tile')!
-const finalScore = document.querySelector<HTMLElement>('#final-score')!
-const finalUndos = document.querySelector<HTMLElement>('#final-undos')!
-const finalRank = document.querySelector<HTMLElement>('#final-rank')!
-const ranking = document.querySelector<HTMLElement>('#ranking')!
+const result = document.querySelector<HTMLElement>('#result')!
 const panel = document.querySelector<HTMLElement>('#panel')!
 const panelTitle = document.querySelector<HTMLElement>('#panel-title')!
 const panelBest = document.querySelector<HTMLElement>('#panel-best')!
 const continueButton = document.querySelector<HTMLButtonElement>('#continue')!
+const freshButton = document.querySelector<HTMLButtonElement>('#fresh')!
 const panelUndoButton = document.querySelector<HTMLButtonElement>('#panel-undo')!
 const againButton = document.querySelector<HTMLButtonElement>('#again')!
 
@@ -215,21 +211,24 @@ function rankGame() {
   return { ...ranked, rank: ranked.records.best.findIndex(isThis) }
 }
 
-/** 終わったときの結果。得点、順位、3位までの最高得点を並べる。 */
-function showFinal() {
+/** 終わったときの結果を出す。 */
+function showResult() {
   const { score, undos, board } = game
-  const { records, rank } = rankGame()
   const { value } = biggestOf(game)
-  finalTile.textContent = String(value)
-  finalTile.dataset.value = String(value)
-  finalTile.dataset.digits = String(String(value).length)
-  showSign(finalScore, String(ending === 'count' ? 0 : score), String(score))
-  finalUndos.textContent = `戻した回数 ${undos}回`
-  finalRank.textContent = rankText(records, rank, toEntry(score, undos))
-  // 新記録のほかは、表を見ればわかるので、読み上げだけにする
-  finalRank.classList.toggle('spoken', rank !== 0)
-  ranking.setAttribute('aria-label', `${board.size}×${board.size}の最高得点`)
-  ranking.innerHTML = rankingRows(records, rank, { speak: (score) => `${score}点`, undos: true })
+  panelUndoButton.hidden = game.history.length === 0
+  result.dataset.ending = ending
+  result.querySelector('.ending-result')!.innerHTML = outcomeHtml({
+    label: '今回の得点',
+    score,
+    details: [
+      ['最大の数字', `<span class="tile" data-value="${value}" data-digits="${String(value).length}">${value}</span>`],
+      ['戻した回数', `${undos}回`],
+    ],
+    group: `${board.size}×${board.size}`,
+    ...rankGame(),
+    speak: (score) => `${score}点`,
+    undos: true,
+  })
 }
 
 /** 盤面を少し見せてから、結果の画面を出す。途中で押したら、finishEnding で最後まで飛ばす。 */
@@ -244,10 +243,11 @@ function startEnding() {
 function countScore() {
   ending = 'count'
   updatePanel()
+  const number = result.querySelector('.ending-score b')!
   const startedAt = performance.now()
   const tick = () => {
     const elapsed = performance.now() - startedAt
-    showSign(finalScore, String(countedScore(game.score, elapsed)), String(game.score))
+    number.textContent = String(countedScore(game.score, elapsed))
     if (elapsed >= COUNT_MS) finishEnding()
     else endingTimer = window.setTimeout(tick, 30)
   }
@@ -278,29 +278,27 @@ function clearEnding() {
 }
 
 function updatePanel() {
-  panel.hidden = state === 'playing' || (isEnding() && ending === 'look')
-  if (state === 'playing' || panel.hidden) return
-  const { score, undos, board } = game
-  panel.dataset.state = state
-  panel.dataset.ending = ending
-  finalResult.hidden = state !== 'over'
-  if (state === 'over') showFinal()
-  const goal = GOALS[board.size]
-  panelTitle.textContent = { reached: `${goal}を達成！`, over: 'もう動かせません', asking: 'リトライ？' }[state]
-  // 終わったことは見ればわかるので、読み上げだけにする
-  panelTitle.classList.toggle('spoken', state === 'over')
-  // 聞いているときは、文のすぐ下にボタンを置く。今の得点は、盤面の上にも出ている
-  showResultRows(state !== 'reached' ? [] : [['得点', String(score)], ['戻した回数', `${undos}回`]])
-  panelBest.hidden = state !== 'reached' || score === 0 || score < bests[board.size]
-  continueButton.hidden = state === 'over'
-  panelUndoButton.hidden = state !== 'over' || game.history.length === 0
-  againButton.textContent = state === 'over' ? 'もう一度' : 'はじめから'
-  if (isEnding()) return
+  const isLooking = isEnding() && ending === 'look'
+  result.hidden = state !== 'over' || isLooking
+  panel.hidden = state === 'playing' || state === 'over' || isLooking
+  if (state === 'over' && !isLooking) showResult()
+  if (!panel.hidden) showPanel()
+  if (state === 'playing' || isEnding()) return
   // キーボードだけでも、すぐ選べるようにする
   // 矢印キーで大きさを選んでいる途中なら、続けて選べるように焦点を動かさない
   if (document.activeElement instanceof HTMLInputElement) return
   const button = state === 'over' ? againButton : continueButton
   button.focus({ preventScroll: true })
+}
+
+/** 目指す数字を作ったときの知らせと、やり直してよいかの確かめ。 */
+function showPanel() {
+  const { score, undos, board } = game
+  panel.dataset.state = state
+  panelTitle.textContent = state === 'reached' ? `${GOALS[board.size]}を達成！` : 'リトライ？'
+  // 聞いているときは、文のすぐ下にボタンを置く。今の得点は、盤面の上にも出ている
+  showResultRows(state !== 'reached' ? [] : [['得点', String(score)], ['戻した回数', `${undos}回`]])
+  panelBest.hidden = state !== 'reached' || score === 0 || score < bests[board.size]
 }
 
 const SIZE_KEY = 'number-puzzle-size'
@@ -475,6 +473,7 @@ const actions = new Map<EventTarget, () => void>([
   [panelUndoButton, undoMove],
   [restartButton, askRestart],
   [againButton, restart],
+  [freshButton, restart],
   [continueButton, continueGame],
   [soundButton, toggleSound],
 ])
@@ -508,7 +507,7 @@ window.addEventListener('keydown', (event) => {
     const onPage = event.target === document.body
     // 演出の途中では、結果まで飛ばすだけにする。押したままで、次のゲームまで進まないようにもする
     if (isEnding() && onPage) finishEnding()
-    else if (!event.repeat || event.target !== againButton) return
+    else if (!event.repeat || event.target !== againButton && event.target !== freshButton) return
     event.preventDefault()
     return
   }

@@ -277,7 +277,7 @@ function outcomeOf(rank?: number): Outcome {
     label: 'かかった時間',
     score: elapsed,
     details: [['手数', `${moves.length}手`]],
-    heading: `最短時間 ${drawCount}枚めくり`,
+    group: `${drawCount}枚めくり`,
     records,
     rank: rank ?? (jokerUsed ? -1 : rankOfLast(records)),
     celebrate: true,

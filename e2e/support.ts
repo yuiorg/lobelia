@@ -110,7 +110,7 @@ export async function hidePage(page: Page) {
 
 /** 終わった画面の結果を、「得点 120」のような1行ずつの文にする。 */
 export const resultRows = (page: Page) =>
-  page.locator('#result-rows > div').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' ')))
+  page.locator('.ending-details > div').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join(' ')))
 
 /** 終わった画面の、大きい得点と、「新記録！」と、1位から3位まで。読み上げの文で返す。今回の行には「今回」が付く。 */
 export async function endingOf(page: Page) {

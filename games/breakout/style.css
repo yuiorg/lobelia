@@ -22,6 +22,11 @@ header {
   transform: translateX(-50%);
 }
 
+/* 結果の画面は、ゲームの画面に重ねる */
+.stage {
+  position: relative;
+}
+
 canvas {
   display: block;
   width: 100%;

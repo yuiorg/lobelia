@@ -285,7 +285,6 @@ function showResult() {
       ['引き分け', count('draw')],
       ['負け', count('lose')],
     ],
-    heading: '最高記録',
     records,
     rank: rank ?? (game.chips > 0 ? rankOfLast(records) : -1),
     speak: (score) => `チップ${score}`,

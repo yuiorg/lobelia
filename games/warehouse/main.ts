@@ -240,12 +240,15 @@ function finish() {
   const allCleared = LEVELS.every((_, i) => loadBest(i) > 0)
   // 最後に残っていた面をクリアしたときだけ、全部のクリアを知らせる
   panelTitle.textContent = allCleared && best === 0 ? `全${LEVELS.length}面クリア！` : 'クリア！'
-  nextButton.textContent = current + 1 === LEVELS.length ? '面を選ぶ' : '次の面へ'
+  // 次の面があれば、そちらを先に勧める
+  nextButton.hidden = current + 1 === LEVELS.length
+  againButton.classList.toggle('sub', !nextButton.hidden)
   ending.start(LOOK_MS, {
-    label: 'あなたの手数',
+    label: `${current + 1}面目の手数`,
     score: count,
     details: [['いちばん短い手数', `${fewest}手`]],
-    heading: `少ない手数 ${current + 1}面`,
+    // 最後の面では「全20面クリア！」と並ぶので、その面だけの記録だとわかるようにする
+    group: `${current + 1}面目`,
     records,
     rank,
     // どの面も、初めてのクリアは必ず1位になるので、前の記録を縮めたときだけ祝う
@@ -293,8 +296,7 @@ function undoMove() {
 }
 
 function next() {
-  if (current + 1 < LEVELS.length) open(current + 1)
-  else showChooser()
+  open(current + 1)
 }
 
 function showChooser() {
@@ -412,6 +414,7 @@ onPress(restartButton, restart)
 onPress(againButton, restart)
 onPress(nextButton, next)
 onPress(chooseButton, showChooser)
+onPress(element<HTMLButtonElement>('other'), showChooser)
 onPress(closeButton, closeChooser)
 
 // 押し続けると続けて戻せるように、触れたときに戻し始める

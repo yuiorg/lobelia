@@ -364,7 +364,7 @@ h2 {
   margin: 0;
 }
 
-#result-rows .stone {
+.ending-details .stone {
   display: inline-block;
   margin-right: 6px;
   vertical-align: -3px;

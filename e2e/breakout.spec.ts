@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { BALL } from '../games/breakout/ball.ts'
 import { FIELD, PADDLE } from '../games/breakout/paddle.ts'
-import { PHONE, centerOf, createFinger, drawn, drawnTexts, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
+import { PHONE, centerOf, createFinger, drawn, drawnTexts, endingOf, expect, hidePage, openGame, readRecords, reload, test } from './support.ts'
 
 /** バーの左端。 */
 async function paddleX(page: Page): Promise<number> {
@@ -72,11 +72,11 @@ test('ボールを3回落とすとゲームオーバーになり、もう一度�
   expect(await readRecords(page)).toEqual([`最高記録: 1位 5000点、2位 ${score}点。直近3回: 前回 ${score}点`])
 
   await page.clock.runFor(3000)
-  expect(await state(page)).toContain('結果: 2位')
-  await page.locator('#game').click()
+  expect(await endingOf(page)).toEqual({ score: `${score}点`, record: false, ranking: ['1位 5000点', `2位 今回 ${score}点`, '3位 なし'] })
+  await page.locator('#panel').click({ position: { x: 5, y: 5 } })
   await page.clock.runFor(50)
-  expect(await state(page), '画面を押しただけでは、結果を閉じない').toContain('結果: ')
-  await expect(page.locator('#prompt')).toHaveText('クリックかスペースキーでもう一度')
+  await expect(page.locator('#panel'), '画面を押しただけでは、結果を閉じない').toBeVisible()
+  await expect(page.locator('#again')).toBeFocused()
 
   await page.keyboard.press('Space')
   await page.clock.runFor(50)
@@ -162,15 +162,17 @@ test.describe('スマホ', () => {
       await finger.swipe({ x, y }, -170, 0)
       await expect.poll(async () => (await page.clock.runFor(100), state(page)), { intervals: [0] }).toContain(rest)
     }
-    expect(await state(page)).not.toContain('結果: ')
+    const again = page.locator('#again')
+    await expect(page.locator('#panel')).toBeHidden()
     await tap('#game')
-    expect(await state(page)).toContain('結果: ')
-    await tap('#game')
-    await page.clock.runFor(1000)
-    await tap('#game')
-    expect(await state(page)).toContain('結果: ')
+    await expect(page.locator('#panel')).toBeVisible()
+    await expect(again, '得点を数えている間は、まだ押せない').toBeHidden()
+    await tap('.ending-score')
+    await expect(again).toBeVisible()
+    await tap('.ending-score')
+    await expect(again).toBeVisible()
 
-    await tap('#prompt')
+    await tap('#again')
     expect(await state(page)).toContain('発射待ち')
   })
 

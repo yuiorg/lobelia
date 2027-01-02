@@ -176,7 +176,7 @@ function open(index: number) {
   ending.start(LOOK_MS, {
     label: 'かかった時間',
     score: finalTime!,
-    heading: `最短時間 ${LEVEL_NAMES.find(([of]) => of === level)![1]}`,
+    group: LEVEL_NAMES.find(([of]) => of === level)![1],
     ...played,
     ...timeView,
     celebrate: true,

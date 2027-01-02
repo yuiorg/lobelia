@@ -185,7 +185,7 @@ function render() {
 
 function outcome() {
   const records = loadRecords(BOOK)
-  return { label: '連続あたり', score: game.streak, heading: '最高記録', records, rank: rank ?? rankOfLast(records), ...countView }
+  return { label: '連続あたり', score: game.streak, records, rank: rank ?? rankOfLast(records), ...countView }
 }
 
 // ---- 一瞬だけ見せる ----

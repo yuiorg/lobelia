@@ -1,7 +1,3 @@
-import { drawIcon } from '../../src/icons.ts'
-import { RECORD_COUNT, scoreOf } from '../../src/records.ts'
-import type { Records } from '../../src/records.ts'
-import { drawClearTitle } from './clearTitle.ts'
 import type { Ending } from './ending.ts'
 import { BONUS_PER_LIFE } from './game.ts'
 import { FIELD } from './paddle.ts'
@@ -9,23 +5,17 @@ import { FIELD } from './paddle.ts'
 type Context = CanvasRenderingContext2D
 type Look = { font: string; ballColor: string; text: string; muted: string; still: boolean }
 
-export type Result = { cleared: boolean; score: number; records: Records; rank: number }
-
 const CENTER = FIELD.width / 2
 const BONUS_COLOR = '#c2501a'
-const GOLD = '#a36d00'
 
 /** ボールが飛び立つ所（右上の残りの数）と、着く所。 */
 const FROM = { x: FIELD.width - 23, y: 27 }
 export const BONUS_SPOT = { x: CENTER, y: 440 } as const
 
-const MEDALS = ['#d9a21b', '#8f9bb0', '#b9743c']
-const ROW = { left: 72, width: FIELD.width - 144, top: 352, height: 46, gap: 8 } as const
-
-function write(context: Context, text: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'center') {
+function write(context: Context, text: string, x: number, y: number, font: string, color: string) {
   context.font = font
   context.fillStyle = color
-  context.textAlign = align
+  context.textAlign = 'center'
   context.fillText(text, x, y)
 }
 
@@ -74,58 +64,4 @@ export function drawBonus(context: Context, ending: Ending, score: number, { fon
     }
   }
   context.globalAlpha = 1
-}
-
-/** 今回の得点と、最高得点の順位。次へ進むまで出しておく。 */
-export function drawResult(context: Context, seconds: number, { cleared, score, records, rank }: Result, { font, text, muted, still }: Look) {
-  if (cleared) drawClearTitle(context, '全面クリア！', { x: CENTER, y: 126, size: 46, font, seconds: seconds + 1, still })
-  else write(context, 'ゲームオーバー', CENTER, 124, `800 34px ${font}`, text)
-
-  const newRecord = rank === 0
-  // 新記録でなければ、空いた分だけ得点を大きくする
-  write(context, '今回の得点', CENTER, newRecord ? 172 : 180, `600 16px ${font}`, muted)
-  write(context, String(score), CENTER, newRecord ? 236 : 262, `800 ${newRecord ? 68 : 84}px ${font}`, text)
-  if (newRecord) {
-    const pulse = still ? 1 : 1 + Math.sin(seconds * 5) * 0.04
-    writeScaled(context, '新記録！', CENTER, 280, `800 32px ${font}`, GOLD, pulse)
-  }
-
-  drawIcon(context, 'crown', CENTER - 48, 327, GOLD, 0.7)
-  write(context, '最高得点', CENTER + 10, 333, `700 17px ${font}`, text)
-  for (let i = 0; i < RECORD_COUNT; i++) {
-    // 1位から順に、下から浮かび上がらせる
-    const shown = still ? 1 : Math.min(Math.max((seconds - i * 0.12) / 0.25, 0), 1)
-    const top = ROW.top + i * (ROW.height + ROW.gap) + (1 - shown) * 16
-    context.globalAlpha = shown
-    drawRow(context, i, top, records.best[i] === undefined ? null : scoreOf(records.best[i]), i === rank, { font, text, muted })
-  }
-  context.globalAlpha = 1
-}
-
-function drawRow(
-  context: Context,
-  place: number,
-  top: number,
-  score: number | null,
-  current: boolean,
-  { font, text, muted }: Pick<Look, 'font' | 'text' | 'muted'>,
-) {
-  const middle = top + ROW.height / 2
-  context.beginPath()
-  context.roundRect(ROW.left, top, ROW.width, ROW.height, 12)
-  context.fillStyle = current ? '#fff1c2' : '#f1f5fb'
-  context.fill()
-  if (current) {
-    context.lineWidth = 3
-    context.strokeStyle = MEDALS[0]
-    context.stroke()
-  }
-  context.beginPath()
-  context.arc(ROW.left + 27, middle, 15, 0, Math.PI * 2)
-  context.fillStyle = MEDALS[place]
-  context.fill()
-  write(context, String(place + 1), ROW.left + 27, middle + 6, `800 17px ${font}`, '#fff')
-  if (current) write(context, '今回', ROW.left + 54, middle + 6, `700 17px ${font}`, GOLD, 'left')
-  const color = score === null ? muted : text
-  write(context, score === null ? '-' : String(score), ROW.left + ROW.width - 20, middle + 8, `700 24px ${font}`, color, 'right')
 }

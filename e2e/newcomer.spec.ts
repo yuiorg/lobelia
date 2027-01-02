@@ -51,7 +51,7 @@ test('前からいた子を押すと終わり、どの子が新入りだった�
   // 途中で押しても、結果へ飛ぶだけで、次のゲームは始まらない
   await expect(page.locator('#panel')).toBeVisible()
   expect(await endingOf(page)).toEqual({ score: '0人', record: false, ranking: ['1位 なし', '2位 なし', '3位 なし'] })
-  await expect(page.locator('#result-rows svg')).toHaveCount(2)
+  await expect(page.locator('.ending-details svg')).toHaveCount(2)
   await page.clock.runFor(10_000)
   await page.locator('#again').click()
   await page.clock.runFor(CURTAIN_MS)

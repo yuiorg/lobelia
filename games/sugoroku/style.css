@@ -358,8 +358,7 @@ img {
   height: 96px;
 }
 
-#roll,
-#again {
+#roll {
   display: flex;
   align-items: center;
   justify-content: center;
