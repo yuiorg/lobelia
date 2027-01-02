@@ -190,16 +190,6 @@
   background: #a2602d;
 }
 
-.now:empty {
-  display: none;
-}
-
-.now {
-  white-space: nowrap;
-  color: #8a5c00;
-  font-size: 0.875rem;
-}
-
 .rank-score {
   display: flex;
   align-items: center;

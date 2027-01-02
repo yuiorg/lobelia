@@ -43,15 +43,14 @@ type ScoreView = {
   undos?: boolean
 }
 
-/** 1位から3位までを、いつも3行で並べる。rank の行は、今回の記録として目立たせる。ol.ranking に入れる。 */
+/** 1位から3位までを、いつも3行で並べる。rank の行は、今回の記録として色で目立たせる。言葉では、読み上げだけで伝える。ol.ranking に入れる。 */
 export function rankingRows({ best }: Records, rank: number, { speak, format = String, undos = false }: ScoreView): string {
   return Array.from({ length: RECORD_COUNT }, (_, i) => {
     const entry = best[i]
     const current = i === rank
-    const now = current ? '今回' : ''
     const score = entry === undefined ? '-' : format(scoreOf(entry)) + (undos ? undosPicture(undosOf(entry)) : '')
-    const picture = `<b class="medal">${i + 1}</b><b class="now">${now}</b>${entry === undefined ? '' : datePicture(entry)}<span class="rank-score">${score}</span>`
-    const spoken = entry === undefined ? 'なし' : `${now} ${speak(scoreOf(entry))}${undos ? ` 戻した回数${undosOf(entry)}` : ''}${dateSpoken(entry)}`.trim()
+    const picture = `<b class="medal">${i + 1}</b>${entry === undefined ? '' : datePicture(entry)}<span class="rank-score">${score}</span>`
+    const spoken = entry === undefined ? 'なし' : `${current ? '今回 ' : ''}${speak(scoreOf(entry))}${undos ? ` 戻した回数${undosOf(entry)}` : ''}${dateSpoken(entry)}`
     return `<li${current ? ' class="current"' : ''} style="--i: ${i}">${sign(picture, `${i + 1}位 ${spoken}`)}</li>`
   }).join('')
 }
